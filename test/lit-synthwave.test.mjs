@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import test from 'node:test';
@@ -127,13 +128,26 @@ test('a dry run in a project draws the glyph scene, names that project and write
   assert.deepEqual(readdirSync(project), []);
 });
 
-test('the mark stays out of every hook: only the installer and the status pill read the synthwave module', () => {
+test('the mark stays out of the other hooks: the installer, the session banner and the status pill read the synthwave module', () => {
   const hooks = join(ROOT, '.grok/hooks');
   const readers = readdirSync(hooks).filter((name) => name.endsWith('.mjs') && !name.startsWith('lit-synthwave') && readFileSync(join(hooks, name), 'utf8').includes('lit-synthwave'));
-  assert.deepEqual(readers, ['lit-status-line.mjs']);
+  assert.deepEqual(readers, ['lit-status-line.mjs', 'session-start.mjs']);
   assert.match(readFileSync(join(hooks, 'lit-status-line.mjs'), 'utf8'), /^import \{ CHROME \} from '\.\/lit-synthwave\.mjs';$/mu, 'the status line takes only the chrome stops');
+  assert.match(readFileSync(join(hooks, 'session-start.mjs'), 'utf8'), /^import \{ synthwaveRows \} from '\.\/lit-synthwave\.mjs';$/mu, 'the session banner takes only the row painter');
   assert.ok(existsSync(join(ROOT, 'bin/litgrok.mjs')) && readFileSync(join(ROOT, 'bin/litgrok.mjs'), 'utf8').includes("from '../.grok/hooks/lit-synthwave.mjs'"));
   for (const name of readdirSync(hooks).filter((entry) => entry.endsWith('.mjs') && !entry.startsWith('lit-synthwave'))) {
     assert.ok(!readFileSync(join(hooks, name), 'utf8').includes(MONO_ROWS['B-S'][1]), `${name} carries no art`);
   }
+});
+
+test('the session banner is the B-S glyph scene and its tagline, the size the installer draws at 24 cells', (t) => {
+  const project = mkdtempSync(join(tmpdir(), 'litgrok-synthwave-session-'));
+  t.after(() => rmSync(project, { recursive: true, force: true }));
+  const env = { PATH: process.env.PATH, HOME: project, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', TERM: 'xterm-256color', COLORTERM: 'truecolor', GROK_HOOK_EVENT: 'SessionStart', GROK_HOOK_NAME: 'session-start', GROK_SESSION_ID: 'synthwave-session', GROK_WORKSPACE_ROOT: project };
+  const input = JSON.stringify({ hookEventName: 'SessionStart', sessionId: 'synthwave-session', cwd: project, workspaceRoot: project });
+  const result = spawnSync(process.execPath, [join(ROOT, '.grok/hooks/session-start.mjs')], { cwd: project, env, input, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.startsWith(`${MONO_ROWS['B-S'].join('\n')}\n`), 'the B-S scene opens the output');
+  assert.ok(result.stdout.startsWith(`${synthwaveRows({ columns: 24, mode: 'mono' }).join('\n')}\n`), 'with the tagline under it');
+  for (const row of result.stdout.split('\n')) assert.ok(cells(row) <= 80, row);
 });

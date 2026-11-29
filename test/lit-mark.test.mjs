@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { run } from '../bin/litgrok.mjs';
+import { synthwaveRows } from '../.grok/hooks/lit-synthwave.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SHEET = readFileSync(join(ROOT, 'test/fixtures/lit-mark/round6.txt'), 'utf8');
@@ -134,19 +135,23 @@ test('help in a pipe prints only the plain line and the version', async (t) => {
   assert.doesNotMatch(output, /[█▀▄░\u001b]/u); assert.equal(existsSync(join(root, '.grok')), false);
 });
 
-test('SessionStart prints standard mark once per session and again for a new session', (t) => {
+// The session banner is the synthwave scene at the installer's small size.
+const SUNSET = synthwaveRows({ columns: 24, mode: 'mono' });
+
+test('SessionStart prints the sunset mark once per session and again for a new session', (t) => {
   const root = scratch(t);
-  const first = hook(root); assert.equal(first.status, 0, first.stderr); assert.ok(first.stdout.startsWith(`${variants.A.join('\n')}\n`));
-  const second = hook(root); assert.equal(second.status, 0, second.stderr); assert.ok(!second.stdout.includes(variants.A[0]));
-  const next = hook(root, 'session-two'); assert.equal(next.status, 0, next.stderr); assert.ok(next.stdout.startsWith(`${variants.A.join('\n')}\n`));
+  const first = hook(root); assert.equal(first.status, 0, first.stderr); assert.ok(first.stdout.startsWith(`${SUNSET.join('\n')}\n`));
+  const second = hook(root); assert.equal(second.status, 0, second.stderr); assert.ok(!second.stdout.includes(SUNSET[1]));
+  const next = hook(root, 'session-two'); assert.equal(next.status, 0, next.stderr); assert.ok(next.stdout.startsWith(`${SUNSET.join('\n')}\n`));
   assert.ok(!first.stdout.includes('\x1b'));
+  assert.ok(!first.stdout.includes(variants.A[2]), 'no block-letter row');
 });
 
 test('SessionStart refuses symlinked state without writing through it', (t) => {
   const root = scratch(t); const outside = join(root, 'outside'); mkdirSync(outside);
   symlinkSync(outside, join(root, '.grok'), 'dir');
   const result = hook(root);
-  assert.notEqual(result.status, 0); assert.ok(!result.stdout.includes(variants.A[0]));
+  assert.notEqual(result.status, 0); assert.ok(!result.stdout.includes(SUNSET[1]));
   assert.equal(existsSync(join(outside, 'litgrok')), false);
 });
 
@@ -163,7 +168,7 @@ test('concurrent SessionStart processes claim exactly one mark', async (t) => {
     child.stdin.end(options.input);
   })));
   for (const result of results) assert.equal(result.status, 0, result.stderr);
-  assert.equal(results.filter((result) => result.stdout.startsWith(variants.A[0])).length, 1);
+  assert.equal(results.filter((result) => result.stdout.startsWith(SUNSET[0])).length, 1);
 });
 
 test('SessionStart rejects malformed mismatched and oversized events before state creation', (t) => {
@@ -171,7 +176,7 @@ test('SessionStart rejects malformed mismatched and oversized events before stat
   for (const input of ['{', 'null', JSON.stringify({ sessionId: 'wrong' }), ' '.repeat(1024 * 1024 + 1)]) {
     const result = spawnSync(process.execPath, [join(ROOT, '.grok/hooks/session-start.mjs')], { ...hookOptions(root), input });
     assert.notEqual(result.status, 0);
-    assert.ok(!result.stdout.includes(variants.A[0]));
+    assert.ok(!result.stdout.includes(SUNSET[1]));
     assert.equal(existsSync(join(root, '.grok')), false);
   }
 });

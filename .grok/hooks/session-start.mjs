@@ -2,7 +2,8 @@
 
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { renderMark } from './lit-mark.mjs';
+import { terminalMode, unicodeTerminal } from './lit-mark.mjs';
+import { synthwaveRows } from './lit-synthwave.mjs';
 import { noticeShown, recordNotice } from './notice-record.mjs';
 import { claimSessionIgnition } from './record-passive-event.mjs';
 import { adhdSuggestion } from '../skills/lit-adhd/scripts/lib/suggest.mjs';
@@ -20,7 +21,13 @@ let event;
 try {
   if (bytes > 1024 * 1024) throw new Error('EVENT_TOO_LARGE');
   event = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  if (claimSessionIgnition(event)) process.stdout.write(`${renderMark({ args: process.argv.slice(2) }).join('\n')}\n`);
+  // The sunset mark at the installer's small size (B-S, 24 cells): painted at the terminal's colour depth, the glyph
+  // scene without colour, and the one plain line where the locale cannot draw blocks.
+  if (claimSessionIgnition(event)) {
+    const colour = terminalMode({ args: process.argv.slice(2) });
+    const mode = colour !== 'none' ? colour : unicodeTerminal(process.env) ? 'mono' : 'plain';
+    process.stdout.write(`${synthwaveRows({ columns: 24, mode }).join('\n')}\n`);
+  }
   // One nudge toward the catch-up brief per day, only when this project has other recent sessions, and never the
   // same sentence twice: a text already in the project's notice record is skipped.
   // Best effort: a broken suggestion never breaks session start.

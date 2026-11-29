@@ -110,7 +110,7 @@ test('the presence line and the mark are not notices and appear every session', 
   for (const id of ['session-1', 'session-2']) {
     const output = sessionStart(sb, id);
     assert.match(output, /LitGrok payload present/u);
-    assert.match(output, /^LIT\n/u);
+    assert.match(output, /^LIT · grok build\n/u);
   }
   assert.equal(existsSync(recordPath(sb)), false, 'nothing was recorded because nothing was said');
 });

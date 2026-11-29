@@ -349,8 +349,40 @@ test('SessionStart announces the installed LitGrok surfaces and exits successful
     const result = runHook(SESSION_COMMAND, event, { ...passiveEnvironment(event, 'session-start'), LANG: 'C', LC_ALL: 'C' });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stderr, '');
-    assert.equal(result.stdout, 'LIT\nLitGrok payload present: skills, project rules, hooks, and the npx installer.\n');
+    assert.equal(result.stdout, 'LIT · grok build\nLitGrok payload present: skills, project rules, hooks, and the npx installer.\n');
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+// The colour environment is set in full for each case, so the shell that runs the suite cannot change the result.
+const COLOUR_NAMES = ['NO_COLOR', 'FORCE_COLOR', 'COLORTERM', 'CI', 'LC_CTYPE'];
+
+test('SessionStart draws the sunset mark at the small size, never the block letters, and keeps its other lines', async () => {
+  const { synthwaveRows } = await import(join(HOOKS_DIRECTORY, 'lit-synthwave.mjs'));
+  const { standard } = await import(join(HOOKS_DIRECTORY, 'lit-mark.mjs'));
+  const sunset = synthwaveRows({ columns: 24, mode: 'mono' });
+  for (const colour of [{ NO_COLOR: '1', COLORTERM: 'truecolor', TERM: 'xterm-256color' }, { COLORTERM: 'truecolor', TERM: 'xterm-256color' }, { TERM: 'xterm-256color' }]) {
+    const root = mkdtempSync(join(tmpdir(), 'litgrok-session-sunset-'));
+    try {
+      const event = { ...sessionEvent, cwd: root, workspaceRoot: root };
+      const result = runHook(SESSION_COMMAND, event, { ...passiveEnvironment(event, 'session-start'), HOME: root, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', ...colour }, COLOUR_NAMES.filter((name) => !Object.hasOwn(colour, name)));
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout, `${sunset.join('\n')}\nLitGrok payload present: skills, project rules, hooks, and the npx installer.\n`, JSON.stringify(colour));
+      assert.ok(!result.stdout.includes('\u001b'), 'no escape code');
+      for (const row of standard) assert.ok(!result.stdout.includes(row.trimEnd()), `no block-letter row: ${row}`);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }
+});
+
+test('SessionStart prints the single plain line where the terminal cannot draw blocks', () => {
+  for (const fallback of [{ LANG: 'C', LC_ALL: 'C', TERM: 'xterm-256color' }, { LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', TERM: 'dumb' }]) {
+    const root = mkdtempSync(join(tmpdir(), 'litgrok-session-plain-'));
+    try {
+      const event = { ...sessionEvent, cwd: root, workspaceRoot: root };
+      const result = runHook(SESSION_COMMAND, event, { ...passiveEnvironment(event, 'session-start'), HOME: root, COLORTERM: 'truecolor', ...fallback }, COLOUR_NAMES.filter((name) => name !== 'COLORTERM'));
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout, 'LIT · grok build\nLitGrok payload present: skills, project rules, hooks, and the npx installer.\n', JSON.stringify(fallback));
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }
 });
 
 test('Stop source records only the documented turn event and has no skill-review scheduler', () => {

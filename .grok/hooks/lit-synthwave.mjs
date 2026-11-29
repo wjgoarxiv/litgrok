@@ -1,5 +1,5 @@
-// The synthwave LIT mark for the installer frame and `--help`. It is terminal art for people only:
-// hook output, activation lines and anything the model reads never carry it.
+// The synthwave LIT mark for the installer frame, `--help` and the session-start banner. It is terminal art for
+// people only: activation lines and the other hooks' output never carry it.
 import { MONO_ROWS, PIXEL_ROWS, SHARED_COLOURS } from './lit-synthwave-rows.mjs';
 
 export const HOST = 'grok build';
