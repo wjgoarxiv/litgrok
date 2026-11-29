@@ -225,7 +225,8 @@ Check first that Node.js and Grok Build are installed and that this folder is th
 4. Open `index.html` yourself and add, complete and delete an item. That click-through is the real test, and anything
    you didn't get to try stays marked unverified.
 
-When the hooks are loaded, a new session opens with the LIT mark and the line `LitGrok payload present: skills, project
+When the hooks are loaded, a new session opens with the small sunset LIT mark (without colour, since Grok reads a hook's
+output through a pipe) and the line `LitGrok payload present: skills, project
 rules, hooks, and the npx installer.` The reply to `/litwork` is asked to open with 🔥 **LIT IGNITED · litwork** 🔥, work
 through the checklist, and end with what it checked and what comes next.
 [Pictures of what LitGrok prints](./docs/guide.md#what-you-will-see-on-screen).
@@ -347,10 +348,14 @@ go
   A step that could reach outside the project, such as a push, is held back instead of run, and when you return one
   short list shows what waits for you. Answer it with `lit approve` for the local steps, `lit approve x` (exactly that,
   on its own) for the outward ones, `lit deny` to drop them, `lit skip-row` for a row that cannot be done, or
-  `lit pause` and `lit resume`.
+  `lit pause` and `lit resume`. The list numbers only the steps an answer can run, local `[B]` before outward `[X]`, in
+  the order they run. A call the guard stops says first that it stopped it on purpose, so it does not read like a crash.
+  A `Run charter:` line may name a repository outside the project, and the run commits named files there on that branch.
 - **`/review-work`** picks the mode from what exists: a branch, a diff or ticked plan rows mean the change, and a plan
-  with no ticked rows means the plan. `/review-work plan` or `/review-work work` forces one. A change goes through six
-  read-only lanes, the findings are ranked by the evidence behind each one, and fixing is a separate step.
+  with no ticked rows means the plan. `/review-work plan` or `/review-work work` forces one, and `review-plan <plan>` or
+  `lit plan review` opens plan review. A change goes through six read-only lanes, the findings are ranked by the
+  evidence behind each one, and fixing is a separate step. Plan review also checks who runs each row and how its result
+  comes back, and answers `ITERATE` with the missing text when a plan edit would close the gap.
 - **`/litresearch`** keeps the question bounded and says plainly when the evidence is thin, without overstating it.
 - **`lit hijack`** is for a post, an article or a repository that does something your own skill does not. It records
   where each source came from, checks what its licence allows, writes a spec in its own words, has the change built
@@ -365,9 +370,11 @@ go
 - **The board** is one word away: `lit adhd detail` shows how much is done, in progress, waiting on you and left, each
   plan as a milestone with a progress bar, and one card per session. `lit adhd recap [session]` replays what the
   sessions did; it took over from the separate lit-recap skill, and `lit recap` still opens it.
-- **A `lit` prompt that needs several skills** gets a short plan instead of one guess: `lit` collects up to three
-  fitting skills, keeps the first as the lead, and says the plan in the reply's first line. A risky redesign brings
-  `lit-crucible` along first. To choose the skills yourself, type them: `lit +viz +ui make a dashboard of these runs`.
+- **A `lit` prompt that needs several skills** gets a short plan instead of one guess: `lit` starts from `litwork`, adds
+  every skill that fits (at most eight beside it, each cut named), and says the plan in the reply's first line. Grok
+  loads each skill when its part starts or writes `SKIP <id>: <reason>`. Grok Build drops what a prompt hook prints, so
+  the plan reaches Grok through the project rule, the first tool call and one check at the end of the turn, which
+  blocks once while a planned skill was neither loaded nor skipped. A risky redesign brings `lit-crucible` along first. To choose the skills yourself, type them: `lit +viz +ui make a dashboard of these runs`.
 - **`ultra-brainstorm <topic>`** is for a question wide enough that one context would miss directions. It asks one
   thing first, how many idea agents to run, with the rough token cost, then runs them as one background workflow on
   the cheapest model; reducers cluster the ideas and a judge scores them with visible arithmetic. You pick from the top
@@ -380,7 +387,10 @@ go
   An exact `yes` starts `start-work` on the plan with no goal; `yes goal` starts it and arms the finish line in the same
   step. Without a usable check it asks
   `Approve plan and start work? (yes / no)` and says why there is no goal. Grok Build takes `/goal` from you alone, so
-  LitGrok hands you the line to paste and checks the same condition at the end of each turn.
+  LitGrok hands you the line to paste and checks the same condition at the end of each turn. The line above the
+  question offers `review-plan plans/<slug>.md` for a second look first. A plan that hands rows to subagents, a
+  workflow, `lit-team` or herdr panes carries a dependency matrix and an orchestration section, and the plan check
+  names any part that is missing.
 
 </details>
 
@@ -395,12 +405,13 @@ its effort, the session's cost and the Git branch. Once a prompt starts a skill,
 LIT card. Read it from top to bottom:
 
 - **Top edge:** the skill and how long the turn has run, the tool calls and subagents so far, and the turn's state, such as
-  `WORK ●`, `DONE ✓` or `YOUR TURN`.
+  `WORK ●`, `DONE ✓` or `YOUR TURN`. Subagents that are still running stay counted after the turn ends.
 - **Map:** the stages of the work, such as `plan ✓ ━━ work 3/7 ━━ review · ── done ·`; stages behind you carry a tick, and
   the one you are in is lit with the plan tasks checked so far. The tool running right now is at the right.
 - **Task:** how far the plan is, as a gauge, and the next open task.
 - **Skills:** the skill as a pill, how the last test run went, and any warning.
-- **Bottom edge:** the context gauge, the model, the cost, the branch and the version.
+- **Bottom edge:** the context gauge, the model, the cost, the branch and the version. The gauge's filling cell moves at
+  every percent; without colour or in ASCII the printed percent gives the exact value.
 
 That is the card of a truecolor terminal on a dark background. Pills and gauges have round ends there when your terminal or
 an installed Nerd Font can draw them, and square ones otherwise; `litgrok install --glyphs round` or `square` saves your choice.
@@ -736,7 +747,8 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok uninstall
 - **A user uninstall** also takes out the status-line keys LitGrok wrote, if you left them unchanged.
 - **The LIT mark:** `install`, `uninstall` and `--help` open with the synthwave LIT mark, sized to your terminal's width.
   A narrow terminal, a terminal that cannot draw block glyphs, or output that goes to a pipe or a log gets the single
-  line `LIT · grok build` instead, and `--no-color` or `NO_COLOR` draws the mark with no colour.
+  line `LIT · grok build` instead, and `--no-color` or `NO_COLOR` draws the mark with no colour. A new session opens
+  with the same mark at its small size, without colour, because a hook's output is a pipe.
 
 The installer never runs `git init`, trusts hooks, signs in or picks a model for you; those
 steps, and your API keys, stay with you in Grok Build.
