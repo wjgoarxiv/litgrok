@@ -6,7 +6,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveAutoHandoff } from './auto-handoff.mjs';
 import { drawsRoundCaps, hasIconFont, readHudSettings } from './lit-caps.mjs';
-import { cardLines, gauge } from './lit-card.mjs';
+import { cardLines, fillOf, gauge, shadeOf } from './lit-card.mjs';
 import { rewindCellRgb } from './lit-mark.mjs';
 import { MAX_LINE_CHARACTERS, ROLES, bandOf, cellWidth, clipCells, clock, duration, layoutLine, painter, plainText, segment, sgr, width } from './lit-layout.mjs';
 import { blend, paintSunset } from './lit-sunset.mjs';
@@ -51,7 +51,7 @@ const GLYPHS = {
   },
   ascii: {
     fire: '', tick: '+', cross: 'x', dot: '-', lit: '=', unlit: '-', run: '*', warn: '!', elbow: '`', next: '>', sep: '|',
-    full: '#', empty: '-', rail: '|', ellipsis: '~', spinner: ['|', '/', '-', '\\'], bar: ['#', '-', ['']],
+    full: '#', empty: '-', rail: '|', ellipsis: '~', spinner: ['|', '/', '-', '\\'], bar: ['#', '-', ['', '.', ':', '=']],
     timer: '', burst: '*', tools: (n) => plural(n, 'tool'), agents: (n) => plural(n, 'agent'), git: 'git ',
   },
 };
@@ -122,10 +122,13 @@ function chip(text, background, paint, round, open = '(', close = ')') {
 
 function blockBar(percent, cells, glyphs) {
   const [full, empty, partials] = glyphs.bar;
-  const exact = (percent * cells) / 100;
-  const filled = Math.floor(exact);
-  const partial = partials.length > 1 && filled < cells && exact > filled ? Math.max(1, Math.min(partials.length - 1, Math.round((exact - filled) * partials.length))) : 0;
-  return { filled: `${full.repeat(filled)}${partials[partial]}`, empty: empty.repeat(cells - filled - (partial > 0 ? 1 : 0)) };
+  const fill = fillOf(percent, cells, partials.length - 1);
+  return {
+    filled: full.repeat(fill.full),
+    partial: fill.partial ? partials[fill.partial.glyph] : '',
+    shade: fill.partial?.shade ?? 1,
+    empty: empty.repeat(cells - fill.full - (fill.partial ? 1 : 0)),
+  };
 }
 
 // Automatic handoff needs Grok's context percent, which only the status line receives. Nothing is
@@ -314,8 +317,8 @@ function figureSegments(status, { glyphs, paint, handoff, round = false }) {
     const bar = blockBar(percent, 3, glyphs);
     const figure = `${percent}%${size ? `/${size}` : ''}`;
     if (round) segments.push(segment(`ctx ${' '.repeat(5)} ${figure}`, () => `${accent('ctx ')}${gauge(percent, 5, ROLES[band], true)} ${paint.fg(figure, band)}`));
-    else segments.push(segment(`ctx [${bar.filled}${bar.empty}] ${figure}`, () => (
-      `${accent('ctx [')}${paint.fg(bar.filled, band)}${paint.fg(bar.empty, 'empty')}${accent(']')} ${paint.fg(figure, band)}`)));
+    else segments.push(segment(`ctx [${bar.filled}${bar.partial}${bar.empty}] ${figure}`, () => (
+      `${accent('ctx [')}${paint.fg(bar.filled, band)}${paint.hue(bar.partial, shadeOf(ROLES[band], bar.shade))}${paint.fg(bar.empty, 'empty')}${accent(']')} ${paint.fg(figure, band)}`)));
   }
   if (handoff.active) segments.push(segment(`handoff@${handoff.percent}%`, accent, { drop: 4 }));
   const cost = status?.cost?.total_cost_usd;

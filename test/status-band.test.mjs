@@ -321,7 +321,7 @@ test('Nerd glyphs are opt-in and need colour for the rounded caps; ascii glyphs 
     const ascii = runStatus(sb, { env, turnAgoMs: 100_000, promptId: 'p1', extra: { workspace: { current_dir: sb.workspace, branch: 'main' } } });
     assert.match(ascii.plain.join('\n'), /^[\x20-\x7e\n]+$/u, `${JSON.stringify(env)}: ASCII only`);
   }
-  assert.equal(runStatus(sb, { env: { ...PLAIN, LITGROK_HUD_GLYPHS: 'ascii', LITGROK_HUD_LINES: '1' } }).plain[0], '[LIT] | Grok 4.5 [high] | ctx [#--] 42%/2m | LIT IGNITED - litwork');
+  assert.equal(runStatus(sb, { env: { ...PLAIN, LITGROK_HUD_GLYPHS: 'ascii', LITGROK_HUD_LINES: '1' } }).plain[0], '[LIT] | Grok 4.5 [high] | ctx [#.-] 42%/2m | LIT IGNITED - litwork');
 });
 
 test('a wide-character model name is measured in cells', (t) => {

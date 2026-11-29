@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { stripVTControlCharacters } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -70,6 +70,68 @@ function runStatus({ home, stateRoot, cwd, env = {}, model = 'grok-4', percentag
     env: { ...baseEnvironment(home), LITGROK_HUD_STATE_ROOT: stateRoot, ...env },
     input: `${JSON.stringify(statusInput)}\n`,
   });
+}
+
+// The one-line row at every percent from 0 to 100, a few status lines at a time.
+async function rowsAtEveryPercent({ home, stateRoot, cwd }, env) {
+  const one = (percentage) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [STATUS_SCRIPT], {
+      cwd, env: { ...baseEnvironment(home), LITGROK_HUD_STATE_ROOT: stateRoot, LITGROK_HUD_LINES: '1', LITGROK_HUD_MOTION: 'off', COLUMNS: '120', ...env },
+    });
+    let stdout = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.on('error', reject);
+    child.on('close', (code) => (code === 0 ? resolve(stdout.replace(/\n$/u, '')) : reject(new Error(`status line exited ${code} at ${percentage}%`))));
+    child.stdin.end(`${JSON.stringify({ cwd, model: { display_name: 'grok-4' }, context_window: { used_percentage: percentage } })}\n`);
+  });
+  const rows = [];
+  for (let start = 0; start <= 100; start += 12) {
+    rows.push(...await Promise.all(Array.from({ length: Math.min(12, 101 - start) }, (_, at) => one(start + at))));
+  }
+  return rows;
+}
+
+// What a terminal draws for each character of a painted row: the character, its foreground and its background.
+// A space shows only its background.
+function drawnCells(text) {
+  const drawn = [];
+  let fg = '';
+  let bg = '';
+  for (const part of text.split(/(\u001b\[[0-9;]*m)/u)) {
+    const codes = /^\u001b\[([0-9;]*)m$/u.exec(part);
+    if (!codes) {
+      for (const character of part) drawn.push({ character, fg: character === ' ' ? '' : fg, bg });
+      continue;
+    }
+    const list = codes[1] === '' ? ['0'] : codes[1].split(';');
+    for (let at = 0; at < list.length; at += 1) {
+      if (list[at] === '0') {
+        fg = '';
+        bg = '';
+      } else if (list[at] === '38' || list[at] === '48') {
+        const size = list[at + 1] === '2' ? 4 : 2;
+        const value = list.slice(at + 1, at + 1 + size).join(';');
+        if (list[at] === '38') fg = value;
+        else bg = value;
+        at += size;
+      }
+    }
+  }
+  return drawn;
+}
+
+// The gauge's own cells in a row, never the printed `NN%` beside them: between `ctx [` and `]`, or the five cells after
+// `ctx ` in the round form. `figure` is how the printed percent is drawn, which is the band colour.
+function rowGauge(row, round) {
+  const drawn = drawnCells(row);
+  const characters = drawn.map(({ character }) => character);
+  const text = characters.join('');
+  const lead = round ? 'ctx ' : 'ctx [';
+  const start = [...text.slice(0, text.indexOf(lead))].length + lead.length;
+  const end = round ? start + 5 : characters.indexOf(']', start);
+  const key = ({ character, fg, bg }) => `${character}|${fg}|${bg}`;
+  return { cells: drawn.slice(start, end).map(key), figure: drawn[round ? end + 1 : end + 2].fg, plain: characters.slice(start, end).join('') };
 }
 
 function captureIo() {
@@ -301,13 +363,13 @@ test('status line keeps the compact layout: installed version, effort, window si
     return result.stdout.trimEnd();
   };
   const window = { context_window: { used_percentage: 10, context_window_size: 2000000 } };
-  assert.equal(row({ effort: { level: 'high' }, ...window }), '[🔥LIT v9.8.7] | Grok 4.5 [high] │ ctx [▎░░] 10%/2m');
-  assert.equal(row({ context_window: { used_percentage: 10, context_window_size: 256000 } }), '[🔥LIT v9.8.7] | Grok 4.5 │ ctx [▎░░] 10%/256k');
+  assert.equal(row({ effort: { level: 'high' }, ...window }), '[🔥LIT v9.8.7] | Grok 4.5 [high] │ ctx [▍░░] 10%/2m');
+  assert.equal(row({ context_window: { used_percentage: 10, context_window_size: 256000 } }), '[🔥LIT v9.8.7] | Grok 4.5 │ ctx [▍░░] 10%/256k');
   assert.equal(row({ context_window: { context_window_size: 256000 } }), '[🔥LIT v9.8.7] | Grok 4.5 │ ctx ?/256k');
   assert.equal(row({ context_window: {} }), '[🔥LIT v9.8.7] | Grok 4.5 │ ctx ?');
-  assert.equal(row({ effort: { level: '\u001b[31mhigh' }, ...window }), '[🔥LIT v9.8.7] | Grok 4.5 │ ctx [▎░░] 10%/2m', 'an odd effort value is not echoed');
+  assert.equal(row({ effort: { level: '\u001b[31mhigh' }, ...window }), '[🔥LIT v9.8.7] | Grok 4.5 │ ctx [▍░░] 10%/2m', 'an odd effort value is not echoed');
   writeFileSync(join(installed, '.litgrok-install-manifest.json'), '{"version":"\u001b[31m1"}\n');
-  assert.equal(row(window), '[🔥LIT] | Grok 4.5 │ ctx [▎░░] 10%/2m', 'an unreadable manifest drops the version');
+  assert.equal(row(window), '[🔥LIT] | Grok 4.5 │ ctx [▍░░] 10%/2m', 'an unreadable manifest drops the version');
 });
 
 test('user opt-in merges status line config and backs up the prior config', async (t) => {
@@ -725,4 +787,80 @@ test('status-line install refuses a symlinked config.toml and leaves its target 
   assert.throws(() => installStatusLine(grokRoot), { code: 'STATUS_CONFIG_UNSAFE' });
   assert.equal(readFileSync(target, 'utf8'), '[model]\nname = "grok-4"\n');
   assert.equal(lstatSync(join(grokRoot, 'config.toml')).isSymbolicLink(), true);
+});
+
+// Colour set per form: LITGROK_HUD_COLOR=24 or 256, with NO_COLOR removed by baseEnvironment. The round form exists only
+// in truecolor; at 256 colours a round glyph setting draws the unicode row, so the 256 form here covers both settings.
+const ROW_FORMS = {
+  'unicode, truecolor': { env: { LITGROK_HUD_COLOR: '24', LITGROK_HUD_GLYPHS: 'basic' }, round: false },
+  'round, truecolor': { env: { LITGROK_HUD_COLOR: '24', LITGROK_HUD_GLYPHS: 'round' }, round: true },
+  'unicode, 256 colours': { env: { LITGROK_HUD_COLOR: '256', LITGROK_HUD_GLYPHS: 'basic' }, round: false },
+};
+
+test('the one-line row gauge draws every percent from 0 to 100 differently, unicode and round, truecolor and 256 colours', async (t) => {
+  const { root, home, workspace, stateRoot } = sandbox();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const PARTIAL = /^[▏▎▍▌▋▊▉]\|/u;
+  for (const [name, { env, round }] of Object.entries(ROW_FORMS)) {
+    const rows = await rowsAtEveryPercent({ home, stateRoot, cwd: workspace }, env);
+    const gauges = rows.map((row) => rowGauge(row, round));
+    assert.equal(new Set(gauges.map(({ cells }) => cells.join(' '))).size, 101, name);
+    for (const [percent, { cells, figure }] of gauges.entries()) {
+      // Whole cells keep their glyph and colour at every percent: full in the band colour the figure is drawn in,
+      // empty as at 0%, and at most one cell between them is being filled.
+      const empty = gauges[0].cells;
+      const full = round ? `█|${figure}|2;42;36;64` : `█|${figure}|`;
+      const inner = round ? cells.slice(1, -1) : cells;
+      const kinds = inner.map((cell, at) => (cell === full ? 'F' : cell === empty[at + (round ? 1 : 0)] ? 'E' : PARTIAL.test(cell) ? 'P' : '?'));
+      assert.match(kinds.join(''), /^F*P?E*$/u, `${name} ${percent}%: ${cells.join(' ')}`);
+      assert.equal(inner.length, 3, `${name} ${percent}%`);
+    }
+  }
+});
+
+test('at 0 and 100 percent the row gauge is drawn as before, byte for byte', async (t) => {
+  const { root, home, workspace, stateRoot } = sandbox();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  // Before the per-percent change; colour set explicitly as in ROW_FORMS.
+  const BEFORE = {
+    'unicode, truecolor': ['ctx [\u001b[0m\u001b[38;2;68;68;68m░░░\u001b[0m\u001b[38;2;255;99;55m]', 'ctx [\u001b[0m\u001b[38;2;215;95;95m███\u001b[0m\u001b[38;2;255;99;55m]'],
+    'round, truecolor': [
+      'ctx \u001b[0m\u001b[38;2;42;36;64m\u001b[0m\u001b[38;2;255;99;55m\u001b[48;2;42;36;64m   \u001b[0m\u001b[38;2;42;36;64m\u001b[0m ',
+      'ctx \u001b[0m\u001b[38;2;215;95;95m\u001b[0m\u001b[38;2;215;95;95m\u001b[48;2;42;36;64m███\u001b[0m\u001b[38;2;215;95;95m\u001b[0m ',
+    ],
+    'unicode, 256 colours': ['ctx [\u001b[0m\u001b[38;5;238m░░░\u001b[0m\u001b[38;5;203m]', 'ctx [\u001b[0m\u001b[38;5;167m███\u001b[0m\u001b[38;5;203m]'],
+  };
+  for (const [name, { env }] of Object.entries(ROW_FORMS)) {
+    for (const [at, percentage] of [0, 100].entries()) {
+      const status = runStatus({ home, stateRoot, cwd: workspace, percentage, env: { ...env, LITGROK_HUD_LINES: '1', LITGROK_HUD_MOTION: 'off', COLUMNS: '120' } });
+      assert.equal(status.status, 0, status.stderr);
+      assert.ok(status.stdout.includes(BEFORE[name][at]), `${name} ${percentage}%: ${JSON.stringify(status.stdout)}`);
+    }
+  }
+});
+
+test('without colour and in ASCII the row gauge gains partial marks, and the printed percent carries the exact value', async (t) => {
+  const { root, home, workspace, stateRoot } = sandbox();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  // Three cells cannot show 101 states without colour. No whole percent fills exactly one or two of three cells, so the
+  // reachable states are empty, full, and each partial mark in each cell: 2 + 3 x 7 = 23 with the eighth blocks,
+  // 2 + 3 x 3 = 11 with the ASCII marks.
+  const forms = {
+    'unicode, NO_COLOR=1': { env: { NO_COLOR: '1', LITGROK_HUD_GLYPHS: 'basic' }, reachable: 23, marks: /^█*[▏▎▍▌▋▊▉]?░*$/u },
+    'ascii, LITGROK_HUD_COLOR=0': { env: { LITGROK_HUD_COLOR: '0', LITGROK_HUD_GLYPHS: 'ascii' }, reachable: 11, marks: /^#*[.:=]?-*$/u },
+  };
+  for (const [name, { env, reachable, marks }] of Object.entries(forms)) {
+    const rows = await rowsAtEveryPercent({ home, stateRoot, cwd: workspace }, env);
+    const bars = rows.map((row, percent) => {
+      assert.equal(row.includes('\u001b'), false, `${name}: no escape bytes`);
+      const match = /ctx \[([^\]]*)\] (\d+)%/u.exec(row);
+      assert.ok(match, `${name} ${percent}%: ${row}`);
+      assert.equal(Number(match[2]), percent, `${name}: the printed figure is the exact percent`);
+      assert.equal([...match[1]].length, 3, `${name} ${percent}%`);
+      assert.match(match[1], marks, `${name} ${percent}%`);
+      return match[1];
+    });
+    assert.equal(new Set(bars).size, reachable, `${name}: ${[...new Set(bars)].join(' ')}`);
+    assert.ok(bars.every((bar, percent) => percent === 0 || bar !== bars[0]), `${name}: every percent above 0 shows a mark`);
+  }
 });

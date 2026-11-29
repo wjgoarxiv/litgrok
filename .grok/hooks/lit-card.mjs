@@ -47,14 +47,35 @@ export function pill(text, stops, round, colourAt = null) {
   return `${cap('\ue0b6', 0)}${body}${RESET}${cap('\ue0b4', last)}`;
 }
 
+// The cell being filled steps through its partial glyphs, each at these shares of the gauge colour (over black), from
+// dim to full. Five steps keep a gauge of three or more cells different at every whole percent, and stay five
+// different colours in 256 colours too.
+const FILL_SHADES = [0.4, 0.55, 0.7, 0.85, 1];
+
+/**
+ * How far a gauge of `cells` is filled at `percent`: the whole cells, and for the cell being filled its partial glyph
+ * (1 to `glyphs`) and its shade. A whole number of cells has no partial cell; above 0 and below 100 there always is one
+ * or some whole cell, so a gauge is never empty or full by rounding.
+ */
+export function fillOf(percent, cells, glyphs) {
+  const hundredths = Math.max(0, Math.min(100, percent)) * cells;
+  const full = Math.floor(hundredths / 100);
+  const rest = hundredths - full * 100;
+  if (!(rest > 0)) return { full, partial: null };
+  const step = Math.max(1, Math.ceil((rest * glyphs * FILL_SHADES.length) / 100));
+  return { full, partial: { glyph: Math.ceil(step / FILL_SHADES.length), shade: FILL_SHADES[(step - 1) % FILL_SHADES.length] } };
+}
+
+export const shadeOf = (rgb, shade) => rgb.map((value) => Math.round(value * shade));
+
 /** A gauge of `cells` columns: a filled track between two caps, or a plain filled track where caps are not drawn. */
 export function gauge(percent, cells, colour, round) {
   const eighths = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉'];
   const track = sgr(TRACK, 24, true);
   const inner = round ? cells - 2 : cells;
-  const filled = Math.max(percent > 0 ? 1 : 0, Math.min(percent < 100 ? inner * 8 - 1 : inner * 8, Math.round((percent / 100) * inner * 8)));
-  const bar = `${'█'.repeat(Math.floor(filled / 8))}${eighths[filled % 8]}`;
-  const body = `${sgr(colour, 24)}${track}${bar}${' '.repeat(inner - Math.ceil(filled / 8))}${RESET}`;
+  const { full, partial } = fillOf(percent, inner, eighths.length - 1);
+  const bar = `${'█'.repeat(full)}${partial ? `${sgr(shadeOf(colour, partial.shade), 24)}${eighths[partial.glyph]}` : ''}`;
+  const body = `${sgr(colour, 24)}${track}${bar}${' '.repeat(inner - full - (partial ? 1 : 0))}${RESET}`;
   if (!round) return body;
   return `${fg('\ue0b6', percent > 0 ? colour : TRACK)}${body}${fg('\ue0b4', percent >= 100 ? colour : TRACK)}`;
 }

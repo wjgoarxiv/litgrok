@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { drawsRoundCaps, hasIconFont } from '../.grok/hooks/lit-caps.mjs';
 import { gauge, pill } from '../.grok/hooks/lit-card.mjs';
-import { MAX_LINE_CHARACTERS, cellWidth, layoutLine, segment } from '../.grok/hooks/lit-layout.mjs';
+import { MAX_LINE_CHARACTERS, ROLES, bandOf, cellWidth, layoutLine, segment } from '../.grok/hooks/lit-layout.mjs';
 import { paintSunset } from '../.grok/hooks/lit-sunset.mjs';
 import { rememberedIconFont, writeHudRecords } from '../.grok/hooks/litgrok-hud-state.mjs';
 import { writeLiveness } from '../.grok/hooks/session-liveness.mjs';
@@ -92,7 +92,8 @@ function assertFramed({ lines, plain }, columns, label) {
 // A colour is open over the cells around every cap: no fill ends in a square edge, and no cap stands alone.
 function assertRound({ lines }, label) {
   const text = lines.join('\n');
-  assert.doesNotMatch(stripVTControlCharacters(text), /[▯▮░▒▓▌▐]|ctx \[/u, `${label}: a square or textured gauge`);
+  // ▌ is left out: it is the gauge's own half-filled cell.
+  assert.doesNotMatch(stripVTControlCharacters(text), /[▯▮░▒▓▐]|ctx \[/u, `${label}: a square or textured gauge`);
   assert.equal((text.match(/\ue0b6/gu) ?? []).length, (text.match(/\ue0b4/gu) ?? []).length, `${label}: caps come in pairs`);
   // The sun's slits are the only fill without caps.
   const bodies = text.replace(/\u001b\[48;2;26;16;48m[^\n]*?\u001b\[0m/gu, '');
@@ -123,7 +124,7 @@ test('the anatomy: title and state on the top edge, map, task, skills, and the c
   const { plain } = run(sandbox(t, STATES.working), { env: ROUND, columns: 120 });
   assert.match(plain[0], /^╭─ \ue0b6🔥 LIT\ue0b4 · litwork 1m40s ─+ 1 tool · ●● 2 agents · WORK ● ─╮$/u);
   assert.match(plain[1], /^│ plan ✓ ━━ \ue0b6work 3\/7\ue0b4 ━━ review · ── done · .*[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Bash · 0:12 │$/u);
-  assert.match(plain[2], /^│ └ task 3\/7 \ue0b6██▋ {3}\ue0b4 · next ▸ 4\. Document the flag /u);
+  assert.match(plain[2], /^│ └ task 3\/7 \ue0b6██▌ {3}\ue0b4 · next ▸ 4\. Document the flag /u);
   assert.match(plain[3], /^│ skills \ue0b6litwork\ue0b4 · tests ✓ 12 /u);
   assert.match(plain[4], /^╰─ ctx 42% \ue0b6██▏ {2}\ue0b4 2m · Grok 4\.5 \[high\] · \$0\.43 · git main ─+╯$/u);
   assert.equal(plain.join('\n').match(/LIT/gu).length, 1, 'one brand pill');
@@ -255,6 +256,102 @@ test('pills and gauges keep their width in both forms, and a gauge is never empt
       assert.equal(cells(bar), 7);
       assert.equal(/[█▏▎▍▌▋▊▉]/u.test(bar), percent > 0, `${percent} ${round}`);
       assert.equal(!/[ ▏▎▍▌▋▊▉]/u.test(bar), percent === 100, `${percent} ${round}`);
+    }
+  }
+});
+
+// What a terminal draws for each character of a painted string: the character, its foreground and its background.
+// A space shows only its background. Only the gauge's own cells are compared, never the printed `NN%` beside them.
+function drawnCells(text) {
+  const drawn = [];
+  let fg = '';
+  let bg = '';
+  for (const part of text.split(/(\u001b\[[0-9;]*m)/u)) {
+    const codes = /^\u001b\[([0-9;]*)m$/u.exec(part);
+    if (!codes) {
+      for (const character of part) drawn.push({ character, fg: character === ' ' ? '' : fg, bg });
+      continue;
+    }
+    const list = codes[1] === '' ? ['0'] : codes[1].split(';');
+    for (let at = 0; at < list.length; at += 1) {
+      if (list[at] === '0') {
+        fg = '';
+        bg = '';
+      } else if (list[at] === '38' || list[at] === '48') {
+        const size = list[at + 1] === '2' ? 4 : 2;
+        const value = list.slice(at + 1, at + 1 + size).join(';');
+        if (list[at] === '38') fg = value;
+        else bg = value;
+        at += size;
+      }
+    }
+  }
+  return drawn.map(({ character, fg: ink, bg: paper }) => `${character}|${ink}|${paper}`);
+}
+const PARTIAL = /^[▏▎▍▌▋▊▉]\|/u;
+// The card is drawn only in truecolor, so `gauge` always paints 24-bit colour; no colour variable applies to these calls.
+const cardGauge = (percent, round) => drawnCells(gauge(percent, 7, ROLES[bandOf(percent)], round));
+
+test('the card gauge draws every percent from 0 to 100 differently, square and round', () => {
+  for (const round of [false, true]) {
+    const seen = new Set();
+    for (let percent = 0; percent <= 100; percent += 1) {
+      const cells = cardGauge(percent, round);
+      assert.equal(cells.length, 7, `${percent} ${round}`);
+      seen.add(cells.join(' '));
+    }
+    assert.equal(seen.size, 101, round ? 'round card gauge' : 'square card gauge');
+  }
+});
+
+test('in the card gauge the cell being filled brightens percent by percent until its glyph grows', () => {
+  const light = (cell) => cell.split('|')[1].split(';').slice(1).reduce((total, value) => total + Number(value), 0);
+  for (const round of [false, true]) {
+    let pairs = 0;
+    let before = null;
+    // Below 70 percent the band, and so the gauge colour, stays the same.
+    for (let percent = 1; percent < 70; percent += 1) {
+      const cells = drawnCells(gauge(percent, 7, ROLES.accent, round));
+      const at = cells.findIndex((cell) => PARTIAL.test(cell));
+      const now = at < 0 ? null : { at, glyph: cells[at][0], light: light(cells[at]) };
+      if (before && now && before.at === now.at && before.glyph === now.glyph) {
+        pairs += 1;
+        assert.ok(now.light > before.light, `${percent - 1}% and ${percent}% draw ${now.glyph} equally bright (${round})`);
+      }
+      before = now;
+    }
+    assert.ok(pairs > 10, `${round}: too few percents share a glyph to prove the brightening`);
+  }
+});
+
+test('at whole cells the card gauge is drawn as before, and full and empty cells look the same at every percent', () => {
+  // gauge() output before the per-percent change, at the percents that fill whole cells.
+  const BEFORE = {
+    '7 false 0': '\u001b[38;2;255;99;55m\u001b[48;2;42;36;64m       \u001b[0m',
+    '7 false 100': '\u001b[38;2;215;95;95m\u001b[48;2;42;36;64m███████\u001b[0m',
+    '7 true 0': '\u001b[38;2;42;36;64m\u001b[0m\u001b[38;2;255;99;55m\u001b[48;2;42;36;64m     \u001b[0m\u001b[38;2;42;36;64m\u001b[0m',
+    '7 true 20': '\u001b[38;2;255;99;55m\u001b[0m\u001b[38;2;255;99;55m\u001b[48;2;42;36;64m█    \u001b[0m\u001b[38;2;42;36;64m\u001b[0m',
+    '7 true 40': '\u001b[38;2;255;99;55m\u001b[0m\u001b[38;2;255;99;55m\u001b[48;2;42;36;64m██   \u001b[0m\u001b[38;2;42;36;64m\u001b[0m',
+    '7 true 60': '\u001b[38;2;255;99;55m\u001b[0m\u001b[38;2;255;99;55m\u001b[48;2;42;36;64m███  \u001b[0m\u001b[38;2;42;36;64m\u001b[0m',
+    '7 true 80': '\u001b[38;2;215;175;0m\u001b[0m\u001b[38;2;215;175;0m\u001b[48;2;42;36;64m████ \u001b[0m\u001b[38;2;42;36;64m\u001b[0m',
+    '7 true 100': '\u001b[38;2;215;95;95m\u001b[0m\u001b[38;2;215;95;95m\u001b[48;2;42;36;64m█████\u001b[0m\u001b[38;2;215;95;95m\u001b[0m',
+    '5 true 0': '\u001b[38;2;42;36;64m\u001b[0m\u001b[38;2;255;99;55m\u001b[48;2;42;36;64m   \u001b[0m\u001b[38;2;42;36;64m\u001b[0m',
+    '5 true 100': '\u001b[38;2;215;95;95m\u001b[0m\u001b[38;2;215;95;95m\u001b[48;2;42;36;64m███\u001b[0m\u001b[38;2;215;95;95m\u001b[0m',
+  };
+  for (const [name, expected] of Object.entries(BEFORE)) {
+    const [cells, round, percent] = name.split(' ');
+    assert.equal(gauge(Number(percent), Number(cells), ROLES[bandOf(Number(percent))], round === 'true'), expected, name);
+  }
+  for (const round of [false, true]) {
+    for (let percent = 0; percent <= 100; percent += 1) {
+      const colour = ROLES[bandOf(percent)];
+      const full = drawnCells(gauge(100, 7, colour, round));
+      const empty = drawnCells(gauge(0, 7, colour, round));
+      const cells = drawnCells(gauge(percent, 7, colour, round));
+      const kinds = cells.map((cell, at) => (cell === full[at] ? 'F' : cell === empty[at] ? 'E' : PARTIAL.test(cell) ? 'P' : '?'));
+      const inner = round ? kinds.slice(1, -1) : kinds;
+      assert.match(inner.join(''), /^F*P?E*$/u, `${percent}% ${round}: ${cells.join(' ')}`);
+      if (round) assert.deepEqual([kinds[0], kinds[6]], [percent > 0 ? 'F' : 'E', percent >= 100 ? 'F' : 'E'], `${percent}% caps`);
     }
   }
 });
