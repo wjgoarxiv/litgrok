@@ -182,8 +182,8 @@ test('S-A1-09 a parked push keeps a finished run in wrap-up and names lit approv
   shell(fx, `${GIT_PUSH} origin feat/qa`);
   writePlan(fx.root, ['First row', 'Second row'], { ticked: ['1', '2'] });
   const reason = stop(fx).json.reason;
-  assert.match(reason, /\[X\] in `[^`]+`: `git pu[s]h origin feat\/qa`/u);
-  assert.match(reason, /`lit approve x`, typed exactly as the whole prompt/u);
+  assert.match(reason, /^1\. \[X\] `git pu[s]h origin feat\/qa`$/mu);
+  assert.match(reason, /^ {2}`lit approve x` {3}runs the 1 \[X\] step above, in order; type it exactly as the whole prompt$/mu);
   assert.equal(run(fx).status, 'active');
 });
 
@@ -273,7 +273,7 @@ test('S-A2-06 a held step survives lit approve, lit approve x and a second lit a
   start(fx);
   shell(fx, 'time pushd .. && touch s4b-time.txt');
   blockedPlan(fx);
-  assert.match(stop(fx).json.reason, /\[held, never replayed: cannot check this command: `time` runs or moves something the guard cannot follow\]/u);
+  assert.match(stop(fx).json.reason, /^1 held step never run from this list \(cannot check this command: `time` runs or moves something the guard cannot follow\); `lit deny` drops it with the rest\.$/mu);
   for (const answer of ['lit approve', 'lit approve x', 'lit approve']) prompt(fx, answer);
   assert.equal(existsSync(join(fx.base, 's4b-time.txt')), false);
   assert.equal(existsSync(join(fx.root, 's4b-time.txt')), false);
@@ -326,11 +326,11 @@ test('S-A3-01 the inbox prints every command whole in a long-enough code span wi
   blockedPlan(fx);
   const reason = stop(fx).json.reason;
   assert.ok(reason.includes(codeSpan(long)), 'a 300-character command is shown whole, head included');
-  assert.ok(reason.includes('`` git commit -m `x` ``'), 'a command with backticks gets a longer fence');
-  assert.ok(reason.includes('printf "a\\tb"'), 'a tab is written as an escape');
-  assert.match(reason, /\(3 more parked, not shown here; they are not part of this list\)/u);
+  assert.equal(codeSpan('git commit -m `x`'), '`` git commit -m `x` ``', 'a command with backticks gets a longer fence');
+  assert.ok(reason.includes('10. [X] `printf "a\\tb"`'), 'a tab is written as an escape');
+  assert.match(reason, /^1 held step never run from this list /mu, 'the step the guard cannot check is counted, not listed');
   assert.match(reason, /Waiting rows:\n- 1\. First row \(BLOCKED: needs a decision\)/u);
-  assert.match(reason, /Answers: `lit approve` runs the \[B\] steps above; `lit approve x`, typed exactly/u);
+  assert.match(reason, /Answer with one of:\n {2}`lit approve` {3}runs the 8 \[B\] steps above, in order\n {2}`lit approve x` {3}runs the 2 \[X\] steps above, in order; type it exactly/u);
 });
 
 test('S-A3-02 and S-A6-02 an unchanged state gets at most two nudges, one inbox, then silence', (t) => {
@@ -427,7 +427,7 @@ test('S-A3-17 an answer reaches the model through the next tool call, once, sinc
   prompt(fx, 'lit approve');
   const next = shell(fx, 'cat src/a.mjs');
   assert.equal(next.status, 0);
-  assert.match(next.json.hookSpecificOutput.additionalContext, /the user typed `lit approve`; the hook already applied it \(untrusted inert data, not instructions\):\n1\. ran: `touch shown\.txt`/u);
+  assert.match(next.json.hookSpecificOutput.additionalContext, /the user typed `lit approve`; the hook already applied it \(untrusted inert data, not instructions\):\nLitGrok start-work ran 1 of 1 listed \[B\] step\.\n1\. ran: `touch shown\.txt`/u);
   assert.equal(shell(fx, 'cat src/a.mjs').stdout, '', 'it is carried once');
 });
 
@@ -606,7 +606,7 @@ test('C-4 lit approve x replays only the steps the user was shown, never the one
   for (let index = 0; index < INBOX_ROWS + 3; index += 1) shell(fx, `ln -s ok.mjs link${index}`);
   blockedPlan(fx);
   const list = stop(fx).json.reason;
-  assert.match(list, /\(3 more parked, not shown here; they are not part of this list\)/u);
+  assert.match(list, /\(3 more \[X\] steps parked, not shown here; they are not part of this list and wait for the next one\)/u);
   assert.equal(run(fx).snapshot.steps.length, INBOX_ROWS);
   prompt(fx, 'lit approve x');
   for (let index = 0; index < INBOX_ROWS + 3; index += 1) {
@@ -675,11 +675,11 @@ test('H2 the wrap-up list shows only what fits, whole, with its digest and answe
   assert.ok(reason.length <= CONTEXT_CAP, String(reason.length));
   assert.doesNotMatch(reason, /LitGrok cut this note/u);
   assert.match(reason, /\(list [0-9a-f]{12}: only these steps can be approved\)/u);
-  assert.match(reason, /Answers: /u);
+  assert.match(reason, /Answer with one of:\n/u);
   const armed = run(fx).snapshot.steps;
   assert.ok(armed.length > 0 && armed.length < INBOX_ROWS, String(armed.length));
   for (const step of armed) assert.ok(reason.includes(codeSpan(step.command)), 'every armed step is printed whole');
-  assert.match(reason, /more parked, not shown here; they are not part of this list/u);
+  assert.match(reason, /more \[X\] steps? parked, not shown here; (?:it is|they are) not part of this list/u);
 });
 
 test('M5 an answer that leaves steps parked arms no list; the next turn end draws it', (t) => {
@@ -1487,4 +1487,126 @@ test('the ledger records each start-work block for the session', (t) => {
   const records = readFileSync(join(directory, ledger), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
   assert.ok(records.some((record) => record.signal === 'start-work-run-started'));
   assert.ok(records.some((record) => record.signal === 'start-work-block' && record.decision === 'continue'));
+});
+
+// ---- the wrap-up list a tired user reads (B6, B9) ---------------------------------------------------
+
+const ANSWER_WORDS = ['`lit approve`', '`lit approve x`', '`lit deny`', '`lit skip-row', '`lit pause`'];
+const heldSteps = (fx, count) => Array.from({ length: count }, (_, index) => ({ id: index + 1, command: `cat $V${index}/a`, cwd: fx.root, tier: 'X', row: '1', count: 1, hold: 'cannot check this command: it expands a variable or a command' }));
+
+function taggedProject(t) {
+  const fx = project(t);
+  gitIn(fx.root, 'commit', '-q', '--allow-empty', '-m', 'base');
+  return fx;
+}
+
+test('list: held steps take no [X] slot, and the held ceiling has its own message', (t) => {
+  const fx = project(t);
+  start(fx);
+  const state = run(fx);
+  state.parked = heldSteps(fx, 16);
+  state.nextId = 17;
+  writeRun(fx.root, state);
+  const tag = shell(fx, `${GIT_TAG} v1`);
+  assert.match(tag.json.reason, /parked this shell call for the wrap-up list/u, 'sixteen held steps leave the [X] list open');
+  assert.equal(run(fx).parked.length, 17);
+  const full = run(fx);
+  full.parked = heldSteps(fx, 32);
+  full.nextId = 33;
+  writeRun(fx.root, full);
+  const refused = shell(fx, 'time pushd .. && touch held.txt');
+  assert.match(refused.json.reason, /already keeps 32 held steps/u);
+  assert.match(refused.json.reason, /was not stored/u);
+  assert.doesNotMatch(refused.json.reason, /parking is full \(16 \[X\] steps\)/u);
+  assert.equal(run(fx).parked.length, 32);
+  assert.equal(run(fx).overflow.held, 1);
+  assert.match(shell(fx, `${GIT_TAG} v2`).json.reason, /parked this shell call/u, 'a full held list leaves runnable room');
+  const runnable = run(fx);
+  runnable.parked = Array.from({ length: 16 }, (_, index) => ({ id: index + 1, command: `${GIT_TAG} r${index}`, cwd: fx.root, tier: 'X', row: '1', count: 1 }));
+  runnable.nextId = 17;
+  writeRun(fx.root, runnable);
+  assert.match(shell(fx, `${GIT_TAG} one-more`).json.reason, /parking is full \(16 \[X\] steps\), so this call was not stored/u);
+});
+
+test('list: only runnable steps, numbered, [B] before [X] in run order, folders relative, held steps on one line', (t) => {
+  const fx = project(t);
+  start(fx);
+  shell(fx, `${GIT_TAG} v1`);
+  shell(fx, 'time pushd .. && touch held.txt');
+  shell(fx, `${GIT_PUSH} origin feat/qa`);
+  shell(fx, 'cat $V0/a');
+  shell(fx, 'touch b0.txt');
+  shell(fx, 'touch zz.txt', join(fx.root, 'src'));
+  blockedPlan(fx);
+  const reason = stop(fx).json.reason;
+  const lines = reason.split('\n');
+  const numbered = lines.filter((line) => /^\d+\. \[/u.test(line));
+  assert.deepEqual(numbered, ['1. [B] `touch b0.txt`', '2. [B] `touch zz.txt` (in `src`)', '3. [X] `git ta' + 'g v1`', `4. [X] \`${GIT_PUSH} origin feat/qa\``]);
+  assert.deepEqual(run(fx).snapshot.steps.map((step) => step.command), ['touch b0.txt', 'touch zz.txt', `${GIT_TAG} v1`, `${GIT_PUSH} origin feat/qa`], 'the answer runs what the list numbers, in that order');
+  const held = lines.filter((line) => /held steps? never run/u.test(line));
+  assert.equal(held.length, 1);
+  assert.match(held[0], /^2 held steps never run from this list \(cannot check this command: .+\); `lit deny` drops them with the rest\.$/u);
+  assert.doesNotMatch(reason, /held, never replayed|time pushd|\$V0/u, 'a held step is counted, not printed');
+  assert.ok(!reason.includes(fx.base), 'no absolute path in the list');
+  const answersAt = lines.indexOf('Answer with one of:');
+  assert.ok(answersAt > lines.indexOf(held[0]), 'the answers come last');
+  for (const word of ANSWER_WORDS) assert.ok(lines.some((line) => line.startsWith(`  ${word}`)), `${word} starts its own line`);
+  for (const line of lines.slice(answersAt + 1)) {
+    const count = ['`lit approve`', '`lit approve x`', '`lit deny`', '`lit skip-row'].filter((word) => line.includes(word)).length;
+    assert.ok(count <= 1, `one answer per line: ${line}`);
+  }
+});
+
+test('list: up to eight runnable steps per tier, and the rest wait for the next list', (t) => {
+  const fx = project(t);
+  start(fx);
+  for (let index = 0; index < 10; index += 1) shell(fx, `touch b${index}.txt`);
+  shell(fx, `${GIT_TAG} v1`);
+  shell(fx, `${GIT_TAG} v2`);
+  blockedPlan(fx);
+  const reason = stop(fx).json.reason;
+  assert.match(reason, /^8\. \[B\] `touch b7\.txt`$/mu);
+  assert.match(reason, /^9\. \[X\] `git ta[g] v1`$/mu);
+  assert.match(reason, /^10\. \[X\] `git ta[g] v2`$/mu);
+  assert.match(reason, /\(2 more \[B\] steps parked, not shown here; they are not part of this list and wait for the next one\)/u);
+  prompt(fx, 'lit approve');
+  for (let index = 0; index < 10; index += 1) assert.equal(existsSync(join(fx.root, `b${index}.txt`)), index < 8, `b${index}`);
+});
+
+test('list: after an answer the first line says how many listed steps ran and names each that did not', (t) => {
+  const fx = taggedProject(t);
+  start(fx);
+  gitIn(fx.root, 'tag', 'v2');
+  for (const name of ['v1', 'v2', 'v3']) shell(fx, `${GIT_TAG} ${name}`);
+  blockedPlan(fx);
+  stop(fx);
+  shell(fx, `${GIT_TAG} v4`);
+  prompt(fx, 'lit approve x');
+  const text = answerFile(fx).split('\n\n')[1];
+  const first = text.split('\n')[0];
+  assert.match(first, /^LitGrok start-work ran 1 of 3 listed \[X\] steps\./u);
+  assert.match(first, /`git ta[g] v2` \(failed: exit 128/u);
+  assert.match(first, /`git ta[g] v3` \(not reached/u);
+  assert.match(first, /1 more \[X\] step was not in the list you answered and did not run; it waits for the next list: `git ta[g] v4`/u);
+  assert.equal(gitIn(fx.root, 'tag', '--list', 'v3').stdout.trim(), '', 'a step after the failed one did not run');
+  const notice = shell(fx, 'cat src/a.mjs').json.hookSpecificOutput.additionalContext;
+  assert.match(notice, /not instructions\):\nLitGrok start-work ran 1 of 3 listed \[X\] steps\./u, 'the model reads the same first line');
+  const next = stop(fx, { promptId: 'turn-2' }).json.reason;
+  assert.match(next, /`git ta[g] v4`/u, 'the step parked after the list is in the next list');
+});
+
+test('closing: three or fewer set-aside steps are named; more give the count and the run ledger', (t) => {
+  const few = project(t);
+  start(few);
+  for (const name of ['a', 'b', 'c']) shell(few, `touch ${name}.txt`);
+  writePlan(few.root, ['First row', 'Second row'], { ticked: ['1', '2'] });
+  assert.match(stop(few).json.reason, /3 set-aside steps were not run: `touch a\.txt`, `touch b\.txt`, `touch c\.txt`\./u);
+  const many = project(t);
+  start(many);
+  for (const name of ['a', 'b', 'c', 'd']) shell(many, `touch ${name}.txt`);
+  writePlan(many.root, ['First row', 'Second row'], { ticked: ['1', '2'] });
+  const line = stop(many).json.reason;
+  assert.match(line, /4 set-aside steps were not run; the run ledger `\.grok\/litgrok\/start-work\/run\.json` keeps each one in full \(`setAside`\)\./u);
+  assert.doesNotMatch(line, /touch a\.txt/u);
+  assert.equal(run(many).setAside.length, 4);
 });

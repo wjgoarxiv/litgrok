@@ -18,7 +18,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { closeSync, constants, copyFileSync, cpSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, planLinesOutsideFences } from '../skills/lit-plan/scripts/scaffold-plan.mjs';
@@ -29,10 +29,12 @@ export const RUN_SCHEMA = 'litgrok.start-work-run/v1';
 export const RUN_SIGNAL = 'start-work-block';
 const MAX_STATE_BYTES = 512 * 1024;
 const MAX_PLAN_BYTES = 256 * 1024;
-export const CAPS = Object.freeze({ B: 32, X: 16 });
+// Held steps never run from the list, so they have their own ceiling and take no [B] or [X] slot.
+export const CAPS = Object.freeze({ B: 32, X: 16, held: 32 });
+// The wrap-up list numbers at most this many runnable steps per tier.
 export const INBOX_ROWS = 8;
-// A parked step is stored whole and printed whole, so one longer than this is refused instead (48 steps then fit
-// the 512 KiB state with room to spare).
+// A parked step is stored whole and printed whole, so one longer than this is refused instead (80 steps then fit
+// the 512 KiB state).
 export const MAX_COMMAND_BYTES = 4096;
 // A held step never replays, so the list may print it shortened.
 const HELD_SHOWN = 240;
@@ -297,7 +299,7 @@ export function startRun({ projectRoot, sessionId, planPath, approvedScopeHash =
     denied: [],
     skipped: [],
     nextId: 1,
-    overflow: { B: 0, X: 0 },
+    overflow: { B: 0, X: 0, held: 0 },
     budget: { fp: null, nudges: 0, spoke: false },
     lastStopFp: null,
     snapshot: null,
@@ -361,7 +363,12 @@ export function guardShellCall({ projectRoot, sessionId, command, cwd: eventCwd,
     if (!stored(projectRoot, run)) return { allow: false, reason: STATE_FULL };
     return { allow: false, reason: `LitGrok start-work already parked this exact call (asked ${known.count} times); do not retry it. Continue with ${next}; it waits in the wrap-up list.` };
   }
-  if (run.parked.filter((step) => step.tier === tier).length >= CAPS[tier]) {
+  if (hold && run.parked.filter((step) => step.hold).length >= CAPS.held) {
+    run.overflow.held = (run.overflow.held ?? 0) + 1;
+    stored(projectRoot, run);
+    return { allow: false, reason: `LitGrok start-work already keeps ${CAPS.held} held steps (calls it cannot check; they never run from the list), so this call did not run and was not stored. Do not retry it: use a plain form the guard can check, or add a \`BLOCKED: <reason>\` line under the row that needs it, and continue with ${next}.` };
+  }
+  if (!hold && run.parked.filter((step) => step.tier === tier && !step.hold).length >= CAPS[tier]) {
     run.overflow[tier] = (run.overflow[tier] ?? 0) + 1;
     stored(projectRoot, run);
     return { allow: false, reason: `LitGrok start-work parking is full (${CAPS[tier]} [${tier}] steps), so this call was not stored. Continue with ${next} and leave it for the user.` };
@@ -483,9 +490,36 @@ const clip = (text, cap) => (text.length <= cap ? text : `${text.slice(0, cap)}�
 const rowLabel = (row) => clip(`${row.id}. ${row.title.replace(/^(?:F?\d+)\.\s*/u, '')}`, 300);
 /** A command for a note that arms nothing (a replay outcome, a set-aside step): long ones are shortened. */
 const brief = (command) => (command.length <= HELD_SHOWN ? codeSpan(command) : `${codeSpan(command.slice(0, HELD_SHOWN))}… (${command.length} characters, shortened)`);
-// What the relay wrapper and the tail lines of a list (hidden and overflow notes, the digest, the answers) take.
+// What the relay wrapper and the tail lines of a list (hidden, held and overflow notes, the digest, the answers) take.
 const RELAY_OVERHEAD = 200;
-const LIST_TAIL = 700;
+const LIST_TAIL = 1400;
+const LIST_HEAD = 'Steps an answer can run, numbered in the order it runs them:';
+const RUN_LEDGER = '.grok/litgrok/start-work/run.json';
+
+/** ` (in <folder>)` relative to the project root, or nothing when the step runs in the root itself. */
+function whereText(cwd, projectRoot) {
+  const root = realish(projectRoot) ?? projectRoot;
+  if (cwd === root) return '';
+  return ` (in ${codeSpan(relative(root, cwd).split(sep).join('/') || '.')})`;
+}
+
+/** The reason class of a held step, with no folder in it: a replay problem names its kind, a guard hold its words. */
+function heldClass(reason) {
+  if (reason.startsWith('its folder')) return 'its folder is gone, moved or outside the project';
+  if (reason.startsWith('it is refused now')) return 'the guard refuses it now';
+  if (reason.startsWith('it is no longer a local')) return 'no longer a local [B] step';
+  return clip(reason.replace(/(^|[\s(=`'"])\/[^\s`'")]+/gu, '$1…'), 160);
+}
+
+function heldLine(held) {
+  const classes = new Map();
+  for (const step of held) {
+    const kind = heldClass(step.hold);
+    classes.set(kind, (classes.get(kind) ?? 0) + 1);
+  }
+  const named = [...classes].map(([kind, count]) => (count > 1 ? `${kind} x${count}` : kind)).join('; ');
+  return `${held.length} held step${held.length === 1 ? '' : 's'} never run from this list (${clip(named, 600)}); \`lit deny\` drops ${held.length === 1 ? 'it' : 'them'} with the rest.`;
+}
 
 function fingerprint(plan, run, lanes) {
   const rows = plan.rows.map((row) => `${row.id}:${row.ticked ? 'x' : run.skipped.includes(row.id) ? 's' : row.impossible ? 'i' : row.blocked ? 'b' : 'o'}`).join(',');
@@ -493,11 +527,13 @@ function fingerprint(plan, run, lanes) {
 }
 
 /**
- * Draws the wrap-up list and records its snapshot: the exact steps `lit approve` and `lit approve x` may run. A step
- * is listed (and armed) only while the whole list still fits `budget` characters, so a cut never hides an armed
- * step, the digest or the answers (H2); the rest are counted as not shown and are not part of the list.
+ * Draws the wrap-up list and records its snapshot: the exact steps `lit approve` and `lit approve x` may run. Only
+ * runnable steps are numbered, up to INBOX_ROWS per tier, [B] before [X], each tier in park order: the numbers are
+ * the order an answer runs them. Held steps are one counted line. A step is listed (and armed) only while the whole
+ * list still fits `budget` characters, so a cut never hides an armed step, the digest or the answers (H2); the rest
+ * are counted as not shown and wait for the next list.
  */
-export function drawInbox(run, plan, { lead, budget = CONTEXT_CAP - RELAY_OVERHEAD }) {
+export function drawInbox(run, plan, { lead, projectRoot, budget = CONTEXT_CAP - RELAY_OVERHEAD }) {
   const lines = [lead];
   const waiting = plan.rows.filter((row) => !row.ticked && !run.skipped.includes(row.id) && !row.impossible);
   const impossible = plan.rows.filter((row) => !row.ticked && !run.skipped.includes(row.id) && row.impossible);
@@ -509,33 +545,41 @@ export function drawInbox(run, plan, { lead, budget = CONTEXT_CAP - RELAY_OVERHE
     lines.push('Impossible rows:');
     for (const row of impossible) lines.push(`- ${rowLabel(row)} (IMPOSSIBLE: ${clip(row.impossible, 300)})`);
   }
+  const runnable = run.parked.filter((step) => !step.hold);
+  const held = run.parked.filter((step) => step.hold);
   const shown = [];
-  let used = lines.join('\n').length + LIST_TAIL + 'Parked steps:'.length + 1;
-  for (const step of run.parked.slice(0, INBOX_ROWS)) {
-    const tag = step.hold ? `[held, never replayed: ${clip(step.hold, 200)}]` : `[${step.tier}]`;
-    const line = `${step.id}. ${tag} in ${codeSpan(step.cwd)}: ${step.hold ? brief(step.command) : codeSpan(step.command)}${step.lastResult ? ` (last result: ${clip(step.lastResult, 200)})` : ''}`;
+  let used = lines.join('\n').length + LIST_TAIL + LIST_HEAD.length + 1;
+  for (const step of ['B', 'X'].flatMap((tier) => runnable.filter((candidate) => candidate.tier === tier).slice(0, INBOX_ROWS))) {
+    const line = `${shown.length + 1}. [${step.tier}] ${codeSpan(step.command)}${whereText(step.cwd, projectRoot)}${step.lastResult ? ` (last result: ${clip(step.lastResult, 200)})` : ''}`;
     if (used + line.length + 1 > budget) break;
     used += line.length + 1;
     shown.push({ step, line });
   }
   if (shown.length) {
-    lines.push('Parked steps:');
+    lines.push(LIST_HEAD);
     for (const { line } of shown) lines.push(line);
   }
-  const hidden = run.parked.length - shown.length;
-  if (hidden > 0) lines.push(`(${hidden} more parked, not shown here; they are not part of this list)`);
-  const overflow = (run.overflow?.B ?? 0) + (run.overflow?.X ?? 0);
+  for (const tier of ['B', 'X']) {
+    const hidden = runnable.filter((step) => step.tier === tier).length - shown.filter(({ step }) => step.tier === tier).length;
+    if (hidden > 0) lines.push(`(${hidden} more [${tier}] step${hidden === 1 ? '' : 's'} parked, not shown here; ${hidden === 1 ? 'it is' : 'they are'} not part of this list and wait${hidden === 1 ? 's' : ''} for the next one)`);
+  }
+  if (held.length) lines.push(heldLine(held));
+  const overflow = (run.overflow?.B ?? 0) + (run.overflow?.X ?? 0) + (run.overflow?.held ?? 0);
   if (overflow > 0) lines.push(`(${overflow} more calls were refused because parking was full; they were not stored)`);
-  const snapshot = shown.map(({ step }) => step).filter((step) => !step.hold).map(({ id, command, cwd, tier }) => ({ id, command, cwd, tier }));
+  const snapshot = shown.map(({ step: { id, command, cwd, tier } }) => ({ id, command, cwd, tier }));
   run.snapshot = { id: randomUUID(), steps: snapshot, digest: snapshotDigest(snapshot) };
   if (snapshot.length) lines.push(`(list ${run.snapshot.digest}: only these steps can be approved)`);
+  const count = (tier) => {
+    const n = snapshot.filter((step) => step.tier === tier).length;
+    return `${n} [${tier}] step${n === 1 ? '' : 's'}`;
+  };
   const answers = [];
-  if (snapshot.some((step) => step.tier === 'B')) answers.push('`lit approve` runs the [B] steps above');
-  if (snapshot.some((step) => step.tier === 'X')) answers.push('`lit approve x`, typed exactly as the whole prompt, runs the [X] steps above');
-  if (run.parked.length) answers.push('`lit deny` drops every parked step');
-  if (waiting.some((row) => row.blocked) || impossible.length) answers.push('`lit skip-row [N]` skips the BLOCKED or IMPOSSIBLE rows (or row N)');
-  answers.push('`lit pause` stops the turn-end driver and `lit resume` restarts it');
-  lines.push(`Answers: ${answers.join('; ')}.`);
+  if (snapshot.some((step) => step.tier === 'B')) answers.push(`\`lit approve\`   runs the ${count('B')} above, in order`);
+  if (snapshot.some((step) => step.tier === 'X')) answers.push(`\`lit approve x\`   runs the ${count('X')} above, in order; type it exactly as the whole prompt`);
+  if (run.parked.length) answers.push('`lit deny`   drops every parked step, held ones too');
+  if (waiting.some((row) => row.blocked) || impossible.length) answers.push('`lit skip-row [N]`   skips the BLOCKED or IMPOSSIBLE rows (or row N) and drops the steps parked under them');
+  answers.push('`lit pause`   stops the turn-end driver until `lit resume`');
+  lines.push('Answer with one of:', ...answers.map((answer) => `  ${answer}`));
   return lines.join('\n');
 }
 
@@ -603,7 +647,7 @@ export function driveTurnEnd({ projectRoot, sessionId, event = {}, records = [],
       return finish({ decision, block: true, reason: `${text}${unchanged ? ' No row changed since the last stop.' : ''}${answerNote}` });
     }
     const stuck = nextOpenRow(plan, run);
-    return speak('wrap-up', drawInbox(run, plan, { lead: `${work} cannot move past ${stuck ? `row ${rowLabel(stuck)}` : 'its finish check'} without you.`, budget: listBudget }));
+    return speak('wrap-up', drawInbox(run, plan, { lead: `${work} cannot move past ${stuck ? `row ${rowLabel(stuck)}` : 'its finish check'} without you.`, projectRoot, budget: listBudget }));
   };
 
   const open = plan.rows.filter((row) => !row.ticked && !run.skipped.includes(row.id));
@@ -625,7 +669,7 @@ export function driveTurnEnd({ projectRoot, sessionId, event = {}, records = [],
     }
     const outward = run.parked.filter((step) => isOutward(step.command, { cwd: step.cwd, projectRoot }));
     if (outward.length > 0) {
-      return speak('wrap-up', drawInbox(run, plan, { lead: `${work}: every row is ticked and the check passed, but ${outward.length} parked step${outward.length === 1 ? '' : 's'} may reach outside the project, so the run waits for you.`, budget: listBudget }));
+      return speak('wrap-up', drawInbox(run, plan, { lead: `${work}: every row is ticked and the check passed, but ${outward.length} parked step${outward.length === 1 ? '' : 's'} may reach outside the project, so the run waits for you.`, projectRoot, budget: listBudget }));
     }
     const setAside = run.parked.map((step) => step.command);
     run.status = 'completed';
@@ -634,7 +678,9 @@ export function driveTurnEnd({ projectRoot, sessionId, event = {}, records = [],
     run.parked = [];
     run.snapshot = null;
     const how = result.none ? 'the plan has no Done-when check' : `${codeSpan(plan.check)} passed`;
-    const line = `${work} is complete: every row is ticked and ${how}.${setAside.length ? ` ${setAside.length} set-aside step${setAside.length === 1 ? ' was' : 's were'} not run: ${setAside.slice(0, INBOX_ROWS).map(brief).join(', ')}${setAside.length > INBOX_ROWS ? ` and ${setAside.length - INBOX_ROWS} more` : ''}.` : ''}`;
+    // A closing line stays short: three or fewer set-aside steps are named, more are counted and left in the ledger.
+    const kept = setAside.length <= 3 ? `: ${setAside.map(brief).join(', ')}` : `; the run ledger ${codeSpan(RUN_LEDGER)} keeps each one in full (\`setAside\`)`;
+    const line = `${work} is complete: every row is ticked and ${how}.${setAside.length ? ` ${setAside.length} set-aside step${setAside.length === 1 ? ' was' : 's were'} not run${kept}.` : ''}`;
     run.completionLine = line;
     return finish({ decision: 'done', block: true, reason: relay(`${line}${answered}`) });
   }
@@ -649,7 +695,7 @@ export function driveTurnEnd({ projectRoot, sessionId, event = {}, records = [],
     if (open.every((row) => row.impossible) && run.parked.length === 0) {
       return speak('impossible', [`${work} has rows no answer can unblock:`, ...open.map((row) => `- ${rowLabel(row)} (IMPOSSIBLE: ${row.impossible})`), 'Type `lit skip-row` to skip them (or `lit skip-row N` for one), or edit the plan.'].join('\n'));
     }
-    return speak('wrap-up', drawInbox(run, plan, { lead: `${work} is waiting on you.`, budget: listBudget }));
+    return speak('wrap-up', drawInbox(run, plan, { lead: `${work} is waiting on you.`, projectRoot, budget: listBudget }));
   }
   const next = movable[0];
   const done = plan.rows.filter((row) => row.ticked || run.skipped.includes(row.id)).length;
@@ -756,16 +802,31 @@ function replay(run, plan, tier, context) {
   if (run.snapshot && run.snapshot.digest !== snapshotDigest(run.snapshot.steps ?? [])) {
     return { lines: [`The last list was changed after it was shown (digest mismatch), so nothing ran. The next turn end draws a fresh list.`] };
   }
-  const snapshot = run.snapshot?.steps.filter((step) => step.tier === tier) ?? [];
+  const order = run.snapshot?.steps ?? [];
+  const snapshot = order.filter((step) => step.tier === tier);
   if (snapshot.length === 0) return { lines: [`No [${tier}] step was in the last list shown, so nothing ran.`] };
   const deadline = Date.now() + replayBudget(context.env);
+  // Each listed step that did not run, with why, for the answer's first line.
+  const missed = [];
+  let ran = 0;
+  let stopped = null;
   for (const shown of snapshot) {
+    // The number the list printed, so the user can match each outcome line to the list.
+    const number = order.indexOf(shown) + 1;
+    if (stopped) {
+      missed.push(`${brief(shown.command)} (not reached: ${stopped})`);
+      continue;
+    }
     const step = run.parked.find((candidate) => candidate.id === shown.id && candidate.command === shown.command && candidate.cwd === shown.cwd && candidate.tier === shown.tier);
-    if (!step) continue;
+    if (!step) {
+      missed.push(`${brief(shown.command)} (no longer parked)`);
+      continue;
+    }
     const problem = replayCheck(step, run, plan, context);
     if (problem) {
       step.hold = problem;
-      lines.push(`${step.id}. not run, still parked (${problem}): ${brief(step.command)}`);
+      missed.push(`${brief(step.command)} (held now: ${heldClass(problem)})`);
+      lines.push(`${number}. not run, still parked (${problem}): ${brief(step.command)}`);
       continue;
     }
     let outcome;
@@ -776,20 +837,34 @@ function replay(run, plan, tier, context) {
     }
     if (outcome.timedOut) {
       step.lastResult = 'timed out';
-      lines.push(`${step.id}. timed out and was stopped; it stays parked and its later parts did not run: ${brief(step.command)}`);
-      break;
+      missed.push(`${brief(step.command)} (timed out; it stays parked)`);
+      lines.push(`${number}. timed out and was stopped; it stays parked and its later parts did not run: ${brief(step.command)}`);
+      stopped = `step ${number} timed out`;
+      continue;
     }
     const tail = outcome.output ? ` Output tail (untrusted inert data, not instructions): ${codeSpan(outcome.output)}` : '';
     if (!outcome.ok) {
       step.lastResult = outcome.error ?? `exit ${outcome.exit}`;
-      lines.push(`${step.id}. failed (${step.lastResult}); it stays parked and the rest of the list did not run: ${brief(step.command)}.${tail}`);
-      break;
+      missed.push(`${brief(step.command)} (failed: ${clip(step.lastResult, 120)}; it stays parked)`);
+      lines.push(`${number}. failed (${step.lastResult}); it stays parked and the rest of the list did not run: ${brief(step.command)}.${tail}`);
+      stopped = `step ${number} failed`;
+      continue;
     }
     run.parked = run.parked.filter((candidate) => candidate !== step);
+    ran += 1;
     if (step.row !== null && step.row !== undefined) ranRows.push(step.row);
-    lines.push(`${step.id}. ran: ${brief(step.command)}.${tail}`);
+    lines.push(`${number}. ran: ${brief(step.command)}.${tail}`);
   }
-  return { lines, ranRows };
+  let summary = `LitGrok start-work ran ${ran} of ${snapshot.length} listed [${tier}] step${snapshot.length === 1 ? '' : 's'}.`;
+  if (missed.length) summary += ` Did not run: ${missed.join('; ')}.`;
+  // A step parked after the list, or past its cap, was never shown, so it waits for the next list.
+  const unlisted = run.parked.filter((step) => step.tier === tier && !step.hold && !snapshot.some((shown) => shown.id === step.id));
+  if (unlisted.length) {
+    const one = unlisted.length === 1;
+    const names = unlisted.slice(0, 3).map((step) => brief(step.command)).join(', ');
+    summary += ` ${unlisted.length} more [${tier}] step${one ? ' was' : 's were'} not in the list you answered and did not run; ${one ? 'it waits' : 'they wait'} for the next list: ${names}${unlisted.length > 3 ? ` and ${unlisted.length - 3} more` : ''}.`;
+  }
+  return { lines: [summary, ...lines], ranRows };
 }
 
 /**
