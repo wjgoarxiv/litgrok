@@ -1,6 +1,7 @@
 // The hook half of lit-plan's approval. goal-propose.mjs asked the question and wrote consent.json; when the
-// user's whole prompt is exactly `yes`, this module starts start-work on the plan and arms LitGrok's own goal
-// record in one step, closes it on `lit cancel`, and gives the Stop hook its turn-end work. Grok Build's native
+// user's whole prompt is exactly `yes`, this module starts start-work on the plan with no goal; exactly `yes goal`
+// starts it and arms LitGrok's own goal record in the same step. It closes the record on `lit cancel` and gives
+// the Stop hook its turn-end work. Grok Build's native
 // `/goal` is typed by the user alone, so nothing here sets, reads or clears it.
 //
 //   owner.json   { plan, condition|null, reason|null, hash, id, check, sessionId, armedAt, start, asked?, closed? }
@@ -149,7 +150,8 @@ function armLoopGoal({ directory, consent, sessionId, now }) {
 }
 
 /**
- * The prompt side. `yes` to a live consent arms the owner record for this session; `no` drops the
+ * The prompt side. `yes` to a live consent starts the work and `yes goal` also arms the goal, both in the owner
+ * record for this session; `no` drops the
  * consent; `edit` leaves it for the next question. `lit cancel` closes this session's own record.
  * Returns what happened, for tests and the ledger; it prints nothing (the host drops the output).
  */
@@ -169,15 +171,21 @@ export function answerGoalPrompt({ workspaceRoot, sessionId, prompt, ledgerFile 
   if (reply !== null) {
     if (!consentIsLive(consent, now) || consent.kind === 'loop') return { did: 'none' };
     if (reply === 'edit') return { did: 'edit' };
+    // `yes goal` answers only a question that offered a goal; elsewhere it is not one of the words asked for.
+    if (reply === 'yes goal' && typeof consent.condition !== 'string') return { did: 'none' };
     removeRecord(directory, 'consent.json');
     if (reply === 'no') return { did: 'declined' };
-    const { condition, reason, hash, id, plan, check } = consent;
+    const { id, plan, check } = consent;
+    // `yes` starts the work only; the goal the question offered is armed by `yes goal` alone.
+    const condition = reply === 'yes goal' ? consent.condition : null;
+    const reason = typeof consent.condition === 'string' ? GOAL_STATUS.declinedGoal : consent.reason ?? null;
     const refusal = startRefusal({ workspaceRoot, sessionId, plan, now });
     if (refusal) return { did: 'refused', id, status: answer(directory, id, 'refused', GOAL_STATUS.refused(refusal), now) };
     // The same row change `/start-work <plan>` makes: this session is now in the work stage.
     if (ledgerFile) updateWorkflowState(ledgerFile, sessionId, { stage: 'work', entry: 'switch', active: null, planPath: plan });
     const at = new Date(now).toISOString();
-    writeRecord(directory, 'owner.json', { version: 2, plan, condition: condition ?? null, reason: reason ?? null, hash, id, check: check ?? null, sessionId, armedAt: at, start: { at } });
+    const hash = conditionHash(consentKey({ plan, condition }));
+    writeRecord(directory, 'owner.json', { version: 2, plan, condition, reason, hash, id, check: check ?? null, sessionId, armedAt: at, answer: reply, start: { at } });
     const line = typeof condition === 'string' ? GOAL_STATUS.started(plan, id, condition) : GOAL_STATUS.startedNoGoal(plan, reason);
     // `plan` and `scopeHash` (the charter lines as asked) let the prompt hook start the start-work run itself.
     return { did: typeof condition === 'string' ? 'started-armed' : 'started', id, plan, scopeHash: typeof consent.scopeHash === 'string' ? consent.scopeHash : null, status: answer(directory, id, 'started', line, now) };
@@ -221,7 +229,7 @@ function planTurnEnd({ workspaceRoot, sessionId, runOwnsTurnEnd, now }) {
     return {
       block: true,
       start: true,
-      reason: `LitGrok start-work [lit:${owner.id}]: the user approved ${owner.plan} with yes. Load the start-work skill and run that plan now, `
+      reason: `LitGrok start-work [lit:${owner.id}]: the user approved ${owner.plan} with ${owner.answer === 'yes goal' ? 'yes goal' : 'yes'}. Load the start-work skill and run that plan now, `
         + 'row by row, exactly as if they had typed /start-work with it. Do not ask again.',
     };
   }

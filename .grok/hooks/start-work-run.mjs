@@ -1,8 +1,8 @@
 // The start-work run: one session executing one plan without a person at the keyboard.
 //
 // Three Grok Build hooks share one state file, `.grok/litgrok/start-work/run.json` in the project:
-// - `UserPromptSubmit` starts a run (a typed `start-work` / `lit start` prompt, or the exact `yes` to a lit-plan
-//   approval question, through lit-goal.mjs) and applies the typed answers: `lit approve`, `lit approve x`,
+// - `UserPromptSubmit` starts a run (a typed `start-work` / `lit start` prompt, or the exact `yes` or `yes goal` to a
+//   lit-plan approval question, through lit-goal.mjs) and applies the typed answers: `lit approve`, `lit approve x`,
 //   `lit deny`, `lit skip-row [N]`, `lit pause`, `lit resume`. Grok drops the stdout of an allowing prompt
 //   hook, so an answer's outcome is stored in the run and in `answer.md` beside it; the next tool call
 //   (`PreToolUse` `additionalContext`) or the next turn end carries it to the model. Only a blocked prompt

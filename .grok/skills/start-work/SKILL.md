@@ -161,7 +161,7 @@ and record that it no longer exists.
 ## Unattended run
 
 A typed `start-work` (or `start-work plans/<slug>.md`, `lit start …`), or the
-user's exact `yes` to a lit-plan approval question, starts a run of that plan
+user's exact `yes` or `yes goal` to a lit-plan approval question, starts a run of that plan
 (the newest plan with rows when none is named) for this session. LitGrok's
 hooks keep it in `.grok/litgrok/start-work/run.json` and carry it so it can
 finish with nobody at the keyboard:

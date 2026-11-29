@@ -7,11 +7,13 @@
 //
 // Compiles the plan's `## Done when` block into one goal condition, lints it, runs the check once to
 // prove the condition is false now, and records the question in `.grok/litgrok/goal/consent.json`.
-// It prints the approval question: `Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)`,
-// or, when no goal can be set, `Approve plan and start work? (yes / no)` followed by `No goal set: <reason>`.
+// It prints the approval question: `Approve plan and start work? (yes / yes goal / edit / no)` with
+// `Goal: /goal <condition>` under it, or, when no goal can be set, `Approve plan and start work? (yes / no)`
+// followed by `No goal set: <reason>`.
 // A plan it cannot offer at all (outside plans/, unreadable, goal: never) gets only `No goal set: <reason>`.
 // A question is followed by its answer guide (`goalGuide`), which the model shows under the line.
-// It never starts work or arms a goal; only the user's exact `yes`, read by the prompt hook, does.
+// It never starts work or arms a goal; only the user's exact `yes` (work only) or `yes goal` (work and goal),
+// read by the prompt hook, does.
 
 import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync, writeSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';

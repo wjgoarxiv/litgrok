@@ -3,12 +3,13 @@
 // Prompt text is not documented in the UserPromptSubmit payload, so this records that a turn began and
 // reads `event.prompt` only when the host supplies it. It does not route a skill and writes no stdout for an
 // allowed prompt, because Grok Build drops that output. One prompt has a side effect: an exact `yes` to a lit-plan
-// approval question starts start-work on that plan and arms LitGrok's goal record, and `lit cancel` closes it. The
+// approval question starts start-work on that plan, `yes goal` also arms LitGrok's goal record, and `lit cancel`
+// closes it. The
 // first `lit <objective>` of a run in a project with a test command also records one goal question for that run,
 // which the first tool call or the Stop hook carries to the model (this hook's own output is dropped).
 //
 // It also owns the start-work run's typed words (start-work-run.mjs): a prompt opening with `start-work` or
-// `lit start`, or the approval `yes`, starts the run; `lit approve`, `lit approve x`, `lit deny`, `lit skip-row [N]`,
+// `lit start`, or the approval `yes` / `yes goal`, starts the run; `lit approve`, `lit approve x`, `lit deny`, `lit skip-row [N]`,
 // `lit pause` and `lit resume` are applied here, before the model runs. Only a near miss of `lit approve x` blocks
 // the prompt, because a blocked prompt's reason is the one text this event shows the user. A failure fails open.
 import { realpathSync } from 'node:fs';

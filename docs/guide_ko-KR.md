@@ -173,7 +173,7 @@ npm exec --yes --package "$LITGROK_PACK" -- litgrok uninstall
 | `handoff` 또는 `/lit-handoff` | 확인한 결과와 다음 할 일을 다음 세션으로 건넵니다. |
 | `/lit-brainstorm` | 열린 질문을 여러 선택지와 고를 수 있는 짧은 목록으로 펼칩니다. |
 | `ultra-brainstorm <주제>` | 몇 개를 돌릴지와 비용을 한 번 물은 뒤, 값싼 에이전트 백 개 이상으로 워크플로 하나를 돌려 아이디어를 찾습니다. |
-| `/lit-plan` | 확인 기준이 붙은 계획을 씁니다. 승인 질문에 `yes` 한 번이면 작업이 시작되고 `Done when` 확인 명령이 목표로 걸립니다. |
+| `/lit-plan` | 확인 기준이 붙은 계획을 씁니다. 승인 질문에 `yes`라고 하면 작업이 시작되고, `yes goal`이라고 하면 `Done when` 확인 명령도 목표로 걸립니다. |
 | `/start-work <승인된 계획>` | 승인한 계획을 실행합니다. |
 | `/review-work` | 작업 전에는 계획을, 작업 후에는 변경 사항을 근거와 함께 검토합니다. |
 | `/litresearch` | 출처를 따라갈 수 있는 범위 안에서 조사하고, 근거보다 크게 말하지 않습니다. |

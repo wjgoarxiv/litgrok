@@ -56,14 +56,15 @@ node .grok/skills/lit-plan/scripts/goal-propose.mjs plans/<slug>.md
 
 It compiles the block into one condition of at most 500 characters, `Every row in plans/<slug>.md is ticked and \`<command>\` exits 0, or the latest reply starts with WAITING-ON-USER:, or after 30 turns [lit:<id>]` (so a pasted goal ends itself), refuses judgment words (works, looks good, 잘 동작), a push or publish as the only success and any command off its allowlist, and runs the command once, time-boxed, to prove the condition false now. Ask the question it prints unchanged, last in the reply, with the answer guide it prints under it, in the user's language (the answer words stay English):
 
-- `Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)`, or
+- `Approve plan and start work? (yes / yes goal / edit / no)` with `Goal: /goal <condition>` on the line under it, or
 - `Approve plan and start work? (yes / no)` followed by `No goal set: <reason>` (no block, a placeholder, a lint failure, a check that hangs or cannot start, or a goal already true).
 - A plan outside `plans/`, unreadable, or marked `goal: never` gets only `No goal set: <reason>` and no start offer; a read-only skill never starts work or a goal.
 
-Only the user's whole reply `yes` acts, and it does both at once: the prompt hook checks it against the question's hash, moves this session to the work stage as `/start-work <plan>` does, writes `.grok/litgrok/goal/owner.json` (goal armed when there is one) and the status line in `.grok/litgrok/goal/answer.json`. After a `yes`, print that file's `line` as written:
+The goal is the user's second answer, never a plan edit: `yes` starts the work with no goal, `yes goal` starts it and arms the goal. Only the user's whole reply acts. The prompt hook checks it against the question's hash, moves this session to the work stage as `/start-work <plan>` does, writes `.grok/litgrok/goal/owner.json` (with the goal only after `yes goal`) and the status line in `.grok/litgrok/goal/answer.json`. After either answer, print that file's `line` as written:
 
-- `Plan approved; start-work is running <plan>. LitGrok goal armed [lit:<id>]. Grok Build takes /goal only from you; paste: /goal <condition>`
-- `Plan approved; start-work is running <plan>. No goal set: <reason>`
+- `Plan approved; start-work is running <plan>. LitGrok goal armed [lit:<id>]. Grok Build takes /goal only from you; paste: /goal <condition>` (after `yes goal`)
+- `Plan approved; start-work is running <plan>. No goal set: you answered yes` (after `yes` to a question that offered a goal)
+- `Plan approved; start-work is running <plan>. No goal set: <reason>` (after `yes` to `(yes / no)`; `yes goal` is not an answer there)
 - `Not started, no goal set: <why>` (the plan is gone, or another session's start-work is running).
 
 Then stop. The `Stop` hook of that turn holds it once with `LitGrok start-work [lit:<id>]: …`; then load `start-work` on the plan and run it. Never start on a `yes` the hook did not record: when `answer.json` is missing or older than the question, print `Not started: the approval was not recorded. Type /start-work <plan> to run it.` (plus the `/goal` line to paste, if any) and stop. `edit`: change the plan, rerun the script, ask again. `no`, silence or any other reply does nothing. A goal the user set by hand: say `Your own goal is active; LitGrok left it alone.` With no user to answer (`grok -p`) the run ends at the question.

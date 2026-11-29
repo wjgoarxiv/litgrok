@@ -41,7 +41,7 @@ The word can also come last, as in `fix the date parsing bug in src/dates.js lit
 | 1. Explore | `/lit-brainstorm <question>` | Many options, scored, cut to a short list you pick from |
 | 2. Clarify | `/deep-interview <idea>` | Grok asks questions until the goal is clear |
 | 3. Plan | `/lit-crucible <approach>` or `/lit-plan <task>` | Crucible attacks the approach first and hands what survives to planning; lit-plan writes the steps to `plans/` and waits for your yes |
-| 4. Build | `yes` to the plan, or `/litwork <task>` | An exact `yes` starts `/start-work` on the plan; `/litwork` runs a task that has no plan, with tests and checks |
+| 4. Build | `yes` to the plan, or `/litwork <task>` | An exact `yes` starts `/start-work` on the plan, and `yes goal` also sets its finish line as the goal; `/litwork` runs a task that has no plan, with tests and checks |
 | 5. Review | `/review-work` | Read-only review lanes, findings first |
 | 6. Hand off | `handoff` or `/lit-handoff` | What was built, checked and left, saved to `.handoff/HANDOFF.md` |
 

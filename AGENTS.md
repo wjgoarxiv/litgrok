@@ -16,7 +16,7 @@ temporary HUD state root. The package-owned hooks keep four more kinds of projec
 `.grok/litgrok/`: the session ledger, a handoff packet per session written by `PreCompact` and reloaded
 once by `PreToolUse` (`handoff/`, off with `LITGROK_COMPACT_HANDOFF=0`), `notices.jsonl`, a hash and
 time per notice already printed, and the lit-plan approval records (`goal/owner.json` and `goal/answer.json`):
-an exact `yes` to `UserPromptSubmit` starts start-work on the plan and arms the goal, `Stop` hands the plan to
+an exact `yes` to `UserPromptSubmit` starts start-work on the plan, `yes goal` also arms the goal, `Stop` hands the plan to
 start-work once and later checks the goal once, and `SessionStart` closes a dead session's record.
 A start-work run keeps `start-work/run.json` and `start-work/answer.md` there: `UserPromptSubmit` starts it (a typed
 `start-work` or the approval `yes`) and applies the typed `lit approve|deny|skip-row|pause|resume` answers, `PreToolUse`

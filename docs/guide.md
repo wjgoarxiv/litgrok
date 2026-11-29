@@ -173,7 +173,7 @@ Day to day, most work goes through the commands below. Each one hands Grok Build
 | `handoff` or `/lit-handoff` | Carries the checked result and the next step into another session. |
 | `/lit-brainstorm` | Opens a question into many options and a short list to pick from. |
 | `ultra-brainstorm <topic>` | Runs the idea hunt with a hundred or more cheap agents in one workflow, after one question about how many and what it costs. |
-| `/lit-plan` | Writes a plan with concrete checks; one `yes` to its approval question starts the work and sets its `Done when` check as the goal. |
+| `/lit-plan` | Writes a plan with concrete checks; `yes` to its approval question starts the work, and `yes goal` also sets its `Done when` check as the goal. |
 | `/start-work <approved-plan>` | Executes a plan you approved. |
 | `/review-work` | Reviews a plan before work or a change after it, with its evidence. |
 | `/litresearch` | Runs bounded, source-traceable research without overstating the evidence. |

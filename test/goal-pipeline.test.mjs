@@ -64,7 +64,7 @@ describe('goal-propose and consent', () => {
     const cwd = project();
     const { line, consent } = proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing });
     assert.equal(line, GOAL_STATUS.asked(consent.condition));
-    assert.match(line, /^Approve plan, start work and set goal: \/goal Every row in plans\/cache\.md is ticked and `npm test` exits 0, or the latest reply starts with WAITING-ON-USER:, or after 30 turns \[lit:[0-9a-f]{8}\]\? \(yes \/ edit \/ no\)$/u);
+    assert.match(line, /^Approve plan and start work\? \(yes \/ yes goal \/ edit \/ no\)\nGoal: \/goal Every row in plans\/cache\.md is ticked and `npm test` exits 0, or the latest reply starts with WAITING-ON-USER:, or after 30 turns \[lit:[0-9a-f]{8}\]$/u);
     const saved = JSON.parse(readFileSync(join(cwd, '.grok', 'litgrok', 'goal', 'consent.json'), 'utf8'));
     assert.equal(saved.hash, conditionHash(saved.condition));
     assert.match(saved.scopeHash, /^[0-9a-f]{16}$/u, 'the charter and scope lines are hashed at question time');
@@ -97,6 +97,8 @@ describe('goal-propose and consent', () => {
     assert.equal(consentAnswer(' Yes '), 'yes');
     assert.equal(consentAnswer('yes please'), null);
     assert.equal(consentAnswer('ㅇㅇ'), null);
+    assert.equal(consentAnswer(' Yes  Goal '), 'yes goal');
+    assert.equal(consentAnswer('yes goal please'), null);
     const now = Date.now();
     const cwd = project();
     proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing, now });
@@ -104,7 +106,7 @@ describe('goal-propose and consent', () => {
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'edit', now }).did, 'edit');
     assert.equal(readGoalOwner(cwd), null);
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes', now: now + 31 * 60_000 }).did, 'none', 'a stale question');
-    assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes', now }).did, 'started-armed');
+    assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes goal', now }).did, 'started-armed');
     assert.equal(readGoalOwner(cwd).sessionId, 's1');
     assert.equal(existsSync(join(cwd, '.grok', 'litgrok', 'goal', 'consent.json')), false, 'a question is answered once');
     const declined = project();
@@ -124,19 +126,48 @@ describe('goal-propose and consent', () => {
   });
 });
 
-describe('yes starts start-work and arms the goal in one step', () => {
+describe('yes starts start-work; yes goal also arms the goal', () => {
   const ledgerOf = (cwd, id) => {
     mkdirSync(join(cwd, '.grok', 'litgrok', 'session-ledger'), { recursive: true });
     return join(cwd, '.grok', 'litgrok', 'session-ledger', `${id}.jsonl`);
   };
   const answerLine = (cwd) => JSON.parse(readFileSync(join(cwd, '.grok', 'litgrok', 'goal', 'answer.json'), 'utf8')).line;
 
-  it('an exact yes moves the row to work, arms the goal, and the Stop of that turn hands over start-work', () => {
+  it('an exact yes starts the work with no goal, even when the plan has a check', () => {
     const now = Date.now();
     const cwd = project();
     const { consent } = proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing, now });
     const ledgerFile = ledgerOf(cwd, 's1');
     const result = answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes', ledgerFile, now });
+    assert.equal(result.did, 'started');
+    assert.equal(result.plan, 'plans/cache.md');
+    assert.equal(answerLine(cwd), 'Plan approved; start-work is running plans/cache.md. No goal set: you answered yes');
+    assert.equal(JSON.parse(readFileSync(ledgerFile.replace(/\.jsonl$/u, '.workflow.json'), 'utf8')).stage, 'work');
+    const owner = readGoalOwner(cwd);
+    assert.ok(owner, 'the owner record is intact');
+    assert.equal(owner.condition, null);
+    assert.equal(owner.id, consent.id);
+    const handOff = goalTurnEnd({ workspaceRoot: cwd, sessionId: 's1' });
+    assert.equal(handOff.start, true, 'the start is still handed over');
+    assert.match(handOff.reason, /the user approved plans\/cache\.md with yes\. Load/u);
+    writeFileSync(join(cwd, 'plans', 'cache.md'), PLAN.replace('- [ ] 2.', '- [x] 2.'));
+    assert.equal(goalTurnEnd({ workspaceRoot: cwd, sessionId: 's1' }).block, false, 'no goal, no goal check');
+  });
+
+  it('yes goal is no answer to a question that offers no goal', () => {
+    const cwd = project('# Cache\n\n## Todos\n- [ ] 1. Build\n');
+    proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing });
+    assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes goal' }).did, 'none');
+    assert.equal(readGoalOwner(cwd), null);
+    assert.equal(existsSync(join(cwd, '.grok', 'litgrok', 'goal', 'consent.json')), true, 'the question still waits');
+  });
+
+  it('an exact yes goal moves the row to work, arms the goal, and the Stop of that turn hands over start-work', () => {
+    const now = Date.now();
+    const cwd = project();
+    const { consent } = proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing, now });
+    const ledgerFile = ledgerOf(cwd, 's1');
+    const result = answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes goal', ledgerFile, now });
     assert.equal(result.did, 'started-armed');
     assert.equal(answerLine(cwd), GOAL_STATUS.started('plans/cache.md', consent.id, consent.condition));
     assert.equal(JSON.parse(readFileSync(ledgerFile.replace(/\.jsonl$/u, '.workflow.json'), 'utf8')).stage, 'work', 'the same row change /start-work makes');
@@ -146,7 +177,7 @@ describe('yes starts start-work and arms the goal in one step', () => {
     const handOff = goalTurnEnd({ workspaceRoot: cwd, sessionId: 's1' });
     assert.equal(handOff.block, true);
     assert.equal(handOff.start, true);
-    assert.match(handOff.reason, /^LitGrok start-work \[lit:[0-9a-f]{8}\]: the user approved plans\/cache\.md with yes\. Load the start-work skill and run that plan now/u);
+    assert.match(handOff.reason, /^LitGrok start-work \[lit:[0-9a-f]{8}\]: the user approved plans\/cache\.md with yes goal\. Load the start-work skill and run that plan now/u);
     assert.equal(goalTurnEnd({ workspaceRoot: cwd, sessionId: 's1' }).block, false, 'handed over once; an open row keeps working');
   });
 
@@ -199,7 +230,7 @@ describe('turn-end check, cancel and sweep', () => {
     const now = Date.now();
     const cwd = project();
     proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing, now });
-    answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes', now });
+    answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes goal', now });
     goalTurnEnd({ workspaceRoot: cwd, sessionId: 's1' });
     return cwd;
   };
@@ -243,7 +274,7 @@ describe('turn-end check, cancel and sweep', () => {
       env: { PATH: process.env.PATH, HOME: join(temp, 'home'), TMPDIR: join(temp, 'tmp'), GROK_HOOK_EVENT: event.hookEventName, GROK_HOOK_NAME: name.replace(/\.mjs$/u, ''), GROK_SESSION_ID: 'hook-s', GROK_WORKSPACE_ROOT: cwd },
     });
     mkdirSync(join(temp, 'tmp'), { recursive: true });
-    const prompt = hook('user-prompt-submit.mjs', { hookEventName: 'UserPromptSubmit', prompt: 'yes' });
+    const prompt = hook('user-prompt-submit.mjs', { hookEventName: 'UserPromptSubmit', prompt: 'yes goal' });
     assert.equal(prompt.status, 0, prompt.stderr);
     assert.equal(prompt.stdout, '', 'the prompt hook prints nothing');
     assert.equal(readGoalOwner(cwd)?.sessionId, 'hook-s');
@@ -275,8 +306,21 @@ describe('goal wording across the payload', () => {
 
   it('lit-plan asks once at approval with the fixed lines', () => {
     const plan = readFileSync(join(skills, 'lit-plan', 'SKILL.md'), 'utf8');
-    for (const line of ['Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)', 'Approve plan and start work? (yes / no)', 'No goal set: <reason>', '.grok/litgrok/goal/answer.json', 'Not started: the approval was not recorded. Type /start-work <plan> to run it.', 'Your own goal is active; LitGrok left it alone.', 'Goal met and cleared [lit:<id>]', 'LitGrok goal cleared (lit cancel) [lit:<id>]']) {
+    for (const line of ['Approve plan and start work? (yes / yes goal / edit / no)', 'Goal: /goal <condition>', 'Approve plan and start work? (yes / no)', 'No goal set: <reason>', 'No goal set: you answered yes', '.grok/litgrok/goal/answer.json', 'Not started: the approval was not recorded. Type /start-work <plan> to run it.', 'Your own goal is active; LitGrok left it alone.', 'Goal met and cleared [lit:<id>]', 'LitGrok goal cleared (lit cancel) [lit:<id>]']) {
       assert.ok(plan.includes(line), line);
+    }
+  });
+
+  it('every quote of the approval question offers yes goal, and none says to edit the plan for a goal', () => {
+    const files = ['.grok/skills/lit-plan/SKILL.md', '.grok/skills/litgoal/SKILL.md', '.grok/skills/start-work/SKILL.md', '.grok/rules/00-litgrok.md', 'README.md', 'README_ko-KR.md', 'docs/npm/README.md', 'docs/npm/README_ko-KR.md', 'docs/guide.md', 'docs/guide_ko-KR.md', 'docs/reference.md', 'docs/reference_ko-KR.md', 'AGENTS.md'];
+    for (const file of files) {
+      const text = readFileSync(join(root, file), 'utf8');
+      assert.doesNotMatch(text, /Approve plan, start work and set goal|\(yes \/ edit \/ no\)/u, file);
+      assert.doesNotMatch(text, /(?:edit|delete|remove|drop)[^.\n]{0,40}(?:the plan|Done when)[^.\n]{0,40}(?:goal|목표)/iu, file);
+      if (/Approve plan and start work\? \(yes \/ no\)/u.test(text)) assert.match(text, /\(yes \/ yes goal \/ edit \/ no\)/u, file);
+    }
+    for (const file of ['README.md', 'README_ko-KR.md', 'docs/npm/README.md', 'docs/npm/README_ko-KR.md', 'docs/guide.md', 'docs/guide_ko-KR.md']) {
+      assert.match(readFileSync(join(root, file), 'utf8'), /`yes goal`/u, file);
     }
   });
 
@@ -600,14 +644,16 @@ describe('answer guide under each goal question', () => {
   };
 
   it('every question is built from the same answers its guide lists, in the same order', () => {
-    assert.deepEqual(GOAL_ANSWERS.plan.map(([word]) => word), ['yes', 'edit', 'no']);
+    assert.deepEqual(GOAL_ANSWERS.plan.map(([word]) => word), ['yes', 'yes goal', 'edit', 'no']);
     assert.deepEqual(GOAL_ANSWERS.start.map(([word]) => word), ['yes', 'no']);
     assert.deepEqual(GOAL_ANSWERS.loop.map(([word]) => word), ['yes', 'no']);
     for (const kind of ['plan', 'start', 'loop']) {
-      const words = tableRows(goalGuide(kind, kind === 'start' ? null : 'c')).map((row) => /`(\w+)`/u.exec(row)[1]);
+      const words = tableRows(goalGuide(kind, kind === 'start' ? null : 'c')).map((row) => /`([\w ]+)`/u.exec(row)[1]);
       assert.deepEqual(words, GOAL_ANSWERS[kind].map(([word]) => word), kind);
     }
-    assert.ok(GOAL_STATUS.asked('c').endsWith(`? (${GOAL_ANSWERS.plan.map(([word]) => word).join(' / ')})`));
+    assert.ok(GOAL_STATUS.asked('c').split('\n')[0].endsWith(`? (${GOAL_ANSWERS.plan.map(([word]) => word).join(' / ')})`));
+    assert.equal(GOAL_STATUS.asked('c').split('\n')[1], 'Goal: /goal c');
+    for (const word of GOAL_ANSWERS.plan.map(([answer]) => answer)) assert.equal(consentAnswer(word), word, 'every offered word is an answer');
   });
 
   it('the plan guide is a quoted Markdown table with the goal line and the closing instruction', () => {
@@ -618,7 +664,9 @@ describe('answer guide under each goal question', () => {
     assert.ok(lines.includes(`> Goal: \`\` /goal ${condition} \`\``), 'a condition holding backticks keeps one code span');
     assert.ok(lines.includes('> | Type | What happens |'));
     assert.ok(lines.includes('> |---|---|'));
-    assert.equal(tableRows(guide).length, 3);
+    assert.equal(tableRows(guide).length, 4);
+    assert.match(guide, /\| \*\*`yes`\*\* \| Starts the work now, with no goal \|/u);
+    assert.match(guide, /\| \*\*`yes goal`\*\* \| Starts the work now; LitGrok arms the goal/u);
     assert.match(guide, /\| \*\*`no`\*\* \| Nothing starts \|/u);
     assert.equal(lines.at(-1), '> Type the word alone.');
     assert.ok(lines.every((line) => line.startsWith('>')), 'every line stays inside the quote');
@@ -640,8 +688,9 @@ describe('answer guide under each goal question', () => {
     const run = (cwd, ...args) => spawnSync(process.execPath, [join(skills, 'lit-plan', 'scripts', 'goal-propose.mjs'), ...args], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: join(temp, 'home') } });
     const asked = run(goal, 'plans/cache.md');
     assert.equal(asked.status, 0, asked.stderr);
-    const [question, blank, ...rest] = asked.stdout.trimEnd().split('\n');
-    assert.match(question, /^Approve plan, start work and set goal: \/goal .+\? \(yes \/ edit \/ no\)$/u);
+    const [question, goalLine, blank, ...rest] = asked.stdout.trimEnd().split('\n');
+    assert.equal(question, 'Approve plan and start work? (yes / yes goal / edit / no)');
+    assert.equal(goalLine, `Goal: /goal ${readGoal(goal, 'consent.json').condition}`);
     assert.equal(blank, '');
     assert.equal(rest.join('\n'), goalGuide('plan', readGoal(goal, 'consent.json').condition));
     const start = guideProject({ 'plans/cache.md': '# Cache\n\n## Todos\n- [ ] 1. Build\n' });

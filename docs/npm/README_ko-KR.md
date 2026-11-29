@@ -41,7 +41,7 @@ Grok Build에서는 시작하는 방식이 조금 다릅니다. Grok Build는 �
 | 1. 넓게 보기 | `/lit-brainstorm <질문>` | 선택지를 많이 낸 뒤 점수를 매겨 고를 만한 몇 개로 추립니다 |
 | 2. 구체화 | `/deep-interview <아이디어>` | 목표가 분명해질 때까지 Grok이 질문합니다 |
 | 3. 계획 | `/lit-crucible <접근법>` 또는 `/lit-plan <작업>` | crucible은 접근법의 약점을 먼저 찌르고 살아남은 조건을 계획으로 넘깁니다. lit-plan은 단계를 `plans/`에 쓰고 승인을 기다립니다 |
-| 4. 실행 | 계획에 `yes`, 또는 `/litwork <작업>` | 정확히 `yes`라고 답하면 그 계획으로 `/start-work`가 시작됩니다. 계획 없는 작업은 `/litwork`가 테스트와 확인을 거치며 진행합니다 |
+| 4. 실행 | 계획에 `yes`, 또는 `/litwork <작업>` | 정확히 `yes`라고 답하면 그 계획으로 `/start-work`가 시작되고, `yes goal`이면 끝 지점도 목표로 걸립니다. 계획 없는 작업은 `/litwork`가 테스트와 확인을 거치며 진행합니다 |
 | 5. 검토 | `/review-work` | 파일을 고치지 않는 여러 갈래로 검토하고, 발견한 문제부터 알려 줍니다 |
 | 6. 넘겨주기 | `handoff` 또는 `/lit-handoff` | 만든 것, 확인한 것, 남은 것을 `.handoff/HANDOFF.md`에 남깁니다 |
 

@@ -91,7 +91,7 @@ skip any step you do not need. Every step is a skill you call by name with a sla
 | 1. Explore | `/lit-brainstorm <question>` | Many options, scored, cut to a short list you pick from |
 | 2. Clarify | `/deep-interview <idea>` | Grok asks questions until the goal is clear |
 | 3. Plan | `/lit-crucible <approach>` or `/lit-plan <task>` | Crucible attacks the approach first and hands what survives to planning; lit-plan writes the steps to `plans/` and waits for your yes |
-| 4. Build | `yes` to the plan, or `/litwork <task>` | An exact `yes` starts `/start-work` on the plan; `/litwork` runs a task that has no plan, with tests and checks |
+| 4. Build | `yes` to the plan, or `/litwork <task>` | An exact `yes` starts `/start-work` on the plan, and `yes goal` also sets its finish line as the goal; `/litwork` runs a task that has no plan, with tests and checks |
 | 5. Review | `/review-work` | Read-only review lanes, findings first |
 | 6. Hand off | `handoff` or `/lit-handoff` | What was built, checked and left, saved to `.handoff/HANDOFF.md` |
 
@@ -376,8 +376,9 @@ go
   workflow, herdr panes or separate worktrees, says which in one line, writes each member's brief, wakes a member that
   stalls, merges and re-verifies, and reports once.
 - **`/lit-plan` ends with one question that starts the work.** The plan closes with a check command, and the approval
-  question reads `Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)`. An exact `yes` starts
-  `start-work` on the plan and arms the finish line in one step; without a usable check it asks
+  question reads `Approve plan and start work? (yes / yes goal / edit / no)`, with `Goal: /goal <condition>` under it.
+  An exact `yes` starts `start-work` on the plan with no goal; `yes goal` starts it and arms the finish line in the same
+  step. Without a usable check it asks
   `Approve plan and start work? (yes / no)` and says why there is no goal. Grok Build takes `/goal` from you alone, so
   LitGrok hands you the line to paste and checks the same condition at the end of each turn.
 

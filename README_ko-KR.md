@@ -91,7 +91,7 @@ Grok Build에서는 시작하는 방식이 조금 다릅니다. Grok Build는 �
 | 1. 넓게 보기 | `/lit-brainstorm <질문>` | 선택지를 많이 낸 뒤 점수를 매겨 고를 만한 몇 개로 추립니다 |
 | 2. 구체화 | `/deep-interview <아이디어>` | 목표가 분명해질 때까지 Grok이 질문합니다 |
 | 3. 계획 | `/lit-crucible <접근법>` 또는 `/lit-plan <작업>` | crucible은 접근법의 약점을 먼저 찌르고 살아남은 조건을 계획으로 넘깁니다. lit-plan은 단계를 `plans/`에 쓰고 승인을 기다립니다 |
-| 4. 실행 | 계획에 `yes`, 또는 `/litwork <작업>` | 정확히 `yes`라고 답하면 그 계획으로 `/start-work`가 시작됩니다. 계획 없는 작업은 `/litwork`가 테스트와 확인을 거치며 진행합니다 |
+| 4. 실행 | 계획에 `yes`, 또는 `/litwork <작업>` | 정확히 `yes`라고 답하면 그 계획으로 `/start-work`가 시작되고, `yes goal`이면 끝 지점도 목표로 걸립니다. 계획 없는 작업은 `/litwork`가 테스트와 확인을 거치며 진행합니다 |
 | 5. 검토 | `/review-work` | 파일을 고치지 않는 여러 갈래로 검토하고, 발견한 문제부터 알려 줍니다 |
 | 6. 넘겨주기 | `handoff` 또는 `/lit-handoff` | 만든 것, 확인한 것, 남은 것을 `.handoff/HANDOFF.md`에 남깁니다 |
 
@@ -370,8 +370,9 @@ go
   가운데 어디로 보낼지 정해 한 줄로 알리고, 팀원마다 지시서를 쓰고, 멈춘 팀원을 깨우고, 결과를 합쳐 다시 검증한 뒤 한 번에
   보고합니다.
 - **`/lit-plan`은 질문 하나로 작업까지 시작합니다.** 계획 끝에 확인 명령을 적으면 승인 질문이
-  `Approve plan, start work and set goal: /goal <condition>? (yes / edit / no)`가 됩니다. 정확히 `yes`라고 하면
-  `start-work`가 그 계획으로 시작되고 끝 지점도 한 번에 걸립니다. 쓸 만한 확인 명령이 없으면
+  `Approve plan and start work? (yes / yes goal / edit / no)`가 되고, 그 아래 줄에 `Goal: /goal <condition>`이 붙습니다.
+  정확히 `yes`라고 하면 `start-work`가 목표 없이 그 계획으로 시작되고, `yes goal`이라고 하면 시작과 함께 끝 지점도
+  목표로 걸립니다. 쓸 만한 확인 명령이 없으면
   `Approve plan and start work? (yes / no)`라고 묻고 목표가 없는 이유를 말합니다. Grok Build의 `/goal`은 사용자만 입력할
   수 있으므로, LitGrok은 붙여 넣을 줄을 건네고 턴이 끝날 때마다 같은 조건을 확인합니다.
 

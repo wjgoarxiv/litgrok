@@ -5,8 +5,8 @@
 // `<project>/.grok/litgrok/goal/`:
 //
 //   consent.json  written by goal-propose.mjs: the plan, the condition (or why there is none), the hash
-//   owner.json    written by the UserPromptSubmit hook after the user typed exactly yes: start-work
-//                 started on the plan, and the goal armed when there is one
+//   owner.json    written by the UserPromptSubmit hook after the user typed exactly yes or yes goal:
+//                 start-work started on the plan, and, for yes goal, the goal armed
 //   answer.json   the one status line for that yes, which the model prints as written
 //
 // Grok Build has a native `/goal`, but only the user can type it: no hook or skill can issue a slash
@@ -25,7 +25,7 @@ export const FALSIFY_TIMEOUT_MS = 120_000;
 // guide printed under it are both built from these lists, so they cannot drift apart. The guide is a quoted
 // Markdown table for the model's reply; the answer words stay the exact English words.
 export const GOAL_ANSWERS = Object.freeze({
-  plan: [['yes', 'Starts the work now; LitGrok arms the goal and gives you the `/goal` line to paste'], ['edit', 'Change the plan or its check first, then answer again'], ['no', 'Nothing starts']],
+  plan: [['yes', 'Starts the work now, with no goal'], ['yes goal', 'Starts the work now; LitGrok arms the goal and gives you the `/goal` line to paste'], ['edit', 'Change the plan or its check first, then answer again'], ['no', 'Nothing starts']],
   start: [['yes', 'Starts the work now, with no goal'], ['no', 'Nothing starts']],
   loop: [['yes', 'LitGrok arms the goal and gives you the `/goal` line to paste; no plan starts'], ['no', 'Keep working without a goal']],
 });
@@ -46,7 +46,9 @@ export function goalGuide(kind, condition = null) {
 
 // The fixed status lines. The model prints them as written; nothing else announces a goal.
 export const GOAL_STATUS = Object.freeze({
-  asked: (condition) => `Approve plan, start work and set goal: /goal ${condition}? ${goalChoices('plan')}`,
+  asked: (condition) => `Approve plan and start work? ${goalChoices('plan')}\nGoal: /goal ${condition}`,
+  // What `yes` alone says when the question also offered `yes goal`.
+  declinedGoal: 'you answered yes',
   askedStart: `Approve plan and start work? ${goalChoices('start')}`,
   skipped: (reason) => `No goal set: ${reason}`,
   started: (plan, id, condition) => `Plan approved; start-work is running ${plan}. LitGrok goal armed [lit:${id}]. Grok Build takes /goal only from you; paste: /goal ${condition}`,
@@ -174,10 +176,10 @@ export function falsify({ cwd, plan, planText, check, timeoutMs = FALSIFY_TIMEOU
   return { ok: true, open, exit: result.status };
 }
 
-/** The user's whole prompt as a consent answer: exactly yes, edit or no, in any case. */
+/** The user's whole prompt as a consent answer: exactly yes, yes goal, edit or no, in any case. */
 export function consentAnswer(prompt) {
-  const text = String(prompt ?? '').trim().toLowerCase();
-  return ['yes', 'edit', 'no'].includes(text) ? text : null;
+  const text = String(prompt ?? '').trim().toLowerCase().replace(/\s+/gu, ' ');
+  return ['yes', 'yes goal', 'edit', 'no'].includes(text) ? text : null;
 }
 
 /** What a consent or owner hash covers: the goal condition, or the plan alone when no goal could be set. */
