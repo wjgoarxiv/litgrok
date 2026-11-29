@@ -943,6 +943,68 @@ test('LOWS-3 rg --files takes no pattern, so every word is a path', (t) => {
   assert.equal(classifyCommand('rg --files .', ctx(fx)).decision, 'allow');
 });
 
+// ---- B7 plain reads during a run ----------------------------------------------------------------
+
+test('B7 plain reads run now: git grep, git -C <inside> reads, filter globs, ps and gh reads', (t) => {
+  const fx = project(t);
+  for (const command of ['git grep foo', 'git grep -n foo -- src', 'git grep -n -e foo HEAD -- src', 'git -C src log -1', 'git -C src grep foo', 'git -C src show HEAD',
+    `git -C ${fx.root} log --oneline`, 'git -C src -C . status', 'grep -rn --include=*.mjs foo .grok', "grep -rn --include='*.mjs' foo src", "rg -g '*.mjs' foo", 'rg -n foo --glob=*.mjs src',
+    'ps', 'ps aux', 'ps -ax', 'gh api repos/o/r/commits/main', 'gh api -X GET repos/o/r', 'gh api --method GET repos/o/r/pulls', "gh api repos/o/r/pulls --jq '.[].number'",
+    'gh pr list', 'gh pr list --state open --limit 5 --json number,title', 'gh pr view', 'gh pr view 12 --json state -q .state', 'gh run view 123', 'gh run view 123 -R o/r --json conclusion']) {
+    const verdict = classifyCommand(command, ctx(fx));
+    assert.equal(verdict.decision, 'allow', `${command}: ${JSON.stringify(verdict)}`);
+  }
+});
+
+test('B7 a read with git -C outside the granted folders is refused and never parked', (t) => {
+  const fx = project(t);
+  for (const command of [`git -C ${fx.outside} log`, `git -C ${fx.outside} grep foo`, 'git -C .. show HEAD', `git -C src -C ${fx.outside} status`]) {
+    const verdict = classifyCommand(command, ctx(fx));
+    assert.equal(verdict.decision, 'refuse', `${command}: ${JSON.stringify(verdict)}`);
+    assert.match(verdict.reason, /reads outside the granted folders/u, command);
+  }
+  // A granted read root outside the project stays parked: a repository there may carry config that runs a program.
+  const granted = classifyCommand(`git -C ${fx.outside} log`, ctx(fx, { readRoots: [fx.outside] }));
+  assert.equal(granted.decision === 'park' && granted.tier, 'X', JSON.stringify(granted));
+  start(fx);
+  const result = shell(fx, 'git -C / log');
+  assert.equal(result.status, 2);
+  assert.match(result.json.reason, /refused this shell call: it reads outside the granted folders/u);
+  assert.equal(run(fx).parked.length, 0);
+  for (const command of ['git grep foo', 'git -C src log -1', 'ps aux', 'gh pr list']) assert.equal(shell(fx, command).status, 0, command);
+  assert.equal(run(fx).parked.length, 0);
+});
+
+test('B7 forms that are not plain reads stay parked: writes, programs, browsers and methods other than GET', (t) => {
+  const fx = project(t);
+  for (const command of ['gh api -X POST repos/o/r/issues', 'gh api -XPOST repos/o/r/issues', 'gh api --method=DELETE repos/o/r', 'gh api -X get repos/o/r', 'gh api repos/x -f a=b',
+    'gh api x -F a=b', 'gh api x --field a=b', 'gh api x --raw-field a=b', 'gh api x --input f.json', 'gh api x --input=f.json', 'gh api -H X-HTTP-Method-Override:DELETE repos/o/r',
+    'gh api --hostname example.invalid repos/o/r', 'gh api graphql', 'gh api https://example.invalid/x', 'gh api /repos/o/r', 'gh api repos/o/r/../../user', 'gh api repos/o/r --cache 1h',
+    'gh api repos/o/r --jq env', "gh api repos/o/r -q '$ENV'", 'gh api repos/o/r --jq', 'gh api repos/o/r repos/o/s', 'gh api --paginate repos/o/r', 'gh pr view --web', 'gh pr view 12 -w',
+    'gh pr list --web', 'gh run view 1 -w', 'gh run view 1 --log', 'gh pr view 1 --comments', 'gh pr list -R example.invalid/o/r', 'gh pr view https://example.invalid/o/r/pull/1',
+    'gh --repo o/r pr view', 'gh auth token', 'gh pr checkout 1', 'gh run rerun 1', 'gh run download 1', 'gh secret list',
+    'git -c core.pager=x log', 'git -C src -c core.pager=x log', `git -C src ${GIT_PUSH.slice(4)}`, 'git --work-tree=src log', 'git --no-pager log',
+    'git grep -O vim foo', 'git grep --open-files-in-pager=vim foo', 'git grep -f pats.txt foo', 'git grep --no-index foo', 'git grep --textconv foo', 'git grep foo -- :/',
+    'git grep --recurse-submodules foo', 'git -C src grep -O vim foo', 'ps e', 'ps eww', 'ps -E', 'ps -Ao pid,command', 'ps -u root']) {
+    const verdict = classifyCommand(command, ctx(fx));
+    assert.equal(verdict.decision === 'park' && verdict.tier, 'X', `${command}: ${JSON.stringify(verdict)}`);
+  }
+  // An unquoted glob is taken only as the value of a read-only filter option; everywhere else it holds.
+  for (const command of ['rm *.mjs', 'rm --exclude=*.mjs x', 'touch --include=*.mjs', 'rg -g *.mjs foo', 'grep -rn foo src*', `grep -rn --include=*.mjs foo ${fx.outside}`,
+    'grep -rn --include=*.mjs --output=x foo src', 'git grep --include=*.mjs foo', 'sed -i s/a/b/ --include=*.mjs', 'grep -rn --incl=*.mjs foo src', 'rg --glob=*.mjs --pre=x foo']) {
+    const verdict = classifyCommand(command, ctx(fx));
+    assert.ok(['hold', 'park'].includes(verdict.decision), `${command}: ${JSON.stringify(verdict)}`);
+  }
+  assert.equal(classifyCommand('rm *.mjs', ctx(fx)).decision, 'hold');
+});
+
+test('B7 gh reads count as local when a parked step names one; other gh verbs reach outside', (t) => {
+  const fx = project(t);
+  const where = { cwd: fx.root, projectRoot: fx.root };
+  for (const command of ['gh pr list && touch x', 'gh api repos/o/r && touch x', 'gh run view 1 && touch x']) assert.equal(isOutward(command, where), false, command);
+  for (const command of ['gh pr merge 1', 'gh api -X POST repos/o/r', 'gh api repos/o/r -f a=b', 'gh pr view --web']) assert.equal(isOutward(command, where), true, command);
+});
+
 test('C-6 injected context stays within the cap', () => {
   assert.equal(capContext('x'.repeat(100)), 'x'.repeat(100));
   const cut = capContext('y'.repeat(CONTEXT_CAP * 2));

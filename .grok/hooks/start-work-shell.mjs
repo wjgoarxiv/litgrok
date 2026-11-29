@@ -49,7 +49,15 @@ export function writingFlag(verb, word) {
   return [...(WRITE_SHORT[verb] ?? '')].some((letter) => cluster.includes(letter));
 }
 const readerWrites = (verb, args) => args.some((word) => writingFlag(verb, word) || READER_WRITE_FLAGS[verb]?.test(word));
-const GIT_READS = new Set(['status', 'diff', 'log', 'show', 'blame', 'ls-files', 'rev-parse']);
+const GIT_READS = new Set(['status', 'diff', 'log', 'show', 'blame', 'ls-files', 'rev-parse', 'grep']);
+// git grep takes only these flags; the rest read pattern files, run a pager or text filter, or leave the repository.
+const GIT_GREP_FLAG = /^(?:-[nivwEFlcI]+|-[ABC]\d*|-e|--|--cached)$/u;
+// An unquoted glob is read only as the value of a filter option of a read-only search: every word the shell can
+// make from it still starts with that option, so it cannot become a path or another flag.
+const GLOB_VALUE = /^--(?:include|exclude|exclude-dir|glob|iglob)=/u;
+const GLOB_OPTIONS = { grep: /^--(?:include|exclude|exclude-dir)=/u, rg: /^--i?glob=/u };
+// ps without a flag that prints the environment of each process (BSD `e`, macOS `-E`) or a custom format.
+const PS_ARGS = /^-?[auxAfw]+$/u;
 // Verbs that run another verb, move the shell, or change how the line is read: the guard cannot follow them.
 const PREFIXES = new Set(['time', 'nice', 'nohup', 'timeout', 'stdbuf', 'ionice', 'chroot', 'doas', 'sudo', 'env', 'command',
   'builtin', 'exec', 'eval', 'source', '.', 'xargs', 'pushd', 'popd', 'alias', 'unalias', 'set', 'shopt', 'trap', 'enable', '!', 'export', 'unset']);
@@ -236,11 +244,17 @@ function splitOperators(command) {
 /** Words of one part with quotes removed. Throws Unreadable for anything the reader does not model. */
 export function words(part) {
   const out = [];
+  const globs = [];
   let word = null;
   let quote = null;
+  let globbed = false;
   const push = () => {
-    if (word !== null) out.push(word);
+    if (word !== null) {
+      if (globbed) globs.push(out.length);
+      out.push(word);
+    }
     word = null;
+    globbed = false;
   };
   for (let index = 0; index < part.length; index += 1) {
     const char = part[index];
@@ -266,7 +280,12 @@ export function words(part) {
     }
     if (char === '$' || char === '`') throw new Unreadable('it expands a variable or a command');
     if (char === '\\') throw new Unreadable('it uses an escape');
-    if ('*?['.includes(char)) throw new Unreadable('it uses a glob');
+    if ('*?['.includes(char)) {
+      if (!GLOB_VALUE.test(word ?? '')) throw new Unreadable('it uses a glob');
+      globbed = true;
+      word += char;
+      continue;
+    }
     if ('{}'.includes(char)) throw new Unreadable('it uses braces');
     if ('<>'.includes(char)) throw new Unreadable('it redirects input or output');
     if ('()'.includes(char)) throw new Unreadable('it opens a subshell');
@@ -281,6 +300,8 @@ export function words(part) {
   }
   if (quote) throw new Unreadable('its quotes do not pair');
   push();
+  // Which words carry an unquoted glob; segmentKind lets them through only for a read-only search.
+  if (globs.length > 0) Object.defineProperty(out, 'globs', { value: globs });
   return out;
 }
 
@@ -428,7 +449,8 @@ function grepOperands(args) {
       given = true;
       continue;
     }
-    if (word === '-d' || (longPrefix(word, 'directories', 3) && !word.includes('='))) {
+    // rg's `-g`, `--glob` and `--iglob` take the next word as a file filter, not as the pattern.
+    if (word === '-d' || word === '-g' || word === '--glob' || word === '--iglob' || (longPrefix(word, 'directories', 3) && !word.includes('='))) {
       index += 1;
       continue;
     }
@@ -532,6 +554,50 @@ function pythonSegment(args, cwd, ctx) {
   return { kind: 'node' };
 }
 
+// gh reads: `gh api` (GET only), `gh pr list|view` and `gh run view`, each with a closed list of flags whose values are
+// checked. No method, field, input, header, host, cache, pagination, template, web, comment or log flag is on it, so
+// the call sends one GET to GitHub, writes nothing and opens no browser.
+const GH_JQ = (value) => value !== undefined && !JQ_UNSAFE.test(value);
+const GH_REPO = /^[\w.-]+\/[\w.-]+$/u;
+const GH_ENDPOINT = /^[a-z][\w-]*(?:\/[\w.@:+~,=-]+)*(?:\?[\w.@:+~,=&%-]*)?$/u;
+const GH_FLAGS = {
+  api: { '-X': (value) => value === 'GET', '--method': (value) => value === 'GET', '-q': GH_JQ, '--jq': GH_JQ },
+  'pr list': { '-s': (value) => /^(?:open|closed|merged|all)$/u.test(value ?? ''), '--state': (value) => /^(?:open|closed|merged|all)$/u.test(value ?? ''),
+    '-L': (value) => /^\d+$/u.test(value ?? ''), '--limit': (value) => /^\d+$/u.test(value ?? '') },
+  'pr view': {},
+  'run view': {},
+};
+const GH_COMMON = { '--json': (value) => /^[A-Za-z]+(?:,[A-Za-z]+)*$/u.test(value ?? ''), '-q': GH_JQ, '--jq': GH_JQ, '-R': (value) => GH_REPO.test(value ?? ''),
+  '--repo': (value) => GH_REPO.test(value ?? '') };
+const GH_OPERAND = {
+  api: (value) => value !== undefined && GH_ENDPOINT.test(value) && !value.startsWith('graphql') && !value.split('?')[0].split('/').some((part) => part === '.' || part === '..'),
+  'pr list': (value) => value === undefined,
+  'pr view': (value) => value === undefined || /^(?:\d+|[A-Za-z0-9_][\w./-]*)$/u.test(value),
+  'run view': (value) => value === undefined || /^\d+$/u.test(value),
+};
+
+/** Whether `gh <args>` is one of the plain GitHub reads above. */
+export function ghRead(args) {
+  const key = args[0] === 'api' ? 'api' : `${args[0]} ${args[1]}`;
+  if (!Object.hasOwn(GH_OPERAND, key)) return false;
+  const flags = key === 'api' ? GH_FLAGS.api : { ...GH_COMMON, ...GH_FLAGS[key] };
+  const operands = [];
+  const rest = args.slice(key === 'api' ? 1 : 2);
+  for (let index = 0; index < rest.length; index += 1) {
+    const word = rest[index];
+    if (!isFlag(word)) {
+      operands.push(word);
+      continue;
+    }
+    // `--name=value` and `-XGET` carry their value; otherwise it is the next word.
+    const long = /^(--[^=]+)=(.*)$/u.exec(word);
+    const short = /^(-[A-Za-z])(.+)$/u.exec(word);
+    const [name, value] = long ? [long[1], long[2]] : short ? [short[1], short[2]] : [word, rest[(index += 1)]];
+    if (!Object.hasOwn(flags, name) || !flags[name](value)) return false;
+  }
+  return operands.length <= 1 && GH_OPERAND[key](operands[0]);
+}
+
 /** The repository a folder belongs to and its checked-out branch, read from `.git` at call time. */
 export function gitHead(cwd) {
   let current = realish(cwd);
@@ -590,6 +656,7 @@ function segmentKind(list, cwd, ctx) {
   if (NESTED_SHELLS.has(verb) && args.length === 0) throw new Unreadable('it pipes into a nested shell');
   if (NESTED_SHELLS.has(verb) && args.some((word) => /^-\w*c/u.test(word))) throw new Unreadable('it runs a nested shell');
   for (const [name, flag] of DECODERS) if (verb === name && args.some((word) => flag.test(word))) throw new Unreadable('it decodes bytes');
+  if (list.globs && (!GLOB_OPTIONS[verb] || list.globs.some((index) => !GLOB_OPTIONS[verb].test(list[index])))) throw new Unreadable('it uses a glob');
   if (verb === 'cd') {
     if (args.length === 0) throw new RefusedError('a bare cd moves to the home folder');
     if (args[0] === '-') throw new Unreadable('cd - goes to a folder the guard cannot see');
@@ -618,8 +685,15 @@ function segmentKind(list, cwd, ctx) {
   }
   if (verb === 'git') {
     // `-C <dir>` and `-c k=v` come before the subcommand; the clean and stash refusals below look past them.
+    // Each `-C` moves on from the folder the one before it named, as git reads them.
     let at = 0;
-    while (args[at] === '-C' || args[at] === '-c') at += 2;
+    let dir = cwd;
+    let config = false;
+    while (args[at] === '-C' || args[at] === '-c') {
+      if (args[at] === '-c') config = true;
+      else if (args[at + 1] !== undefined) dir = resolve(dir, args[at + 1]);
+      at += 2;
+    }
     const [sub, ...rest] = args.slice(at);
     if (sub === undefined || isFlag(sub)) return { kind: 'x', reason: 'git runs with a global flag' };
     // These remove untracked or ignored files, and the run state is one of them, so approving one would end the guard.
@@ -627,15 +701,37 @@ function segmentKind(list, cwd, ctx) {
     if (sub === 'clean' && !dryRun) throw new RefusedError('git clean would remove the run state');
     const untracked = rest.some((word) => /^-[a-zA-Z]*[ua]/u.test(word) || longPrefix(word, 'all') || longPrefix(word, 'include-untracked', 2));
     if (sub === 'stash' && untracked) throw new RefusedError('a stash of untracked files would remove the run state');
-    if (at > 0) return { kind: 'x', reason: 'git runs with a global flag' };
-    if (GIT_READS.has(sub) && !rest.some((word) => writingFlag('git', word))) {
-      return readerSegment('git', rest, cwd, ctx).kind === 'read' ? { kind: 'read' } : { kind: 'x', reason: 'git reads outside the project' };
+    const reads = GIT_READS.has(sub) && !rest.some((word) => writingFlag('git', word))
+      // git grep: a closed flag list, and no pathspec magic (`:/` reaches the top of the repository).
+      && (sub !== 'grep' || rest.every((word) => (isFlag(word) ? GIT_GREP_FLAG.test(word) : !word.startsWith(':'))));
+    // `-c k=v` can name a program (a pager, a diff tool, fsmonitor), so only `-C` in front of a read runs now.
+    if (at > 0 && (config || !reads)) return { kind: 'x', reason: 'git runs with a global flag' };
+    if (at > 0) {
+      const target = pathCheck(dir, cwd, ctx);
+      if (gitInternals(target, ctx)) throw new RefusedError('it names .git or the run state');
+      const real = realish(target);
+      if (real === null || !readerAllowed(real, ctx)) throw new RefusedError('it reads outside the granted folders (git -C)');
+      // A repository outside the project may carry config that runs a program, so a granted folder there still parks.
+      if (!inside(real, ctx.projectReal)) return { kind: 'x', reason: 'git -C reads a repository outside the project' };
+      dir = real;
+    }
+    if (reads) {
+      return readerSegment('git', rest, dir, ctx).kind === 'read' ? { kind: 'read' } : { kind: 'x', reason: 'git reads outside the project' };
     }
     if (sub === 'add') return gitAddSegment(rest, cwd, ctx);
     if (sub === 'commit') return commitSegment(rest, cwd, ctx);
     return { kind: 'x', reason: `git ${sub} is not local and undoable` };
   }
-  if (READERS.has(verb)) return readerSegment(verb, args, cwd, ctx);
+  if (READERS.has(verb)) {
+    const kind = readerSegment(verb, args, cwd, ctx);
+    // A glob the shell would expand is never stored: only a read that runs now may carry one.
+    if (list.globs && kind.kind !== 'read') throw new Unreadable('it uses a glob');
+    return kind;
+  }
+  if (verb === 'ps') return args.every((word) => PS_ARGS.test(word)) ? { kind: 'read' } : { kind: 'x', reason: 'ps uses a flag outside the read list' };
+  if (verb === 'gh') {
+    return ghRead(args) && readerAllowed(cwd, ctx) ? { kind: 'read' } : { kind: 'x', reason: 'gh is not a plain GitHub read (GET only, no web, write or log flag)' };
+  }
   if (verb === 'node') return nodeSegment(args, cwd, ctx);
   if (verb === 'python3' || verb === 'python') return pythonSegment(args, cwd, ctx);
   if (PACKAGE_MANAGERS.has(verb) && PACKAGE_CHECK.test(args.join(' '))) {
@@ -794,6 +890,8 @@ export function isOutward(command, { cwd, projectRoot }) {
     const list = part.trim().replace(/["']/gu, '').split(/\s+/u).filter(Boolean);
     const verb = list[0]?.replace(/^.*\//u, '');
     if (!verb) continue;
+    // A plain GitHub read is sorted with the local reads; every other gh verb stays outward.
+    if (verb === 'gh' && ghRead(list.slice(1))) continue;
     if (OUTWARD_VERBS.has(verb)) return true;
     // A bare `git remote`, `-v` or `get-url` only reads the config; `show`, `update`, `prune` and the rest may reach the remote.
     if (verb === 'git' && list[1] === 'remote' && (list.length === 2 || ['-v', '--verbose', 'get-url'].includes(list[2]))) continue;
