@@ -1260,7 +1260,9 @@ test('B4 charter outside the project: the run commits there through the hook, an
   // Run what the guard let through, as the shell would.
   const before = gitIn(fx.root, 'status', '--porcelain').stdout;
   assert.equal(spawnSync('git', ['-C', skills, 'add', 'a.txt']).status, 0);
-  assert.equal(spawnSync('git', ['-C', skills, 'commit', '-q', '-F', join(temp, 'msg.txt')]).status, 0);
+  // The identity comes from the environment: a CI runner has none configured.
+  const identity = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid' };
+  assert.equal(spawnSync('git', ['-C', skills, 'commit', '-q', '-F', join(temp, 'msg.txt')], { env: identity }).status, 0);
   assert.equal(gitIn(skills, 'rev-list', '--count', 'run-branch').stdout.trim(), '2');
   assert.equal(gitIn(skills, 'show', '--name-only', '--format=', 'HEAD').stdout.trim(), 'a.txt');
   assert.equal(gitIn(fx.root, 'status', '--porcelain').stdout, before, 'the project is untouched');
