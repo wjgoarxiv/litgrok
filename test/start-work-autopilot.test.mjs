@@ -9,7 +9,7 @@ import test from 'node:test';
 import { GOAL_SELF_END, compileCondition } from '../.grok/skills/lit-plan/scripts/goal-condition.mjs';
 import { proposeGoal } from '../.grok/skills/lit-plan/scripts/goal-propose.mjs';
 import { classifyCommand, isOutward, protectedHomes } from '../.grok/hooks/start-work-shell.mjs';
-import { CONTEXT_CAP, INBOX_ROWS, capContext, checkArgv, checkCap, codeSpan, groupRun, laneState, readRun, replayBudget, snapshotDigest, statePath, writeRun } from '../.grok/hooks/start-work-run.mjs';
+import { CONTEXT_CAP, GUARD_STOPPED, INBOX_ROWS, capContext, checkArgv, checkCap, codeSpan, groupRun, laneState, readRun, replayBudget, snapshotDigest, statePath, writeRun } from '../.grok/hooks/start-work-run.mjs';
 
 // The start-work autopilot against the port-neutral scenario list (S-* ids): every case drives the shipped hook
 // scripts as Grok Build would (stdin event, GROK_* environment), in a throwaway project and HOME.
@@ -1609,4 +1609,41 @@ test('closing: three or fewer set-aside steps are named; more give the count and
   assert.match(line, /4 set-aside steps were not run; the run ledger `\.grok\/litgrok\/start-work\/run\.json` keeps each one in full \(`setAside`\)\./u);
   assert.doesNotMatch(line, /touch a\.txt/u);
   assert.equal(run(many).setAside.length, 4);
+});
+
+// ---- B8 a guard refusal says it is on purpose ------------------------------------------------------
+
+const opensOnPurpose = (result, label) => {
+  assert.equal(result.status, 2, label);
+  assert.ok(result.json.reason.startsWith(`${GUARD_STOPPED}\n`), `${label}: ${result.json.reason.slice(0, 120)}`);
+};
+
+test('B8 park, refuse, held-cap and parking-full reasons open with the same on-purpose line', (t) => {
+  assert.match(GUARD_STOPPED, /^Not a crash: LitGrok's start-work guard stopped this call on purpose\.$/u);
+  const fx = project(t);
+  start(fx);
+  opensOnPurpose(shell(fx, `${GIT_PUSH} origin feat/qa`), 'park');
+  opensOnPurpose(shell(fx, 'cat ~/.aws/credentials'), 'refuse');
+  const held = run(fx);
+  held.parked = heldSteps(fx, 32);
+  held.nextId = 33;
+  writeRun(fx.root, held);
+  opensOnPurpose(shell(fx, 'time pushd .. && touch held.txt'), 'held cap');
+  const full = run(fx);
+  full.parked = Array.from({ length: 32 }, (_, index) => ({ id: index + 1, command: `touch f${index}.txt`, cwd: fx.root, tier: 'B', row: '1', count: 1 }));
+  full.nextId = 33;
+  writeRun(fx.root, full);
+  opensOnPurpose(shell(fx, 'touch one-more.txt'), 'parking full');
+});
+
+test('B8 a guard error during a run opens with the on-purpose line, not "could not check this call"', (t) => {
+  const fx = project(t);
+  start(fx);
+  const state = run(fx);
+  state.plan = 42; // a plan path that is no string makes the guard throw after the run was found
+  writeRun(fx.root, state);
+  const result = shell(fx, 'cat ok.mjs');
+  opensOnPurpose(result, 'guard error');
+  assert.doesNotMatch(result.json.reason, /^LitGrok start-work could not check this call/u);
+  assert.match(result.json.reason, /\nIt could not check this call \(.+\), so the call did not run\. Continue without it\.$/u);
 });

@@ -17,7 +17,7 @@ import { realpathSync } from 'node:fs';
 import { takeCompactReload } from './compact-handoff.mjs';
 import { loopGoalNotice } from './lit-goal.mjs';
 import { lastReadEvent, recordPassiveEvent } from './record-passive-event.mjs';
-import { capContext, guardEditCall, guardShellCall, runMayBeActive, takeAnswerNotice } from './start-work-run.mjs';
+import { GUARD_STOPPED, capContext, guardEditCall, guardShellCall, runMayBeActive, takeAnswerNotice } from './start-work-run.mjs';
 import { SHELL_TOOL } from './start-work-shell.mjs';
 
 const observed = await recordPassiveEvent('PreToolUse');
@@ -37,7 +37,7 @@ try {
 } catch (error) {
   // A guard error fails closed while this project may have a run going (H1), and open otherwise.
   const message = error instanceof Error ? error.message : String(error);
-  if (projectRoot !== null && runMayBeActive(projectRoot)) deny(`LitGrok start-work could not check this call (${message}), so it did not run. Continue without it.`);
+  if (projectRoot !== null && runMayBeActive(projectRoot)) deny(`${GUARD_STOPPED}\nIt could not check this call (${message}), so the call did not run. Continue without it.`);
   else process.stderr.write(`LitGrok start-work guard: ${message}; fail-open\n`);
 }
 

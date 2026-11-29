@@ -163,6 +163,10 @@ export function runMayBeActive(projectRoot) {
   }
 }
 
+// The first line of every guard refusal the reasons below name (park, refuse, held cap, parking full, guard error),
+// on its own line, so a denied call does not read like a crash of the tool or the hook (B8).
+export const GUARD_STOPPED = "Not a crash: LitGrok's start-work guard stopped this call on purpose.";
+
 const UNREADABLE = 'LitGrok start-work cannot read its run state, so this call did not run. Tell the user: the run state file is too large or damaged, and closing the run from the prompt moves it aside.';
 const STATE_FULL = 'LitGrok start-work could not store this call (the run state is full or cannot be written), so it did not run and is not parked. Continue without it and tell the user at the end.';
 
@@ -345,7 +349,7 @@ export function guardShellCall({ projectRoot, sessionId, command, cwd: eventCwd,
   const verdict = classifyCommand(command, guardContext(run, plan, { projectRoot, cwd, event, env }));
   if (verdict.decision === 'allow') return { allow: true };
   if (verdict.decision === 'refuse') {
-    return { allow: false, reason: `LitGrok start-work refused this shell call: ${verdict.reason}. It is not parked, so there is nothing to approve later; leave it out and continue with the next row.` };
+    return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work refused this shell call: ${verdict.reason}. It is not parked, so there is nothing to approve later; leave it out and continue with the next row.` };
   }
   if (verdict.decision === 'split') {
     return { allow: false, reason: `LitGrok start-work runs one plain command per call. Run each part as its own call: ${verdict.parts.map((part) => codeSpan(part)).join(', ')}; the tool reports each exit code. Nothing was parked.` };
@@ -366,12 +370,12 @@ export function guardShellCall({ projectRoot, sessionId, command, cwd: eventCwd,
   if (hold && run.parked.filter((step) => step.hold).length >= CAPS.held) {
     run.overflow.held = (run.overflow.held ?? 0) + 1;
     stored(projectRoot, run);
-    return { allow: false, reason: `LitGrok start-work already keeps ${CAPS.held} held steps (calls it cannot check; they never run from the list), so this call did not run and was not stored. Do not retry it: use a plain form the guard can check, or add a \`BLOCKED: <reason>\` line under the row that needs it, and continue with ${next}.` };
+    return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work already keeps ${CAPS.held} held steps (calls it cannot check; they never run from the list), so this call did not run and was not stored. Do not retry it: use a plain form the guard can check, or add a \`BLOCKED: <reason>\` line under the row that needs it, and continue with ${next}.` };
   }
   if (!hold && run.parked.filter((step) => step.tier === tier && !step.hold).length >= CAPS[tier]) {
     run.overflow[tier] = (run.overflow[tier] ?? 0) + 1;
     stored(projectRoot, run);
-    return { allow: false, reason: `LitGrok start-work parking is full (${CAPS[tier]} [${tier}] steps), so this call was not stored. Continue with ${next} and leave it for the user.` };
+    return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work parking is full (${CAPS[tier]} [${tier}] steps), so this call was not stored. Continue with ${next} and leave it for the user.` };
   }
   const step = { id: run.nextId, command, cwd, tier, row, count: 1, parkedAt: new Date().toISOString() };
   if (hold) step.hold = hold;
@@ -379,7 +383,7 @@ export function guardShellCall({ projectRoot, sessionId, command, cwd: eventCwd,
   run.parked.push(step);
   if (!stored(projectRoot, run)) return { allow: false, reason: STATE_FULL };
   const why = hold ? `held, never replayed: ${hold}` : `[${tier}]: ${verdict.reason}`;
-  return { allow: false, reason: `LitGrok start-work parked this shell call for the wrap-up list (${why}). It did not run. Do not stop or retry it; continue with ${next}.` };
+  return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work parked this shell call for the wrap-up list (${why}). It did not run. Do not stop or retry it; continue with ${next}.` };
 }
 
 const EDIT_TOOLS = /^(?:search_replace|write|edit|multiedit|write_file|create_file|str_replace|apply_patch)$/iu;
