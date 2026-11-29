@@ -79,10 +79,16 @@ function maskInlineCode(text) {
 // A message relayed from another session is quoted data, never this user's route; an unclosed
 // block runs to the end of the prompt.
 const CROSS_SESSION_BLOCK = /<cross-session-message\b[^>]*>[\s\S]*?(?:<\/cross-session-message>|$)/gu;
+// Another agent's message relayed into this session is someone else's text too. Only a closed block whose
+// opening tag carries attributes is set aside, so a bare or unclosed tag typed in prose stays visible.
+const TEAMMATE_BLOCK = /<teammate-message\s[^>]*>[\s\S]*?<\/teammate-message>/gu;
+// A route word counts at the start of a line, with or without its slash, or as a slash command after a space.
+const ROUTE_START = String.raw`(?:^[\t ]*\/?|\s\/)`;
+const LIT_PLAN_ROUTE = new RegExp(`${ROUTE_START}lit-plan(?=$|[^\\w-])`, 'imu');
 
 function visiblePromptText(prompt) {
   let fence = null;
-  const lines = prompt.replace(CROSS_SESSION_BLOCK, ' ').match(/[^\n]*\n|[^\n]+$/gu) ?? [];
+  const lines = prompt.replace(CROSS_SESSION_BLOCK, ' ').replace(TEAMMATE_BLOCK, ' ').match(/[^\n]*\n|[^\n]+$/gu) ?? [];
   const withoutFences = lines.map((line) => {
     if (fence !== null) {
       const close = line.match(/^[\t ]{0,3}(`+|~+)[\t ]*(?:\r?\n)?$/u)?.[1];
@@ -466,7 +472,7 @@ export async function recordPassiveEvent(expectedEvent) {
     const selected = entry === null || entry.entry === 'continue' ? undefined
       : entry.discipline === 'lit-brainstorm' ? 'lit-brainstorm' : entry.stage === 'plan' ? 'lit-plan' : null;
     const discipline = visiblePrompt !== null
-      && (/(?:^|[\s/])lit-plan(?:$|[^\w-])/iu.test(visiblePrompt) || entry?.discipline === 'lit-plan' || continued === 'lit-plan') ? 'lit-plan' : null;
+      && (LIT_PLAN_ROUTE.test(visiblePrompt) || entry?.discipline === 'lit-plan' || continued === 'lit-plan') ? 'lit-plan' : null;
     let hudDiscipline = null;
     if (expectedEvent === 'UserPromptSubmit') {
       hudDiscipline = continued ?? (entry?.discipline !== undefined ? entry.discipline : hudDisciplineFromPrompt(event.prompt));

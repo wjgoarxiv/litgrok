@@ -22,8 +22,9 @@ const RESULT_TAIL_CHARACTERS = 64 * 1024;
 
 // The first workflow skill a prompt names sets the stage. A bare `lit` starts litwork, as on row one, but
 // only when no stage is running: it continues a running stage, and only `lit new` or `lit restart` as the
-// prompt's first words starts the row over.
-const STAGE_PATTERN = /(?:^|[\s/])(deep-interview|lit-plan|start-work|review-work|litwork|lit)(?=$|[^\w-])/iu;
+// prompt's first words starts the row over. A skill name counts only at the start of a line, with or without
+// its slash, or as a slash command after a space: "why did lit-plan fire?" names no stage.
+const STAGE_PATTERN = /(?:^[\t ]*\/?|\s\/)(deep-interview|lit-plan|start-work|review-work|litwork|lit)(?=$|[^\w-])/imu;
 const STAGE_OF = { 'deep-interview': 'interview', 'lit-plan': 'plan', 'start-work': 'work', litwork: 'work', lit: 'work', 'review-work': 'review' };
 
 // A command counts as a test run when it calls a test runner; the command text itself is never stored.
@@ -63,9 +64,9 @@ const BRAINSTORM_PATTERN = /^\s*\/?(?:lit-brainstorm|lit\s+(?:brainstorm|brainst
 // Catch-up is no workflow stage either: it names its own discipline and leaves the row where it was.
 const ADHD_PATTERN = /^\s*\/?(?:lit-adhd|lit-rewind|lit\s+(?:adhd|rewind))(?=$|[^\w-])/iu;
 // `lit-loop` is the hyphenated spelling of a lit run, as the prompt's first or last word; a mention inside a
-// sentence is no route.
+// sentence is no route. `lit` and `litwork` also start a run as the prompt's last word.
 const LEADING_LOOP_PATTERN = /^\s*\/?lit-loop(?=$|[^\w-])/iu;
-const TRAILING_LOOP_PATTERN = /(?:^|\s)\/?lit-loop[\s.!?。]*$/iu;
+const TRAILING_RUN_PATTERN = /(?:^|\s)\/?(lit-loop|litwork|lit)[\s.!?。]*$/iu;
 
 /**
  * The stage a prompt names and how it enters it: 'switch' for a named skill (`discipline` is 'lit-plan' for the
@@ -78,7 +79,11 @@ export function entryFromPrompt(visibleText) {
   if (ADHD_PATTERN.test(visibleText)) return { stage: null, entry: 'switch', discipline: 'lit-adhd' };
   if (LEADING_LOOP_PATTERN.test(visibleText)) return { stage: STAGE_OF.litwork, entry: 'switch' };
   const match = STAGE_PATTERN.exec(visibleText);
-  if (!match) return TRAILING_LOOP_PATTERN.test(visibleText) ? { stage: STAGE_OF.litwork, entry: 'switch' } : null;
+  if (!match) {
+    const trailing = TRAILING_RUN_PATTERN.exec(visibleText)?.[1].toLowerCase();
+    if (trailing === undefined) return null;
+    return trailing === 'lit' ? { stage: STAGE_OF.lit, entry: 'continue' } : { stage: STAGE_OF.litwork, entry: 'switch' };
+  }
   const token = match[1].toLowerCase();
   if (token !== 'lit') return { stage: STAGE_OF[token], entry: 'switch' };
   if (SPACED_PLAN_PATTERN.test(visibleText)) return { stage: STAGE_OF['lit-plan'], entry: 'switch', discipline: 'lit-plan' };

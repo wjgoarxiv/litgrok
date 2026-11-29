@@ -108,7 +108,10 @@ test('a prompt that names a workflow skill sets the stage; mentions and other wo
   assert.equal(stageFromPrompt('start-work plans/shout.md'), 'work');
   assert.equal(stageFromPrompt('/litwork fix it'), 'work');
   assert.equal(stageFromPrompt('lit add a --shout flag'), 'work');
-  assert.equal(stageFromPrompt('please review-work the change'), 'review');
+  assert.equal(stageFromPrompt('review-work the change'), 'review');
+  assert.equal(stageFromPrompt('please review-work the change'), null, 'a skill name inside a sentence is no route');
+  assert.equal(stageFromPrompt('why did lit-plan fire?'), null);
+  assert.equal(stageFromPrompt('fix the date parsing bug in src/dates.js lit'), 'work', 'a trailing lit starts a run');
   assert.equal(stageFromPrompt('Explain the lit-planning of crops.'), null);
   assert.equal(stageFromPrompt('a literal question'), null);
   assert.equal(stageFromPrompt('lit-loop fix the login button'), 'work', 'lit-loop is the run word');

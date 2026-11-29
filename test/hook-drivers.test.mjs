@@ -597,8 +597,91 @@ test('a lit-plan word inside a cross-session message body records no discipline 
   const records = readFileSync(join(ledgerDirectory, readdirSync(ledgerDirectory)[0]), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
   assert.ok(records.every((record) => !Object.hasOwn(record, 'discipline')), 'no discipline is recorded');
 
-  const outside = runTurn(planGateWorkspace('cross-session-outside'), { promptExtra: { prompt: `${prompt}\nThen lit-plan it yourself.` } });
+  const outside = runTurn(planGateWorkspace('cross-session-outside'), { promptExtra: { prompt: `${prompt}\nlit-plan it yourself.` } });
   assert.equal(JSON.parse(outside.stdout).decision, 'block', 'the same word outside the block still arms the gate');
+});
+
+function promptTurn(label, prompt) {
+  const workspaceRoot = planGateWorkspace(label);
+  const result = runTurn(workspaceRoot, { promptExtra: { prompt } });
+  assert.equal(result.status, 0, result.stderr);
+  const ledgerDirectory = join(workspaceRoot, '.grok', 'litgrok', 'session-ledger');
+  const records = readFileSync(join(ledgerDirectory, readdirSync(ledgerDirectory)[0]), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  return { stdout: result.stdout, record: records.find((record) => record.event === 'UserPromptSubmit') };
+}
+
+const TEAMMATE = (body) => `<teammate-message teammate_id="lane-a" color="blue" summary="lane done">${body}</teammate-message>`;
+
+test('a closed teammate-message block is relayed text: it sets no stage and arms no plan gate', () => {
+  const prompts = [
+    TEAMMATE('lit-plan the cache rewrite; lit review the diff'),
+    TEAMMATE('\nDone: start-work is next.\nlit plan it if you want.\n'),
+    `${TEAMMATE('lit-plan the parser')}\n${TEAMMATE('review-work the branch')}`,
+    `<cross-session-message from="b">x</cross-session-message>${TEAMMATE('lit-plan the worker')}`,
+  ];
+  prompts.forEach((prompt, index) => {
+    const { stdout, record } = promptTurn(`teammate-${index}`, prompt);
+    assert.equal(stdout, '', `relayed text must not arm the plan gate: ${prompt}`);
+    assert.equal(Object.hasOwn(record, 'discipline'), false, prompt);
+    assert.equal(Object.hasOwn(record, 'stage'), false, prompt);
+  });
+});
+
+test("the user's own line beside a teammate block still routes, and a bare or unclosed tag stays visible", () => {
+  const prompts = [
+    `${TEAMMATE('task 4 is finished')}\nlit-plan the next steps`,
+    `${TEAMMATE('task 4 is finished')}\nlit plan the next steps`,
+    `Quoting this for context:\n${TEAMMATE('task 4 is finished')}\nlit-plan the next steps`,
+    '<teammate-message>\nlit-plan the fix\n</teammate-message>',
+    '<teammate-message teammate_id="x">\nlit-plan the fix',
+  ];
+  prompts.forEach((prompt, index) => {
+    const { stdout, record } = promptTurn(`teammate-visible-${index}`, prompt);
+    assert.match(stdout, /"decision":"block"/, prompt);
+    assert.equal(record.discipline, 'lit-plan', prompt);
+    assert.equal(record.stage, 'plan', prompt);
+  });
+});
+
+test('a route word inside a sentence sets no stage and arms no plan gate', () => {
+  const prompts = ["don't use lit-plan, just fix it", 'why did lit-plan fire?', 'the start-work run stopped, why?', 'is review-work slow?', 'what does deep-interview ask?', 'see docs/lit-plan.md'];
+  prompts.forEach((prompt, index) => {
+    const { stdout, record } = promptTurn(`mid-sentence-${index}`, prompt);
+    assert.equal(stdout, '', prompt);
+    assert.equal(Object.hasOwn(record, 'discipline'), false, prompt);
+    assert.equal(Object.hasOwn(record, 'stage'), false, prompt);
+  });
+});
+
+test('every documented route form still sets its stage, and the plan forms arm the gate', () => {
+  const cases = [
+    ['lit-plan the cache rewrite', 'plan', true],
+    ['/lit-plan the cache rewrite', 'plan', true],
+    ['lit plan the cache rewrite', 'plan', true],
+    ['/lit plan the cache rewrite', 'plan', true],
+    ['  lit-plan the cache rewrite', 'plan', true],
+    ['Use /lit-plan to plan the refactor.', 'plan', true],
+    ['Context first.\nlit-plan the cache rewrite', 'plan', true],
+    ['start-work', 'work', false],
+    ['/start-work', 'work', false],
+    ['review-work the branch', 'review', false],
+    ['lit review work', 'review', false],
+    ['lit review plan', 'review', false],
+    ['deep-interview the request', 'interview', false],
+    ['litwork', 'work', false],
+    ['lit fix the cache', 'work', false],
+    ['lit-loop fix the cache', 'work', false],
+  ];
+  cases.forEach(([prompt, stage, gate], index) => {
+    const { stdout, record } = promptTurn(`route-form-${index}`, prompt);
+    assert.equal(record.stage, stage, prompt);
+    if (gate) {
+      assert.equal(JSON.parse(stdout).decision, 'block', prompt);
+      assert.equal(record.discipline, 'lit-plan', prompt);
+    } else {
+      assert.equal(Object.hasOwn(record, 'discipline'), false, prompt);
+    }
+  });
 });
 
 test('bare lit and litwork do not add ledger discipline or arm the lit-plan Stop gate', () => {
