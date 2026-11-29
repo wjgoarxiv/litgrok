@@ -17,12 +17,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { closeSync, constants, copyFileSync, cpSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, planLinesOutsideFences } from '../skills/lit-plan/scripts/scaffold-plan.mjs';
 import { lintCondition, scopeLinesHash } from '../skills/lit-plan/scripts/goal-condition.mjs';
-import { classifyCommand, editRefusal, hostRoots, isOutward, protectedHomes, realish, sessionReadRoots, words } from './start-work-shell.mjs';
+import { classifyCommand, editRefusal, gitHead, hostRoots, isOutward, protectedHomes, realish, sessionReadRoots, words } from './start-work-shell.mjs';
 
 export const RUN_SCHEMA = 'litgrok.start-work-run/v1';
 export const RUN_SIGNAL = 'start-work-block';
@@ -275,7 +276,14 @@ export function startRun({ projectRoot, sessionId, planPath, approvedScopeHash =
     return { refused: `another session's start-work run is active on ${existing.plan}` };
   }
   const stale = approvedScopeHash !== null && approvedScopeHash !== plan.scopeHash;
-  const charter = stale ? [] : plan.charter.map((grant) => ({ branch: grant.branch, repo: realish(resolve(projectRoot, grant.repo)) ?? resolve(projectRoot, grant.repo) }));
+  // `found` is what the named folder is at start: the root of a Git repository on some branch, or not. The guard
+  // still checks the branch at every commit; `ready` only decides what the start note tells the user.
+  const charter = stale ? [] : plan.charter.map((grant) => {
+    const repo = realish(resolve(projectRoot, grant.repo)) ?? resolve(projectRoot, grant.repo);
+    const head = gitHead(repo);
+    const found = head && head.repo === repo ? head.branch : null;
+    return { branch: grant.branch, repo, ready: found === grant.branch, found };
+  });
   const run = {
     schema: RUN_SCHEMA,
     sessionId,
@@ -313,6 +321,8 @@ function guardContext(run, plan, { projectRoot, cwd, event, env }) {
     homes: protectedHomes(env),
     extraRoots: hostRoots(env),
     readRoots: sessionReadRoots(event, env),
+    // Where a charter commit may take its `-F` message file from, besides the repository itself.
+    tempRoots: [tmpdir()],
     stateDir: realish(stateDirectory(projectRoot)) ?? stateDirectory(projectRoot),
     check: plan?.check && checkArgv(plan.check, projectRoot) ? plan.check : null,
     charter: run.consent?.charter?.length ? run.consent.charter : null,
@@ -537,8 +547,16 @@ function charterNote(run) {
   if (run.consent?.announced) return '';
   run.consent.announced = true;
   if (run.consent.stale) return ' The plan\'s `Run charter:` or `Scope roots:` lines changed after the approval question, so this run has project grants only and commits nothing; tell the user that.';
-  if (run.consent.charter.length) return ` Run charter: commits are allowed on ${run.consent.charter.map((grant) => `${grant.branch} in ${codeSpan(grant.repo)}`).join(', ')} (named files only, never push); tell the user once.`;
-  return '';
+  // A run state from before `ready` existed counts its grants as ready, as it did then.
+  const ready = run.consent.charter.filter((grant) => grant.ready !== false);
+  const missing = run.consent.charter.filter((grant) => grant.ready === false);
+  let note = '';
+  if (ready.length) note += ` Run charter: commits are allowed on ${ready.map((grant) => `${grant.branch} in ${codeSpan(grant.repo)}`).join(', ')} (named files only, never push); tell the user once.`;
+  if (missing.length) {
+    const what = missing.map((grant) => (grant.found ? `${codeSpan(grant.repo)} is on ${grant.found}, not ${grant.branch}` : `${codeSpan(grant.repo)} is not a Git repository root on ${grant.branch}`));
+    note += ` Run charter warning: ${what.join('; ')}, so a commit there parks until that changes; tell the user once.`;
+  }
+  return note;
 }
 
 // ---- the turn-end driver ----------------------------------------------------------------------------

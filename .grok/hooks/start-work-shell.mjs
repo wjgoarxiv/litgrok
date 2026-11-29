@@ -324,12 +324,13 @@ function gitInternals(abs, ctx) {
   return false;
 }
 
-// Where a new or existing local path really lands: { ok } inside the project, or a reason it is X or refused.
-function localTarget(abs, ctx) {
+// Where a new or existing local path really lands: { ok } inside the project (or inside `repo`, a chartered
+// repository the caller has checked), or a reason it is X or refused.
+function localTarget(abs, ctx, repo = null) {
   if (gitInternals(abs, ctx)) throw new RefusedError('it writes inside .git or the run state');
   const real = realish(abs);
   if (real === null) return { ok: false, reason: 'a link on its path dangles' };
-  if (!inside(real, ctx.projectReal)) return { ok: false, reason: 'its path leaves the project' };
+  if (!inside(real, ctx.projectReal) && !(repo && inside(real, repo))) return { ok: false, reason: 'its path leaves the project' };
   if (gitInternals(real, ctx)) throw new RefusedError('it writes inside .git or the run state');
   return { ok: true, real };
 }
@@ -383,16 +384,21 @@ function tierBSegment(verb, args, cwd, ctx) {
   return fail(`${verb} is not on the local allowlist`);
 }
 
+// Named existing files only; pathspec magic (`:/`, `:(top)`, `:!x`) reaches past the named file. In a repository
+// the charter covers on its branch the add is `chartered`, and every file must sit in that repository itself.
 function gitAddSegment(args, cwd, ctx) {
-  if (args.length === 0 || args.some((word) => isFlag(word) || word === '.' || word === '*')) return { kind: 'x', reason: 'git add must name its files' };
+  if (args.length === 0 || args.some((word) => isFlag(word) || word === '.' || word === '*' || word.startsWith(':'))) return { kind: 'x', reason: 'git add must name its files' };
+  const head = gitHead(cwd);
+  const chartered = chartersHead(head, ctx);
   for (const word of args) {
     const abs = pathCheck(word, cwd, ctx);
-    const target = localTarget(abs, ctx);
+    const target = localTarget(abs, ctx, chartered ? head.repo : null);
     if (!target.ok) return { kind: 'x', reason: target.reason };
     const status = lstatSync(abs, { throwIfNoEntry: false });
     if (!status || !status.isFile()) return { kind: 'x', reason: 'git add must name existing files' };
+    if (chartered && gitHead(dirname(target.real))?.repo !== head.repo) return { kind: 'x', reason: 'git add names a file in another repository' };
   }
-  return { kind: 'b', gitAdd: true };
+  return { kind: 'b', gitAdd: true, chartered };
 }
 
 /** Whether a reader walks folders: find and rg always, grep and ls only with their recursive flags. */
@@ -625,26 +631,55 @@ export function gitHead(cwd) {
   return null;
 }
 
+/** Whether a run charter grants commits in this repository on its checked-out branch. */
+function chartersHead(head, ctx) {
+  return Boolean(head?.branch && ctx.charter?.some((grant) => fold(grant.repo) === fold(head.repo) && grant.branch === head.branch));
+}
+
+// What the OS reaches for `word` from `cwd`: chdir and open follow a link before `..`, where resolve() drops
+// `link/..` first. Null when the path does not exist.
+function physical(cwd, word) {
+  try {
+    return realpathSync.native(isAbsolute(word) ? word : `${cwd}${sep}${word}`);
+  } catch {
+    return null;
+  }
+}
+
 const COMMIT_FLAGS = new Set(['-a', '-q', '--quiet', '--all']);
 
 function commitSegment(args, cwd, ctx) {
-  const charter = ctx.charter;
-  if (!charter) return { kind: 'x', reason: 'no run charter grants commits' };
+  if (!ctx.charter) return { kind: 'x', reason: 'no run charter grants commits' };
+  const messageFiles = [];
   for (let index = 0; index < args.length; index += 1) {
     const word = args[index];
     if (word === '-m' || word === '-F') {
       index += 1;
       if (args[index] === undefined) return { kind: 'x', reason: 'git commit names no message' };
-      if (word === '-F') pathCheck(args[index], cwd, ctx);
+      if (word === '-F') {
+        if (args[index] === '-') return { kind: 'x', reason: 'git commit -F - reads the message from standard input' };
+        const abs = pathCheck(args[index], cwd, ctx);
+        const real = physical(cwd, args[index]);
+        if (real) {
+          pathCheck(real, cwd, ctx);
+          if (gitInternals(real, ctx)) throw new RefusedError('it names .git or the run state');
+        }
+        messageFiles.push(real ?? realish(abs) ?? abs);
+      }
       continue;
     }
     if (!COMMIT_FLAGS.has(word)) return { kind: 'x', reason: `git commit ${word} is not granted by the charter` };
   }
   if (!args.includes('-m') && !args.includes('-F')) return { kind: 'x', reason: 'git commit names no message' };
   const head = gitHead(cwd);
-  if (!head || !charter.some((grant) => fold(grant.repo) === fold(head.repo) && grant.branch === head.branch)) {
+  if (!chartersHead(head, ctx)) {
     return { kind: 'x', reason: `the charter does not cover ${head?.branch ?? 'this branch'} in this repository` };
   }
+  // The message file becomes commit text: it may come from the repository itself or the temp folder, never from the
+  // project (when the repository is another one) or anywhere else. The path goes last so a clipped reason keeps it.
+  const stray = messageFiles.find((file) => !inside(file, head.repo)
+    && !((ctx.tempRoots ?? []).some((root) => inside(file, root)) && !inside(file, ctx.projectReal)));
+  if (stray) return { kind: 'x', reason: `the commit message file is outside the repository and the temp folder: ${stray}` };
   return { kind: 'commit' };
 }
 
@@ -666,9 +701,12 @@ function segmentKind(list, cwd, ctx) {
     const next = realish(target);
     if (!status || next === null) return { kind: 'x', reason: 'cd names a missing folder', cwd: target };
     if (ctx.homes.some((home) => inside(home, next))) return { kind: 'x', reason: 'cd moves into a home folder', cwd: next };
-    if (!inside(next, ctx.projectReal)) return { kind: 'x', reason: 'cd leaves the project', cwd: next };
+    // A cd into a chartered repository outside the project is `leaves`: classifyCommand lets it through only
+    // in front of chartered add and commit steps.
+    const chartered = !inside(next, ctx.projectReal) && ctx.charter?.some((grant) => inside(next, grant.repo));
+    if (!inside(next, ctx.projectReal) && !chartered) return { kind: 'x', reason: 'cd leaves the project', cwd: next };
     if (gitInternals(next, ctx)) throw new RefusedError('cd moves into .git');
-    return { kind: 'cd', cwd: next };
+    return chartered ? { kind: 'cd', cwd: next, leaves: true } : { kind: 'cd', cwd: next };
   }
   const mutates = MUTATORS.has(verb) || (verb === 'git' && GIT_MUTATORS.has(args[0])) || (verb === 'find' && args.some((word) => READER_WRITE_FLAGS.find.test(word)));
   for (const word of args) {
@@ -704,6 +742,16 @@ function segmentKind(list, cwd, ctx) {
     const reads = GIT_READS.has(sub) && !rest.some((word) => writingFlag('git', word))
       // git grep: a closed flag list, and no pathspec magic (`:/` reaches the top of the repository).
       && (sub !== 'grep' || rest.every((word) => (isFlag(word) ? GIT_GREP_FLAG.test(word) : !word.startsWith(':'))));
+    // `git -C <dir> add|commit` takes the charter path in that folder: one plain `-C` and no other global flag.
+    // The folder is found the way git's chdir finds it, so `link/..` cannot point the check at another repository.
+    if (at > 0 && (sub === 'add' || sub === 'commit')) {
+      if (config || at !== 2 || !args[1]) return { kind: 'x', reason: 'git add and commit take one -C folder and no other global flag' };
+      const folder = physical(cwd, args[1]);
+      if (folder === null || !lstatSync(folder).isDirectory()) return { kind: 'x', reason: 'git -C names no existing folder' };
+      pathCheck(folder, cwd, ctx);
+      if (gitInternals(folder, ctx)) throw new RefusedError('it names .git or the run state');
+      return sub === 'add' ? gitAddSegment(rest, folder, ctx) : commitSegment(rest, folder, ctx);
+    }
     // `-c k=v` can name a program (a pager, a diff tool, fsmonitor), so only `-C` in front of a read runs now.
     if (at > 0 && (config || !reads)) return { kind: 'x', reason: 'git runs with a global flag' };
     if (at > 0) {
@@ -747,7 +795,7 @@ function segmentKind(list, cwd, ctx) {
 /**
  * Decides one shell call: { decision: 'allow' } | { decision: 'park', tier: 'B'|'X', reason }
  * | { decision: 'hold', reason } | { decision: 'refuse', reason } | { decision: 'split', parts }.
- * input: { cwd, projectRoot, homes, extraRoots, readRoots, stateDir, check, charter, consentCurrent, denied }.
+ * input: { cwd, projectRoot, homes, extraRoots, readRoots, tempRoots, stateDir, check, charter, consentCurrent, denied }.
  */
 export function classifyCommand(command, input) {
   const projectReal = realish(input.projectRoot) ?? resolve(input.projectRoot);
@@ -756,6 +804,7 @@ export function classifyCommand(command, input) {
     projectReal,
     homes: input.homes ?? protectedHomes(),
     readRoots: [projectReal, ...(input.readRoots ?? []).map((root) => realish(root) ?? root)],
+    tempRoots: (input.tempRoots ?? []).map((root) => realish(root) ?? root),
   };
   if (typeof command !== 'string' || command.trim() === '') return { decision: 'hold', reason: 'cannot check this command: it is empty' };
   if (ctx.denied?.has(command)) return { decision: 'refuse', reason: 'the user denied this exact command for this run' };
@@ -795,8 +844,12 @@ export function classifyCommand(command, input) {
   if (held) return { decision: 'hold', reason: held };
   if (shaped) return { decision: 'park', tier: 'X', reason: 'it chains with ;, ||, | or &' };
   const direct = new Set(['read', 'node', 'commit', 'cd']);
-  const commits = kinds.some(({ kind }) => kind === 'commit');
-  if (kinds.every(({ kind, gitAdd }) => direct.has(kind) || (commits && gitAdd))) {
+  const commits = kinds.some(({ kind, chartered }) => kind === 'commit' || chartered);
+  // Once a cd leaves for a chartered repository, every step must be a chartered add or commit (or another cd).
+  if (kinds.some(({ leaves }) => leaves) && !(commits && kinds.every(({ kind, chartered }) => kind === 'commit' || kind === 'cd' || chartered))) {
+    return { decision: 'park', tier: 'X', reason: kinds.find(({ kind }) => kind === 'x')?.reason ?? 'cd leaves the project for a step the charter does not cover' };
+  }
+  if (kinds.every(({ kind, chartered }) => direct.has(kind) || chartered)) {
     return commits && !ctx.consentCurrent
       ? { decision: 'park', tier: 'X', reason: 'the plan changed after the approval, so the charter grants no commits' }
       : { decision: 'allow' };

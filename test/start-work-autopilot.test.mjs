@@ -1104,6 +1104,163 @@ test('S-A4-06 writes into .git and the run state are refused', (t) => {
   assert.match(edit.json.reason, /refused this edit: it writes inside \.git or the run state\. A run never writes there/u);
 });
 
+// ---- B4 charter for a repository outside the project ------------------------------------------------
+
+const gitIn = (cwd, ...args) => spawnSync('git', ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], { cwd, encoding: 'utf8' });
+
+// A project on feat/qa with no charter of its own, the chartered repository `skills` on run-branch beside it, a
+// third repository with no grant, and a temp folder that stands in for the system temp root.
+function outsideCharter(t) {
+  const fx = project(t);
+  const skills = join(fx.base, 'skills');
+  const third = join(fx.base, 'third');
+  const nested = join(skills, 'nested');
+  for (const repo of [skills, third, nested]) {
+    mkdirSync(repo, { recursive: true });
+    gitIn(repo, 'init', '-q', '-b', 'run-branch');
+    writeFileSync(join(repo, 'a.txt'), 'a\n');
+    gitIn(repo, 'add', 'a.txt');
+    gitIn(repo, 'commit', '-q', '-m', 'base');
+    writeFileSync(join(repo, 'a.txt'), 'a2\n');
+    writeFileSync(join(repo, 'msg.txt'), 'step\n');
+  }
+  mkdirSync(join(skills, 'sub'));
+  writeFileSync(join(skills, 'sub', 'b.txt'), 'b\n');
+  mkdirSync(join(third, 'deep'));
+  // `up/..` reads as skills/sub on paper, but git's chdir follows the link first and lands in third.
+  symlinkSync(join(third, 'deep'), join(skills, 'sub', 'up'));
+  writeFileSync(join(skills, '.env'), 'TOKEN=x\n');
+  symlinkSync(join(skills, '.env'), join(skills, 'env-link.txt'));
+  const temp = join(fx.base, 'tmp');
+  mkdirSync(temp);
+  writeFileSync(join(temp, 'msg.txt'), 'step\n');
+  writeFileSync(join(fx.root, 'plans', 'note.md'), 'private\n');
+  writeFileSync(join(fx.outside, 'm.txt'), 'm\n');
+  const charter = [{ branch: 'run-branch', repo: realpathSync(skills) }];
+  const c = (extra = {}) => ctx(fx, { charter, consentCurrent: true, tempRoots: [temp], ...extra });
+  return { ...fx, skills, third, nested, temp, charter, c };
+}
+
+test('B4 charter outside the project: git -C <repo> add and commit and a cd into the repo run on the charter branch', (t) => {
+  const fx = outsideCharter(t);
+  const { skills, temp } = fx;
+  for (const command of [`git -C ${skills} add a.txt`, `git -C ${skills} commit -m step`, `git -C ${skills} commit -F ${skills}/msg.txt`, `git -C ${skills} commit -F msg.txt`,
+    `git -C ${skills} commit -a -m step`, `git -C ${skills} commit -F ${temp}/msg.txt`, `git -C ${skills} add a.txt && git -C ${skills} commit -m step`,
+    `git -C ${skills}/sub add b.txt`, `git -C ${skills}/sub commit -m step`, `cd ${skills} && git add a.txt`, `cd ${skills} && git add a.txt && git commit -F msg.txt`,
+    `cd ${skills} && git commit -F ${temp}/msg.txt`, `cd ${skills}/sub && git add b.txt && git commit -m step`]) {
+    const verdict = classifyCommand(command, fx.c());
+    assert.equal(verdict.decision, 'allow', `${command}: ${JSON.stringify(verdict)}`);
+  }
+});
+
+test('B4 charter outside the project: a message file outside the repository and the temp folder parks X and names it', (t) => {
+  const fx = outsideCharter(t);
+  const { skills } = fx;
+  for (const [command, name] of [[`git -C ${skills} commit -F ${fx.root}/plans/note.md`, 'note.md'], [`git -C ${skills} commit -F ${fx.outside}/m.txt`, 'm.txt'],
+    [`cd ${skills} && git add a.txt && git commit -F ${fx.root}/plans/note.md`, 'note.md'], [`git -C ${skills} commit -F sub/up/../msg.txt`, 'msg.txt']]) {
+    const verdict = classifyCommand(command, fx.c());
+    assert.equal(verdict.decision === 'park' && verdict.tier, 'X', `${command}: ${JSON.stringify(verdict)}`);
+    assert.match(verdict.reason, new RegExp(`outside the repository and the temp folder: .*${name.replace('.', '\\.')}$`, 'u'), command);
+  }
+  // A project file stays out of the commit even when the project itself sits in the temp folder.
+  const inTemp = classifyCommand(`git -C ${skills} commit -F ${fx.root}/plans/note.md`, fx.c({ tempRoots: [fx.base] }));
+  assert.equal(inTemp.decision === 'park' && inTemp.tier, 'X', JSON.stringify(inTemp));
+  assert.equal(classifyCommand(`git -C ${skills} commit -F -`, fx.c()).decision, 'park', 'a message from stdin is not a named file');
+  // Git internals and secrets are refused outright, also through a link.
+  for (const command of [`git -C ${skills} commit -F ${skills}/.git/config`, `git -C ${skills} commit -F env-link.txt`, `git -C ${skills} commit -F .env`]) {
+    assert.equal(classifyCommand(command, fx.c()).decision, 'refuse', command);
+  }
+});
+
+test('B4 charter outside the project: another repository, a second -C, global flags and wider forms stay parked or refused', (t) => {
+  const fx = outsideCharter(t);
+  const { skills, third, nested } = fx;
+  const commit = ['commit --amend -m x', 'commit --no-verify -m x', 'commit -n -m x', 'commit --allow-empty -m x', 'commit -s -m x', 'commit -C HEAD', 'commit --reuse-message=HEAD',
+    'commit', 'commit -m x -- a.txt', 'commit --file=msg.txt', 'commit -Fmsg.txt'];
+  const add = ['add -A', 'add -u', 'add --all', 'add .', 'add ./', 'add sub', "add ':/'", "add ':(top)a.txt'", "add ':!x'", 'add -- -A', "add ''", 'add missing.txt',
+    'add nested/a.txt'];
+  const other = [GIT_PUSH.slice(4), `${GIT_PUSH.slice(4)} origin run-branch`, `${GIT_TAG.slice(4)} v1`, 'reset --hard', 'checkout -b x', 'config user.name x', 'stash', 'rebase main',
+    'remote add o x', 'status', 'log'];
+  const forms = [...[...commit, ...add, ...other].flatMap((rest) => [`git -C ${skills} ${rest}`, `cd ${skills} && git ${rest}`]),
+    `git -C ${third} commit -m x`, `git -C ${third} add a.txt`, `cd ${third} && git add a.txt && git commit -m x`, `git -C ${fx.root} commit -m x`, `git -C ${nested} commit -m x`,
+    `git -C ${nested} add a.txt`, `git -C ${skills}/nested commit -m x`, `git -C ${skills}/a.txt commit -m x`, `git -C ${skills}/missing commit -m x`,
+    `git -C ${skills}/sub/up/.. commit -m x`, `git -C ${skills}/sub/up/.. add a.txt`, "git -C '' commit -m x", "git -C '' add a.txt",
+    `git -C ${skills} -C ${skills} commit -m x`, `git -C ${skills} -C . add a.txt`, `git -C ${third} -C ${skills} commit -m x`, `git -C ${skills} -c core.hooksPath=/x commit -m x`,
+    `git -c core.hooksPath=/x -C ${skills} commit -m x`, `git -C ${skills} --work-tree=${skills} commit -m x`, `git --work-tree=${skills} commit -m x`, `git -C${skills} commit -m x`,
+    `cd ${skills}`, `cd ${skills} && cat a.txt`, `cd ${skills} && touch x.txt`, `cd ${skills} && node a.mjs`, `cd ${skills} && git status && git add a.txt && git commit -m x`,
+    `cd ${skills} && git add a.txt && git commit -m x && ${GIT_PUSH} origin run-branch`, `git -C ${skills} commit -m x ; ${GIT_PUSH}`, `git -C ${skills} commit -m x || ${GIT_PUSH}`,
+    `cd ${skills} ; git commit -m x`, 'git add a.txt && git commit -m x'];
+  for (const command of forms) {
+    const verdict = classifyCommand(command, fx.c());
+    assert.notEqual(verdict.decision, 'allow', `${command}: ${JSON.stringify(verdict)}`);
+    if (verdict.decision === 'park') assert.equal(verdict.tier, 'X', `${command}: ${JSON.stringify(verdict)}`);
+  }
+  // Git internals named through a global flag are refused, never parked.
+  for (const command of [`git -C ${skills} --git-dir=${skills}/.git commit -m x`, `git --git-dir=${skills}/.git commit -m x`, `git -C ${skills}/.git commit -m x`]) {
+    assert.equal(classifyCommand(command, fx.c()).decision, 'refuse', command);
+  }
+  assert.equal(classifyCommand(`GIT_DIR=${skills}/.git git commit -m x`, fx.c()).decision, 'hold');
+  // No charter, or a plan changed since the approval: nothing commits there.
+  for (const extra of [{ charter: null }, { consentCurrent: false }]) {
+    for (const command of [`git -C ${skills} add a.txt`, `git -C ${skills} commit -m step`, `cd ${skills} && git add a.txt && git commit -m step`]) {
+      const verdict = classifyCommand(command, fx.c(extra));
+      assert.equal(verdict.decision === 'park' && verdict.tier, 'X', `${command} ${JSON.stringify(extra)}: ${JSON.stringify(verdict)}`);
+    }
+  }
+  // The wrong branch: the charter covers run-branch only.
+  gitIn(skills, 'checkout', '-q', '-b', 'other');
+  for (const command of [`git -C ${skills} add a.txt`, `git -C ${skills} commit -m step`, `git -C ${skills} commit -F msg.txt`, `cd ${skills} && git add a.txt && git commit -m step`]) {
+    const verdict = classifyCommand(command, fx.c());
+    assert.equal(verdict.decision === 'park' && verdict.tier, 'X', `${command}: ${JSON.stringify(verdict)}`);
+  }
+  assert.match(classifyCommand(`git -C ${skills} commit -m step`, fx.c()).reason, /charter does not cover other/u);
+});
+
+test('B4 charter outside the project: the run commits there through the hook, and only the named file moves', (t) => {
+  const fx = outsideCharter(t);
+  const { skills, temp } = fx;
+  writePlan(fx.root, ['First row', 'Second row'], { extra: `Run charter: commit on run-branch in ${skills}\n` });
+  start(fx);
+  assert.equal(run(fx).consent.charter[0].repo, realpathSync(skills));
+  const env = { TMPDIR: temp };
+  for (const command of [`git -C ${skills} add a.txt`, `git -C ${skills} commit -q -F ${temp}/msg.txt`]) {
+    const result = shell(fx, command, fx.root, env);
+    assert.equal(result.status, 0, `${command}: ${result.stdout}`);
+  }
+  assert.equal(run(fx).parked.length, 0);
+  // Run what the guard let through, as the shell would.
+  const before = gitIn(fx.root, 'status', '--porcelain').stdout;
+  assert.equal(spawnSync('git', ['-C', skills, 'add', 'a.txt']).status, 0);
+  assert.equal(spawnSync('git', ['-C', skills, 'commit', '-q', '-F', join(temp, 'msg.txt')]).status, 0);
+  assert.equal(gitIn(skills, 'rev-list', '--count', 'run-branch').stdout.trim(), '2');
+  assert.equal(gitIn(skills, 'show', '--name-only', '--format=', 'HEAD').stdout.trim(), 'a.txt');
+  assert.equal(gitIn(fx.root, 'status', '--porcelain').stdout, before, 'the project is untouched');
+  // A project file as the message parks X through the hook too, with the file named, even with the project in the temp folder.
+  const stray = shell(fx, `git -C ${skills} commit -F ${fx.root}/plans/note.md`, fx.root, { TMPDIR: fx.base });
+  assert.equal(stray.status, 2);
+  assert.match(stray.json.reason, /parked this shell call for the wrap-up list \(\[X\]: the commit message file is outside the repository and the temp folder: .*note\.md\)/u);
+  assert.equal(run(fx).parked.at(-1).tier, 'X');
+  const pushed = shell(fx, `cd ${skills} && git add a.txt && git commit -m x && ${GIT_PUSH} origin run-branch`, fx.root, env);
+  assert.equal(pushed.status, 2);
+  assert.equal(run(fx).parked.at(-1).tier, 'X');
+});
+
+test('B4 charter start note: a repository that is not on its branch at start gets a warning, not "commits are allowed"', (t) => {
+  const fx = outsideCharter(t);
+  writePlan(fx.root, ['First row', 'Second row'], { extra: `Run charter: commit on main in ${fx.skills}\nRun charter: commit on run-branch in ${fx.outside}\n` });
+  start(fx);
+  assert.deepEqual(run(fx).consent.charter.map((grant) => grant.ready), [false, false]);
+  const note = stop(fx).json.reason;
+  assert.doesNotMatch(note, /commits are allowed/u);
+  assert.match(note, /Run charter warning: `[^`]*skills` is on run-branch, not main/u);
+  assert.match(note, /`[^`]*outside` is not a Git repository/u);
+  const ok = outsideCharter(t);
+  writePlan(ok.root, ['First row', 'Second row'], { extra: `Run charter: commit on run-branch in ${ok.skills}\n` });
+  start(ok);
+  assert.equal(run(ok).consent.charter[0].ready, true);
+  assert.match(stop(ok).json.reason, /Run charter: commits are allowed on run-branch in `[^`]*skills`/u);
+});
+
 // ---- A5 and A6 ----------------------------------------------------------------------------------
 
 test('S-A5-01 to S-A5-04 LitGrok never arms the native goal; the /goal line it offers always ends itself', (t) => {
