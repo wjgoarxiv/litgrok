@@ -223,7 +223,8 @@ function turnActivity(records, promptId) {
   const count = (event) => turn.filter((record) => record.event === event).length;
   const held = (record) => record.signal === 'plan-gate-block' || record.signal === 'auto-handoff-directive'
     || (record.signal === 'auto-handoff-reload' && record.outcome === 'loaded');
-  const last = turn.at(-1);
+  // A subagent that stops after the main turn's Stop does not reopen the turn.
+  const last = turn.filter((record) => record.event !== 'SubagentStart' && record.event !== 'SubagentStop').at(-1);
   const failed = last?.event === 'StopFailure';
   const ended = (last?.event === 'Stop' && !held(last)) || failed;
   // A call is in flight while its PreToolUse is the turn's newest tool record. Parallel calls can hide
@@ -235,7 +236,7 @@ function turnActivity(records, promptId) {
       ? { name: lastTool.tool.name, startedAt: liveStart }
       : null,
     startedAt: Date.parse(records[start].recordedAt),
-    lastAt: Date.parse((last ?? records[start]).recordedAt),
+    lastAt: Date.parse((turn.at(-1) ?? records[start]).recordedAt),
     endedAt: ended ? Date.parse(last.recordedAt) : null,
     failed,
     tools: turn.filter((record) => TOOL_EVENTS.has(record.event)).length,
@@ -587,9 +588,10 @@ function titleLine({ discipline, version, glyphs, paint, round, phase, warning, 
     }),
   ];
   const right = [];
-  if (activity && phase.phase !== 'idle') {
-    const parts = activity.tools > 0 ? [glyphs.tools(activity.tools)] : [];
-    if (phase.phase === 'running' && activity.agents > 0) parts.push(glyphs.agents(activity.agents));
+  // Subagents can outlive the main turn, so their count shows in every phase until the last one stops.
+  if (activity) {
+    const parts = activity.tools > 0 && phase.phase !== 'idle' ? [glyphs.tools(activity.tools)] : [];
+    if (activity.agents > 0) parts.push(glyphs.agents(activity.agents));
     if (parts.length > 0) right.push(segment(parts.join(` ${glyphs.dot} `), (text) => paint.fg(text, 'dim'), { drop: 4 }));
   }
   if (looks?.waiting) right.push(segment(`YOUR TURN · ${looks.waiting.reason}`, (text) => paint.fg(text, 'yellow', true), {
@@ -868,7 +870,7 @@ function render(input) {
   if (!discipline && !workflow?.stage) return finish([compactRow({ ...shared, looks, phase }), ...otherLines], notice);
   const warning = warningText(input, activity, handoff);
   const live = turn.running ? activity?.live ?? null : null;
-  const lines = [titleLine({ ...shared, phase, warning, activity: phase.phase === 'idle' ? null : activity, rail, looks })];
+  const lines = [titleLine({ ...shared, phase, warning, activity, rail, looks })];
   if (workflow?.stage) lines.push(mapLine(workflow, { paint, glyphs, round, running: turn.running, now }, rail, maxCells));
   const detail = detailLine({ workflow, live, warning, glyphs, paint, now, maxCells, rail, round });
   if (detail) lines.push(detail);

@@ -776,6 +776,43 @@ test('a finished done stage bursts once, then settles', (t) => {
   assert.ok(!stripVTControlCharacters(settled.stdout).includes('★'), 'the burst settles after the complete window');
 });
 
+test('the title keeps the agent count while subagents run after the turn, once and uncapped, until the last stops', (t) => {
+  const { root, home, workspace, stateRoot } = sandbox();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const at = (secondsAgo) => new Date(Date.now() - secondsAgo * 1000).toISOString();
+  const lanes = (count) => Array.from({ length: count }, () => ({ event: 'SubagentStart', recordedAt: at(60) }));
+  const start = [{ event: 'UserPromptSubmit', promptId: 'p1', recordedAt: at(100) }];
+  const title = (sessionId, records, color, extra = {}) => {
+    writeLedger(workspace, sessionId, records);
+    writeHudRecords({
+      env: { ...baseEnvironment(home), LITGROK_HUD_STATE_ROOT: stateRoot },
+      sessionId, cwd: workspace, workspaceRoot: workspace, discipline: 'litwork',
+    });
+    const status = statusWithSession({ home, stateRoot, workspace, sessionId, env: { LITGROK_HUD_COLOR: color, COLUMNS: '160' }, extra });
+    assert.equal(status.status, 0, status.stderr);
+    return status.stdout.split('\n')[0];
+  };
+  const tint = (line) => line.match(/(\u001b\[[\d;]*m)[^\u001b]*\d+ agents?\u001b/u)?.[1];
+  const reference = tint(title('lanes-running', [...start, ...lanes(2)], '256'));
+  assert.ok(reference, 'the running turn draws the count');
+  const phases = {
+    done: [[...start, ...lanes(2), { event: 'Stop', recordedAt: at(5) }], /2 agents.*complete/u],
+    idle: [[...start, ...lanes(2), { event: 'Stop', recordedAt: at(60) }], /2 agents.*idle/u],
+    'your turn': [[...start, ...lanes(2), { event: 'Stop', recordedAt: at(5), signal: 'plan-gate-block', reason: 'save plans/x.md' }], /2 agents.*YOUR TURN/u, { turn: {} }],
+  };
+  for (const [name, [records, shape, extra]] of Object.entries(phases)) {
+    const sessionId = `lanes-${name.replace(' ', '-')}`;
+    const plain = title(sessionId, records, '0', extra);
+    assert.match(plain, shape, `${name}: ${plain}`);
+    assert.equal(plain.match(/agents?/gu).length, 1, `${name}: counted once`);
+    assert.equal(tint(title(sessionId, records, '256', extra)), reference, `${name}: the same colour as the running turn`);
+  }
+  assert.match(title('lanes-seven', [...start, ...lanes(7), { event: 'Stop', recordedAt: at(5) }], '0'), /7 agents/u, 'not capped');
+  const gone = title('lanes-gone', [...start, ...lanes(2), { event: 'Stop', recordedAt: at(5) }, { event: 'SubagentStop', recordedAt: at(4) }, { event: 'SubagentStop', recordedAt: at(3) }], '0');
+  assert.doesNotMatch(gone, /agent/u, 'the count goes with the last subagent');
+  assert.match(gone, /complete/u, 'a subagent stopping after the turn does not restart it');
+});
+
 test('status-line install refuses a symlinked config.toml and leaves its target alone', (t) => {
   const { root, home } = sandbox();
   t.after(() => rmSync(root, { recursive: true, force: true }));

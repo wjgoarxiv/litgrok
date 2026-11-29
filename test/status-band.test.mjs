@@ -136,7 +136,7 @@ test('no card without an active skill; a skill between turns shows an idle card;
   const sb = sandbox(t);
   seedLedger(sb.workspace, [...busyTurn(), ['Stop', 30, { signal: 'turn-ended' }]]);
   const between = runStatus(sb, { env: PLAIN });
-  assert.deepEqual([title(between), between.plain[1]], ['[🔥LIT] | (🔥 LIT) · litwork  idle', FIGURES], 'a skill between turns: the title says idle');
+  assert.deepEqual([title(between), between.plain[1]], ['[🔥LIT] | (🔥 LIT) · litwork  1 agent idle', FIGURES], 'a skill between turns: the title says idle, beside the subagent still running');
 
   const oneLine = runStatus(sb, { env: { ...PLAIN, LITGROK_HUD_LINES: '1' }, turnAgoMs: 100_000, promptId: 'p1' });
   assert.deepEqual(oneLine.plain, [LINE_ONE], 'LITGROK_HUD_LINES=1 keeps the compact row alone');
@@ -198,7 +198,7 @@ test('the card leaves out what LitGrok does not know instead of guessing', (t) =
 test('a turn that just ended shows a brief complete state, and only when the stop was not held', (t) => {
   const sb = sandbox(t);
   seedLedger(sb.workspace, [...busyTurn(125), ['Stop', 5, { signal: 'turn-ended' }]]);
-  assert.equal(title(runStatus(sb, { env: PLAIN })), '[🔥LIT] | (🔥 LIT) · litwork  3 tools ✓ complete 2m00s');
+  assert.equal(title(runStatus(sb, { env: PLAIN })), '[🔥LIT] | (🔥 LIT) · litwork  3 tools · 1 agent ✓ complete 2m00s');
 
   seedLedger(sb.workspace, [...busyTurn(125), ['Stop', 40, { signal: 'turn-ended' }]]);
   assert.match(title(runStatus(sb, { env: PLAIN })), / idle$/u, 'the complete state fades after twenty seconds');
@@ -228,7 +228,7 @@ test('amber warnings: a plan-gate block this turn and a context nearing the auto
   // Between turns a context warning still shows, so the next turn's handoff is no surprise.
   seedLedger(sb.workspace, [...busyTurn(), ['Stop', 30, { signal: 'turn-ended' }]]);
   const between = runStatus(sb, { env: handoff, percent: 78 });
-  assert.equal(title(between), '[🔥LIT] | (🔥 LIT) · lit-plan  ⚠ ctx 78%→80%');
+  assert.equal(title(between), '[🔥LIT] | (🔥 LIT) · lit-plan  1 agent ⚠ ctx 78%→80%');
   assert.equal(between.plain[1], '└ ⚠ ctx 78% → handoff at 80%');
 });
 

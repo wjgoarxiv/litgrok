@@ -142,10 +142,37 @@ test('each state names itself on the top edge', (t) => {
   assert.match(word('your turn', { columns: 40 }), /YOUR TURN ● ─╮$/u);
   assert.match(word('review'), /REVIEW ● ─╮$/u);
   assert.match(word('done'), /DONE ★ ─╮$/u);
-  assert.match(word('idle'), /· litwork ─+ IDLE ○ ─╮$/u);
+  assert.match(word('idle'), /· litwork ─+ ●● 2 agents · IDLE ○ ─╮$/u);
   assert.match(word('error'), /ERROR ✗ ─╮$/u);
   assert.match(word('rewind'), /· ✺ REWIND lit-adhd .*REWIND ● ─╮$/u);
   assert.match(word('warning'), /⚠ handoff|⚠ ctx 42%→handoff|⚠ ctx 42%→50%/u);
+});
+
+// Subagents still running after the main turn keep their count on the top edge, drawn as the running turn draws it.
+test('the agent count stays on the card while subagents run after the turn, and goes with the last one', (t) => {
+  const lanes = (count) => Array.from({ length: count }, (_, at) => ['SubagentStart', 60 - at]);
+  const top = (ledger, running = false, extra = {}) => run(sandbox(t, { ledger }), { env: { ...ROUND, LITGROK_HUD_COLOR: '24' }, running, columns: 160, extra }).lines[0];
+  const painted = (line) => line.match(/(?:\u001b\[[\d;]*m)*●+(?:\u001b\[[\d;]*m)* \d+ agents?(?:\u001b\[[\d;]*m)*/u)?.[0];
+  const start = [['UserPromptSubmit', 100, { promptId: 'p1' }]];
+  const reference = painted(top([...start, ...lanes(2)], true));
+  assert.ok(reference, 'the running turn draws the count');
+  const phases = {
+    done: [[...start, ...lanes(2), ['Stop', 5]], /●● 2 agents · DONE ✓ ─╮$/u],
+    idle: [[...start, ...lanes(2), ['Stop', 60]], /●● 2 agents · IDLE ○ ─╮$/u],
+    // A held plan gate once Grok says no turn runs: the card waits on the user.
+    'your turn': [[...start, ...lanes(2), ['Stop', 5, { signal: 'plan-gate-block', reason: 'save plans/x.md' }]], /●● 2 agents · YOUR TURN/u, { turn: {} }],
+  };
+  for (const [name, [ledger, shape, extra]] of Object.entries(phases)) {
+    const line = top(ledger, false, extra);
+    assert.match(stripVTControlCharacters(line), shape, name);
+    assert.equal(painted(line), reference, `${name}: the same glyphs and colours as the running turn`);
+    assert.equal(stripVTControlCharacters(line).match(/agents?/gu).length, 1, `${name}: counted once`);
+  }
+  assert.match(stripVTControlCharacters(top([...start, ...lanes(7), ['Stop', 5]])), /●●●●● 7 agents · DONE/u, 'the count is not capped');
+  assert.match(stripVTControlCharacters(top([...start, ...lanes(2), ['Stop', 5], ['SubagentStop', 4]])), /● 1 agent · DONE/u, 'one left');
+  const gone = stripVTControlCharacters(top([...start, ...lanes(2), ['Stop', 5], ['SubagentStop', 4], ['SubagentStop', 3]]));
+  assert.doesNotMatch(gone, /agent/u, 'the count goes with the last subagent');
+  assert.match(gone, /DONE ✓ ─╮$/u, 'a subagent stopping after the turn does not restart it');
 });
 
 test('other sessions and the review lanes keep their words inside the card', (t) => {

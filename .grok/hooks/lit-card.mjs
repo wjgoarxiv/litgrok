@@ -283,7 +283,8 @@ export function cardLines(card) {
   if (phase.timer) title.push(segment(phase.timer, dim, { drop: 4, lead: ' ', leadPainted: ' ' }));
   const status = [];
   if (activity && phase.phase !== 'idle' && activity.tools > 0) status.push(segment(glyphs.tools(activity.tools), dim, { drop: 6 }));
-  if (phase.phase === 'running' && activity?.agents > 0) {
+  // Subagents can outlive the main turn, so their count shows in every phase until the last one stops.
+  if (activity?.agents > 0) {
     const dots = glyphs.run.repeat(Math.min(activity.agents, 5));
     status.push(segment(`${dots} ${glyphs.agents(activity.agents)}`, (text) => `${fg(dots, ROLES.green)}${white(text.slice(dots.length))}`, { drop: 3 }));
   }
