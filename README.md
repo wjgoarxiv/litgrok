@@ -83,6 +83,11 @@ finish line. A trailing `litwork` or `lit-loop` works the same way, and `lit-loo
 too. A bare `lit`, or `lit.` with only punctuation after it, asks nothing. The project rule still looks for `lit` at the
 start when it picks the skill, so put it first, or use `/litwork`, when you want to be sure which skill runs.
 
+A prompt without `lit` stays an ordinary Grok Build turn. The project rule carries one fixed line naming skills that
+often fit such a prompt, such as `deep-interview` for a vague ask, `lit-plan` before a change or `review-work` for a
+diff. When one fits, Grok may offer it beside "none", and nothing loads until you choose. That line is the same on
+every turn, because Grok Build drops the prompt hook's output and a suggestion written for each prompt never reaches Grok.
+
 **The full workflow.** For a bigger job, go one step at a time. Each step hands its result to the next, and you can
 skip any step you do not need. Every step is a skill you call by name with a slash.
 
@@ -535,15 +540,6 @@ slide and document skills, need Node.js or Python on the computer that runs them
 
 </details>
 
-<details>
-<summary>What Grok Bot loaded on 22 October 2026</summary>
-
-On 22 October 2026, Grok Bot loaded LitGrok 1.0.25. It came from this public repository through
-that Cursor marketplace and listed 39 skills. The xAI catalog pull request, xai-org #1619, is
-still open, so this is the repository's own marketplace entry.
-
-</details>
-
 ## How it works
 
 A `lit` prompt passes through three layers. The project rule picks the skill from your words, and the workflow skills
@@ -732,7 +728,7 @@ prints, so without the status row the install output is the only place you see i
 
 ## Requirements, update and uninstall
 
-You need Node.js and Grok Build; the notes on this page were checked on Grok Build 1.0.13. Slides need Node.js 20.9 or
+You need Node.js and Grok Build. Slides need Node.js 20.9 or
 newer, and the office skills install their pinned tools into their own cache the first time you use them.
 
 To update, run the [install line](#install-in-30-seconds) again. Two more commands look after an install:
@@ -770,7 +766,7 @@ steps, and your API keys, stay with you in Grok Build.
 
 The cover shows LitGrok's status lines in the sunset look under the LITFAMILY wordmark, and the seven LitFamily products each work on their own in their own host: install just the one you use, and it needs none of the others.
 
-The cover is brand motion made with the LitFamily motion skill: animated artwork, with no Grok session recorded in it. The editable vector version is `docs/assets/cover.svg`, and if your system asks for reduced motion, you see a still frame instead. The film near the top of this page shows the status line at work: the line is LitGrok's own output and the Grok Build screen around it is redrawn.
+The cover is brand motion made with the LitFamily motion skill: animated artwork, with no Grok session recorded in it. If your system asks for reduced motion, you see a still frame instead. The film near the top of this page shows the status line at work: the line is LitGrok's own output and the Grok Build screen around it is redrawn.
 
 <p align="center"><img src="./docs/assets/readme/ascii-readme.svg" width="480" alt="LIT ASCII B mark — Grok" /></p>
 
