@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.48 — 2026-11-29
+
 - The lit-plan approval question offers the goal as a second answer: `Approve plan and start work? (yes / yes goal / edit / no)`, with the `/goal` line under it. `yes` starts `start-work` on the plan with no goal, and `yes goal` starts it and arms the finish line. Before, every `yes` armed the goal, and the only way to start without one was to delete the plan's `## Done when` block.
 - During a `start-work` run more plain reads run at once: `git grep` with a short list of flags, a read after `git -C <folder>` inside the project, `ps` without the flags that print the environment (it still shows other processes' command lines, which can carry a token), the GitHub reads `gh api` (GET), `gh pr list|view` and `gh run view`, and a glob as the value of `grep --include=` or `rg --glob=`. A `..` after a link, in a read's path or a `git -C` folder, is checked where the OS lands, past the link.
 - A `Run charter:` line can name a repository outside the project. The run commits named files there on that branch, also through `git -C <repo> add|commit`; `commit -a` there parks, since it would take changes nobody named. The start note warns once when that folder is not a Git root on that branch.
