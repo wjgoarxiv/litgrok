@@ -154,6 +154,20 @@ test('rules describe AGENTS-family and .grok/rules loading without invented sche
   }
 });
 
+test('the skill catalog for prompts without lit offers moved skills only when listed and stays silent when none fits', () => {
+  const rule = readFileSync(join(PRODUCT_ROOT, '.grok', 'rules', '00-litgrok.md'), 'utf8');
+  const line = rule.split('\n').find((text) => text.startsWith('Skills that often fit a prompt without `lit`:'));
+  assert.ok(line, 'catalog line');
+  assert.match(line, /wikify \(notes wiki\)/u);
+  const moved = /only as a listed `<id>:<id>`: ([^.]+)\./u.exec(line);
+  assert.ok(moved, 'moved skills are offered only when listed');
+  for (const id of ['lit-diagram-drawer', 'lit-scientific-visualization', 'lit-typographic-motion', 'visual-qa']) {
+    assert.ok(moved[1].includes(id), id);
+    assert.ok(isFile(join(PRODUCT_ROOT, '.grok', 'skills', id, 'SKILL.md')), `${id} has its same-name note`);
+  }
+  assert.match(line, /If none fits, say nothing about skills\./u);
+});
+
 test('does not add undocumented surface directories', () => {
   const prohibitedDirectory = /^(?:plugins?|marketplaces?|mcp|lsp|tui|skin|tui-skin|acp|(?:custom-)?subagents?|workflow(?:s|-engine)?|install(?:er|ers)?|login|runtime-probes?)$/i;
   const prohibited = allDirectories(PRODUCT_ROOT)

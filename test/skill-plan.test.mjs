@@ -15,34 +15,53 @@ const section = () => {
 };
 
 // Grok Build drops an allowing prompt hook's output, so the plan rides on the always-loaded rule.
-test('the skill plan collects every matching route, keeps the first as primary and caps at three', () => {
+test('the skill plan runs litwork as its base and adds every matching skill, with no cap of three', () => {
   const text = section();
-  assert.match(text, /Collect every section below whose trigger matches, in this file's order/u);
-  assert.match(text, /keep at most three/u);
-  assert.match(text, /The first match is the primary; the others are companions to confirm or drop/u);
+  assert.match(text, /Its base is `litwork`; add every section below whose trigger matches, in this file's order/u);
+  assert.doesNotMatch(text, /at most three|one more skill may join/u);
   assert.match(text, /a plain prompt keeps one skill and no plan line/u);
   assert.match(text, /Quoted or fenced text adds nothing/u);
-  assert.match(text, /`Skill plan: 1 <primary> \(primary\) → 2 <id> → 3 <id>`/u);
+  assert.match(text, /`Skill plan: 1 <lead> \(lead\) → 2 <id> → 3 <id> …`/u);
+  assert.ok(existsSync(join(root, '.grok', 'skills', 'litwork', 'SKILL.md')), 'litwork is a shipped skill');
   assert.ok(rule.indexOf('## Skill plans') < rule.indexOf('## New film selection'), 'the plan comes before the sections it collects');
 });
 
-test('lit-crucible joins large or risky design asks in English and Korean, never as primary', () => {
+test('a skill plan above 8 companions is cut, and each cut is named with its reason', () => {
+  assert.match(section(), /Above 8 companions keep the first 8 and name each cut with its reason/u);
+});
+
+test('in a skill plan lit-schematic wins over lit-diagram-drawer, and a workflow route keeps its own lead', () => {
   const text = section();
-  assert.match(text, /`lit-crucible` joins as first companion, never primary/u);
+  assert.match(text, /`lit-schematic` wins over `lit-diagram-drawer`/u);
+  assert.match(text, /A workflow route \(`lit plan`, `start-work`, `review-plan`, `review-work`\) leads in place of `litwork`/u);
+});
+
+test('each skill in the skill plan is loaded when its part starts or skipped in one line', () => {
+  const text = section();
+  assert.match(text, /Load each planned skill when its part starts, never all up front, or write one line `SKIP <id>: <reason>`/u);
+});
+
+test('a moved skill in the skill plan counts only from its installed extension, never the stub', () => {
+  const text = section();
+  assert.match(text, /A moved skill counts only as `<id>:<id>` loaded from its installed extension, never the same-name stub in `\.grok\/skills\/`/u);
+});
+
+test('lit-crucible joins large or risky design asks in English and Korean, never as lead', () => {
+  const text = section();
+  assert.match(text, /`lit-crucible` joins as first companion, never lead/u);
   for (const cue of ['redesign', 'architecture', 'migration', '설계', '재설계', 'three or more deliverables']) assert.ok(text.includes(cue), cue);
 });
 
 test('read-only primaries take only read-only companions, and those skills never set a goal', () => {
   const text = section();
-  const list = /Read-only primaries \(([^)]+)\)/u.exec(text)[1].split(/,\s*/u);
+  const list = /Read-only leads \(([^)]+)\)/u.exec(text)[1].split(/,\s*/u);
   assert.deepEqual(list, ['lit-adhd', 'review-work', 'litresearch', 'lit-brainstorm', 'ultra-brainstorm']);
   for (const id of list) assert.match(readFileSync(join(root, '.grok', 'skills', id, 'SKILL.md'), 'utf8'), /^goal: never$/mu, id);
 });
 
 test('an extension skill is offered only when listed, otherwise with its real install line', () => {
   const text = section();
-  assert.match(text, /Name a moved skill `<id>:<id>` only when this session lists it/u);
-  assert.match(text, /`<id> \(not installed: litgrok extensions install <id> --yes\)` once/u);
+  assert.match(text, /When this session does not list it, write `<id> \(not installed: litgrok extensions install <id> --yes\)` once and `SKIP <id>: not installed`/u);
   assert.match(String(EXTENSIONS_USAGE), /litgrok extensions install <id\.\.\.>[^\n]*\[--yes\]/u, 'the install line matches the real command');
 });
 
@@ -61,6 +80,8 @@ test('the lit +alias escape hatch names real skills only', () => {
   assert.ok(ids.has('ultra-brainstorm') && ids.has('lit-crucible'));
 });
 
-test('the plan is labelled advisory, never a hook route', () => {
-  assert.match(section(), /This plan is advisory: Grok Build drops the prompt hook's output, so no hook builds or checks it\./u);
+test('the skill plan names its delivery: the rule, the first tool call and the Stop check, nothing at prompt time', () => {
+  const text = section();
+  assert.doesNotMatch(text, /This plan is advisory/u);
+  assert.match(text, /Delivery: this rule \(every turn\), the first tool call's context and a `Stop` check that blocks once on a planned skill neither loaded nor skipped\. Grok Build drops the prompt hook's output, so nothing arrives at prompt time\./u);
 });

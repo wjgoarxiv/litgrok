@@ -1462,7 +1462,8 @@ test('S-B-04 and S-B-09 the rule carries a compact skill catalog line; a plain p
   const rule = readFileSync(join(PRODUCT_ROOT, '.grok', 'rules', '00-litgrok.md'), 'utf8');
   const line = rule.split('\n').find((text) => text.startsWith('Skills that often fit a prompt without `lit`:'));
   assert.ok(line, 'catalog line');
-  assert.ok(Buffer.byteLength(line) <= 520, `catalog line is ${Buffer.byteLength(line)} bytes`);
+  // 570 (was 520): the line adds wikify, the four moved skills offered only when listed, and the silent case (562 bytes).
+  assert.ok(Buffer.byteLength(line) <= 570, `catalog line is ${Buffer.byteLength(line)} bytes`);
   for (const skill of ['deep-interview', 'lit-brainstorm', 'lit-plan', 'litresearch', 'review-work', 'debugging', 'lit-humanizer']) assert.match(line, new RegExp(skill, 'u'));
   assert.match(line, /"none"/u);
   const fx = project(t);

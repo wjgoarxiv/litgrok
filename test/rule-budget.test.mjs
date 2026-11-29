@@ -28,8 +28,10 @@ import { run } from '../bin/litgrok.mjs';
 // 21,895 adds the start-work run section (the answer words the hook applies and where their outcome arrives, since
 // the prompt hook's stdout is dropped) and the one-line skill catalog for prompts without `lit` (944 bytes);
 // 21,911 says to tick a row whose parked step ran after an answer, since real Grok left it BLOCKED (16 bytes);
-// 22,123 names `review-plan` and the four other plan-review entries, which are no renamed skill (212 bytes).
-const RULE_BUDGET_BYTES = 22_123;
+// 22,123 names `review-plan` and the four other plan-review entries, which are no renamed skill (212 bytes);
+// 22,692 makes `litwork` the skill plan's base with every fitting skill (cut above 8 companions), load-or-SKIP,
+// stub-proof moved skills and the rule, first-call and Stop delivery, and adds five offers to the catalog line (569 bytes).
+const RULE_BUDGET_BYTES = 22_692;
 const ROUTES = {
   'lit, English': 'lit fix the failing date parser',
   'lit, Korean': 'lit 날짜 파서 버그 고쳐줘',
