@@ -100,4 +100,4 @@ Stop when an undocumented schema controls the implementation, a required user ch
 
 Return the `plans/<slug>.md` path, evidence baseline, open decisions, approval boundary, verification map, and exact next action. Do not edit product files or run implementation commands; the plan file and the goal consent record are the only writes. The plan is ready when `--check` passes and `start-work` can execute it without inventing scope, ownership, or success criteria.
 
-The approval question is the reply's last line. A bare `go` in the same conversation within 30 minutes of the save (the plan file's mtime) still loads start-work on the plan just saved; older, or after another plan was saved, it starts nothing and you name the plan to run.
+The approval question is the reply's last line. The line above it offers a second look first: `review-plan plans/<slug>.md` (plan review, no edits). A bare `go` in the same conversation within 30 minutes of the save (the plan file's mtime) still loads start-work on the plan just saved; older, or after another plan was saved, it starts nothing and you name the plan to run.

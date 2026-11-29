@@ -23,9 +23,10 @@ const RESULT_TAIL_CHARACTERS = 64 * 1024;
 // The first workflow skill a prompt names sets the stage. A bare `lit` starts litwork, as on row one, but
 // only when no stage is running: it continues a running stage, and only `lit new` or `lit restart` as the
 // prompt's first words starts the row over. A skill name counts only at the start of a line, with or without
-// its slash, or as a slash command after a space: "why did lit-plan fire?" names no stage.
-const STAGE_PATTERN = /(?:^[\t ]*\/?|\s\/)(deep-interview|lit-plan|start-work|review-work|litwork|lit)(?=$|[^\w-])/imu;
-const STAGE_OF = { 'deep-interview': 'interview', 'lit-plan': 'plan', 'start-work': 'work', litwork: 'work', lit: 'work', 'review-work': 'review' };
+// its slash, or as a slash command after a space: "why did lit-plan fire?" names no stage. `review-plan` is
+// review-work in plan mode.
+const STAGE_PATTERN = /(?:^[\t ]*\/?|\s\/)(deep-interview|lit-plan|start-work|review-work|review-plan|litwork|lit)(?=$|[^\w-])/imu;
+const STAGE_OF = { 'deep-interview': 'interview', 'lit-plan': 'plan', 'start-work': 'work', litwork: 'work', lit: 'work', 'review-work': 'review', 'review-plan': 'review' };
 
 // A command counts as a test run when it calls a test runner; the command text itself is never stored.
 const TEST_COMMAND = /(?:^|[\s;&|(])(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b|node\s+(?:[^;&|\n]*\s)?--test\b|(?:npx\s+|bunx\s+)?(?:vitest|jest|mocha)\b|(?:python3?\s+-m\s+)?(?:pytest|unittest)\b|cargo\s+(?:test|nextest)\b|go\s+test\b|deno\s+test\b|make\s+(?:test|check)\b|(?:\.\/)?gradlew?\s+test\b|mvn\s+(?:-\S+\s+)*test\b|rspec\b|ctest\b|swift\s+test\b|dotnet\s+test\b)/u;
@@ -59,6 +60,9 @@ const RESTART_PATTERN = /^\s*\/?lit\s+(?:new|restart)(?=$|[^\w-])/iu;
 const SPACED_PLAN_PATTERN = /^\s*\/?lit\s+plan(?=$|[^\w-])/iu;
 // `lit review` is the spaced spelling of `review-work`; the mode word after it is for the skill to read.
 const SPACED_REVIEW_PATTERN = /^\s*\/?lit\s+review(?=$|[^\w-])/iu;
+// `lit plan review` and `lit 계획 리뷰` as the prompt's first words ask for plan review, not a new plan. A Korean
+// word runs on with its particle, so 리뷰 counts only before a space, punctuation or the end.
+const SPACED_PLAN_REVIEW_PATTERN = /^\s*\/?lit\s+(?:plan\s+review(?=$|[^\w-])|계획\s*리뷰(?=$|[\s.,:;!?。]))/iu;
 // Open brainstorming is no workflow stage: it names its own discipline and leaves the row where it was.
 const BRAINSTORM_PATTERN = /^\s*\/?(?:lit-brainstorm|lit\s+(?:brainstorm|brainstorming|ideation|ideate|idea|ideas))(?=$|[^\w-])/iu;
 // Catch-up is no workflow stage either: it names its own discipline and leaves the row where it was.
@@ -85,7 +89,9 @@ export function entryFromPrompt(visibleText) {
     return trailing === 'lit' ? { stage: STAGE_OF.lit, entry: 'continue' } : { stage: STAGE_OF.litwork, entry: 'switch' };
   }
   const token = match[1].toLowerCase();
+  if (token === 'review-plan') return { stage: STAGE_OF[token], entry: 'switch', discipline: 'review-work' };
   if (token !== 'lit') return { stage: STAGE_OF[token], entry: 'switch' };
+  if (SPACED_PLAN_REVIEW_PATTERN.test(visibleText)) return { stage: STAGE_OF['review-work'], entry: 'switch', discipline: 'review-work' };
   if (SPACED_PLAN_PATTERN.test(visibleText)) return { stage: STAGE_OF['lit-plan'], entry: 'switch', discipline: 'lit-plan' };
   if (SPACED_REVIEW_PATTERN.test(visibleText)) return { stage: STAGE_OF['review-work'], entry: 'switch', discipline: 'review-work' };
   return { stage: STAGE_OF.lit, entry: RESTART_PATTERN.test(visibleText) ? 'restart' : 'continue' };

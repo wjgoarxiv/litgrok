@@ -99,7 +99,7 @@ an effective-prompt test is never `DETERMINISTIC` model-output enforcement.
 Judge by this session's own state (earlier banner, plan file, workflow row), never by guess.
 
 - `lit …` while that discipline is already active continues it: say so in one line, do not reload the skill, and open no new plan, run or goal.
-- A named discipline (`lit plan`, `lit-plan`, `start-work`, `review-work`, `lit review plan|work`) switches: ignite it once, in full.
+- A named discipline (`lit plan`, `lit-plan`, `start-work`, `review-plan`, `review-work`, `lit review plan|work`) switches: ignite it once, in full.
 - `lit brainstorm|brainstorming|ideation|ideate|idea|ideas …` opens `lit-brainstorm` (options only, no edits), never deep-interview, lit-plan or the Office and film routes.
 - An approved plan or an active start-work plus a bare `lit` resumes that work; write no second plan.
 - A bare `go` within 30 minutes (plan mtime) of saving a plan here loads start-work on it.
@@ -219,6 +219,8 @@ An old agent name, prefixed or not, selects the renamed agent and prints that ro
 | `oracle-verifier` | `litgrok-verifier` | Note: `oracle-verifier` was renamed to `litgrok-verifier`; the old name is removed in the next minor. |
 
 These rows are prompt guidance, not a router: old slash routes are not guaranteed; never create old skill directories or invent command metadata.
+
+`review-plan <plan>`, `/review-plan`, `lit plan review` and `lit 계획 리뷰` as a prompt's first words are entries, not old names: load `review-work` in plan review, as `lit review plan` does.
 
 <!-- litfamily:litgrok:start v=1.0.47 pre=0a -->
 ## LitGrok ground rules

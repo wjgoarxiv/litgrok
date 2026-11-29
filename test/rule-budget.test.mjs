@@ -27,8 +27,9 @@ import { run } from '../bin/litgrok.mjs';
 // 20,951 says the old recap words call the collector with --moved, which prints the moved note first (3 bytes);
 // 21,895 adds the start-work run section (the answer words the hook applies and where their outcome arrives, since
 // the prompt hook's stdout is dropped) and the one-line skill catalog for prompts without `lit` (944 bytes);
-// 21,911 says to tick a row whose parked step ran after an answer, since real Grok left it BLOCKED (16 bytes).
-const RULE_BUDGET_BYTES = 21_911;
+// 21,911 says to tick a row whose parked step ran after an answer, since real Grok left it BLOCKED (16 bytes);
+// 22,123 names `review-plan` and the four other plan-review entries, which are no renamed skill (212 bytes).
+const RULE_BUDGET_BYTES = 22_123;
 const ROUTES = {
   'lit, English': 'lit fix the failing date parser',
   'lit, Korean': 'lit 날짜 파서 버그 고쳐줘',

@@ -10,7 +10,7 @@ import test from 'node:test';
 import { writeHudRecords } from '../.grok/hooks/litgrok-hud-state.mjs';
 import { planProgress } from '../.grok/hooks/plan-progress.mjs';
 import { writeLiveness } from '../.grok/hooks/session-liveness.mjs';
-import { readWorkflowState, stageFromPrompt, testVerdict, updateWorkflowState, workflowStatePath } from '../.grok/hooks/workflow-stage.mjs';
+import { entryFromPrompt, readWorkflowState, stageFromPrompt, testVerdict, updateWorkflowState, workflowStatePath } from '../.grok/hooks/workflow-stage.mjs';
 
 // The card's stage map and detail line: where the session is in the LIT workflow (interview, plan,
 // work, review, done), the plan's checked tasks with the next one, the tool in flight with its elapsed
@@ -457,4 +457,35 @@ test('the hook configs register the tool recorders for every tool, in the projec
   assert.ok(commands('PreToolUse').some(([matcher, command]) => matcher === null && command.endsWith('/pre-tool-use.mjs"')));
   assert.ok(commands('PostToolUse').some(([matcher, command]) => matcher === null && command.endsWith('/post-tool-use.mjs"')));
   assert.equal(readdirSync(HOOKS_DIRECTORY).includes('workflow-stage.mjs'), true);
+});
+
+// The five ways to ask for a second look at a plan before work starts. `lit review plan` is the oldest
+// spelling; the other four join it.
+const PLAN_REVIEW_ENTRIES = ['review-plan plans/x.md', '/review-plan plans/x.md', 'lit review plan plans/x.md', 'lit plan review plans/x.md', 'lit 계획 리뷰 plans/x.md'];
+
+test('the five plan-review entries open review-work and set the review stage; mentions and look-alikes do not', (t) => {
+  const review = { stage: 'review', entry: 'switch', discipline: 'review-work' };
+  for (const text of [...PLAN_REVIEW_ENTRIES, 'Lit Plan Review', 'lit 계획 리뷰', 'lit 계획리뷰: plans/x.md', 'notes first\n/review-plan plans/x.md', 'then /review-plan plans/x.md']) {
+    assert.deepEqual(entryFromPrompt(text), review, text);
+  }
+  assert.equal(stageFromPrompt('why does review-plan exist?'), null, 'a mid-sentence mention is no route');
+  assert.equal(stageFromPrompt('please review-plan plans/x.md'), null, 'only a slash makes it a command inside a sentence');
+  assert.equal(stageFromPrompt('review-planner notes'), null, 'a longer word is no route');
+  assert.equal(entryFromPrompt('lit plan reviewers for the launch')?.discipline, 'lit-plan', 'a longer word after lit plan still plans');
+  assert.equal(stageFromPrompt('이 계획 리뷰 좀 해줘'), null, 'a sentence that only contains the Korean words is no route');
+  assert.equal(stageFromPrompt('이 계획 리뷰 좀 해줘 lit'), 'work', 'a trailing lit continues the run; the words before it open nothing');
+  assert.equal(stageFromPrompt('lit 이 계획 리뷰 좀 해줘'), 'work', 'the Korean words count only right after lit');
+  assert.equal(stageFromPrompt('lit 계획 리뷰어 명단 정리'), 'work', 'a longer Korean word is no route');
+  assert.equal(stageFromPrompt('lit 신규 계획 리뷰 plans/x.md'), 'work');
+
+  for (const [index, text] of PLAN_REVIEW_ENTRIES.entries()) {
+    const { workspace, hud } = hookWorkspace(t);
+    planFile(workspace, 'x.md', SEVEN_ROWS.replaceAll('[x]', '[ ]'));
+    const hook = runHook('user-prompt-submit', base(workspace, 'UserPromptSubmit', { promptId: `p${index}`, prompt: text }), hud);
+    assert.equal(hook.status, 0, hook.stderr);
+    const records = readFileSync(ledgerFile(workspace), 'utf8').trim().split('\n').map((line) => JSON.parse(line)).filter((record) => !record.signal);
+    assert.equal(records[0].stage, 'review', `${text}: the ledger records the review stage`);
+    assert.equal('discipline' in records[0], false, `${text}: no lit-plan gate`);
+    assert.equal(readWorkflowState(workflowStatePath(ledgerFile(workspace)), SESSION).stage, 'review', text);
+  }
 });

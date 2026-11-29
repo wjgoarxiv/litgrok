@@ -59,15 +59,17 @@ review-work has two named modes. The first line of the report says which one ran
 
 Use plan review after `lit-plan` and before `start-work`. The question is whether the plan is complete, ordered and verifiable. Do not implement the plan, edit product files, mark its boxes, or pretend that a planned probe already ran. For each task, check scope, trigger, owner, output, dependency, rollback, and a command-verifiable acceptance criterion. Mark the task STARTABLE when a worker can begin from the named inputs; otherwise name the missing trigger or precondition.
 
-For every QA scenario, ask three concrete questions: does it name a real tool, does it give executable steps, and does it specify a binary expected result? A NO answer needs one minimal repair rather than a general complaint. Approve a plan when its remaining uncertainty is intentionally gated and the executor can stop safely. Plan review runs the Plan review checklist below in place of the six lanes, and it ends with `PASS` (every task STARTABLE), `FAIL` (a task is not) or `BLOCKED:`.
+For every QA scenario, ask three concrete questions: does it name a real tool, does it give executable steps, and does it specify a binary expected result? A NO answer needs one minimal repair rather than a general complaint. Approve a plan when its remaining uncertainty is intentionally gated and the executor can stop safely. Plan review runs the six audits of the Plan review checklist below in place of the six lanes, and it ends with `PASS` (every task STARTABLE and every audit clean), `ITERATE` (a gap that a plan edit closes, such as a missing orchestration part; name the smallest text that closes each one), `FAIL` (a task is not STARTABLE) or `BLOCKED:`.
 
 ### Work review
 
 Use work review after `litwork` or `start-work`, for a diff, branch, package, implementation, generated artifact or claimed release. Trace the request to observable behavior, then run the six review lanes below. A lane is complete only when its question, evidence and verdict are recorded. When the user asks about one hook, script, reference or route, run only the lanes that can falsify the claim, and say which lanes were omitted and why. A narrow review may be shorter; it may not turn an omitted lane into an implied PASS.
 
+When the work ran from a plan, also check that the run followed its plan, from files, not from the run's own summary. Every row handed to someone else has its hand-back file at the path the plan's `### Hand-back` names, with a result in it. No lane committed: `git log` over the run shows commits only from the session the plan's charter allows, and a lane's diff arrived as files for that session to commit. Every courier row was answered or carried forward with a date: its answer file holds the answer, or a `BLOCKED:` line under the row says when and why. A row the main session has taken over from a stalled or failed lane says so under that row, with the lane it replaced. Each miss is a finding in the regression lane.
+
 ### Picking the mode
 
-A mode the user names always wins: `/review-work plan <target>`, `/review-work work <target>`, `lit review plan` and `lit review work`. When the request names none, pick from what exists, in this order:
+A mode the user names always wins: `/review-work plan <target>`, `/review-work work <target>`, `lit review plan` and `lit review work`. Plan review has four more entries, all the same mode: `review-plan <plan>`, `/review-plan <plan>`, `lit plan review` and `lit 계획 리뷰`, each as the prompt's first words (a slash command may also follow a space). A sentence that only mentions them, such as "why does review-plan exist?" or "이 계획 리뷰 좀 해줘", opens nothing. When the request names none, pick from what exists, in this order:
 
 1. A named PR, diff, commit range or branch: work review.
 2. A plan file with ticked rows (`- [x]`), or other work signals such as changed files in `git status` or a `start-work` receipt: work review. The plan's rows become the claims to check.
@@ -306,16 +308,39 @@ test/evidence lane and keeps the overall verdict from being PASS.
 
 ## Plan review checklist
 
-For a plan, create one line per task and one per QA scenario. A task is
-STARTABLE only if its owner, trigger, inputs, scope, output, dependency, and
-binary acceptance command are present. A QA scenario is YES only if it names a
-real tool, gives ordered steps, and states an unambiguous pass/fail result.
+For a plan, run six audits and write one line per task, QA scenario or gap:
 
-Check that destructive probes use scratch copies, hashes prove the live tree did
-not change, and cleanup names the exact temporary root. Check that commits,
-pushes, tags, publication, credentials, and host-config writes are gated by
-explicit authority. Check that an executor can stop after a failed gate without
-leaving half-applied state.
+1. Tasks. A task is STARTABLE only if its owner, trigger, inputs, scope,
+   output, dependency, and binary acceptance command are present.
+2. QA scenarios. A scenario is YES only if it names a real tool, gives ordered
+   steps, and states an unambiguous pass/fail result.
+3. Scratch safety. Destructive probes use scratch copies, hashes prove the live
+   tree did not change, and cleanup names the exact temporary root.
+4. Authority. Commits, pushes, tags, publication, credentials, and host-config
+   writes are gated by explicit authority.
+5. Stop safety. An executor can stop after a failed gate without leaving
+   half-applied state.
+6. Orchestration. Who runs each row, and how its result comes back. First run
+   `node .grok/skills/lit-plan/scripts/scaffold-plan.mjs --check <plan>`: it is
+   the check the plan was written against, and each problem it prints is a gap.
+   Then read what it cannot judge. A plan whose rows all run in the main session
+   (rows that share a wave, and a row the user answers, count as the main
+   session's) passes with the single line `Orchestration: single lane`. A plan
+   that hands any row to someone else needs a `Dependency matrix` table with the
+   columns Row, Needs first, Same lane as, Runs with and Who else must act, one
+   line per row, and no two rows on the same lane set to run together. It also
+   needs a `## Orchestration` section with seven parts: `### Executors` (Row,
+   Executor, Why, Fallback), `### Isolation`, `### Concurrency`, `### Hand-back`,
+   `### Watchdog`, `### Courier rows` ("none", or Row, Question, Answer file,
+   Default) and `### Guard notes`. Each executor is one Grok Build has: the main
+   session, a `spawn_subagent` child (general-purpose, explore or plan, or a
+   `.grok/agents` definition), one `workflow` run only on the user's own word,
+   `lit-team`, a herdr pane only when `HERDR_ENV=1`, or the user. A delegated row
+   names its fallback. Beyond the check, ask whether the hand-back path is one
+   the lane can write, whether the watchdog says how a stalled lane is noticed,
+   and whether the guard notes match what the start-work guard will refuse. A
+   missing part, column or fallback returns `ITERATE`, with the smallest text
+   that closes it.
 
 ## Work review report
 
