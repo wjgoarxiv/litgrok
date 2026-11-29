@@ -86,7 +86,7 @@ const TEAMMATE_BLOCK = /<teammate-message\s[^>]*>[\s\S]*?<\/teammate-message>/gu
 const ROUTE_START = String.raw`(?:^[\t ]*\/?|\s\/)`;
 const LIT_PLAN_ROUTE = new RegExp(`${ROUTE_START}lit-plan(?=$|[^\\w-])`, 'imu');
 
-function visiblePromptText(prompt) {
+export function visiblePromptText(prompt) {
   let fence = null;
   const lines = prompt.replace(CROSS_SESSION_BLOCK, ' ').replace(TEAMMATE_BLOCK, ' ').match(/[^\n]*\n|[^\n]+$/gu) ?? [];
   const withoutFences = lines.map((line) => {

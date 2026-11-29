@@ -16,7 +16,8 @@ import { realpathSync } from 'node:fs';
 
 import { answerGoalPrompt, offerLoopGoal } from './lit-goal.mjs';
 import { appendSessionRecord, lastReadEvent, recordPassiveEvent } from './record-passive-event.mjs';
-import { applyAnswer, startPlanFromPrompt, startRun } from './start-work-run.mjs';
+import { recordSkillPlan } from './skill-plan.mjs';
+import { activeRun, applyAnswer, startPlanFromPrompt, startRun } from './start-work-run.mjs';
 
 const observed = await recordPassiveEvent('UserPromptSubmit');
 let started = null;
@@ -48,4 +49,14 @@ try {
   }
 } catch (error) {
   process.stderr.write(`LitGrok start-work prompt: ${error instanceof Error ? error.message : String(error)}; fail-open\n`);
+}
+
+// The bare-`lit` skill plan (skill-plan.mjs): written for this turn, never printed; none during a start-work run.
+if (observed?.ledgerFile) {
+  try {
+    const { realWorkspaceRoot, sessionId } = observed.environment;
+    recordSkillPlan({ ledgerFile: observed.ledgerFile, sessionId, prompt: observed.event.prompt, runActive: activeRun(realWorkspaceRoot, sessionId) !== null });
+  } catch (error) {
+    process.stderr.write(`LitGrok skill plan: ${error instanceof Error ? error.message : String(error)}\n`);
+  }
 }

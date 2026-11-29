@@ -725,6 +725,7 @@
     ".grok/hooks/session-rows.mjs",
     ".grok/hooks/session-start.json",
     ".grok/hooks/session-start.mjs",
+    ".grok/hooks/skill-plan.mjs",
     ".grok/hooks/start-work-group.mjs",
     ".grok/hooks/start-work-run.mjs",
     ".grok/hooks/start-work-shell.mjs",

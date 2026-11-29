@@ -5,7 +5,8 @@
 // What it can print is `additionalContext`, which the host delivers to the model with that call's results and never
 // as a decision: the handoff PreCompact saved (carried by the first call after a compaction), a lit run's goal
 // question (the first call after the prompt hook recorded it carries the exact line for the model to show the user,
-// once), and the outcome of a start-work answer the user typed (`lit approve` and the rest). When several are due,
+// once), the outcome of a start-work answer the user typed (`lit approve` and the rest), and the turn's skill plan
+// line (skill-plan.mjs, once). When several are due,
 // they travel in one output.
 //
 // During this session's active start-work run it is also the run guard (start-work-run.mjs): a shell call it will
@@ -17,6 +18,7 @@ import { realpathSync } from 'node:fs';
 import { takeCompactReload } from './compact-handoff.mjs';
 import { loopGoalNotice } from './lit-goal.mjs';
 import { lastReadEvent, recordPassiveEvent } from './record-passive-event.mjs';
+import { takeSkillPlanLine } from './skill-plan.mjs';
 import { GUARD_STOPPED, capContext, guardEditCall, guardShellCall, runMayBeActive, takeAnswerNotice } from './start-work-run.mjs';
 import { SHELL_TOOL } from './start-work-shell.mjs';
 
@@ -67,6 +69,12 @@ if (observed?.ledgerFile && !denied) {
     if (answer !== null) contexts.push(answer);
   } catch (error) {
     process.stderr.write(`LitGrok start-work answer: ${error instanceof Error ? error.message : 'ANSWER_FAILED'}\n`);
+  }
+  try {
+    const plan = takeSkillPlanLine({ ledgerFile: observed.ledgerFile, sessionId: observed.environment.sessionId });
+    if (plan !== null) contexts.push(plan);
+  } catch (error) {
+    process.stderr.write(`LitGrok skill plan: ${error instanceof Error ? error.message : 'PLAN_LINE_FAILED'}\n`);
   }
   if (contexts.length > 0) process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: capContext(contexts.join('\n\n')) } })}\n`);
 }

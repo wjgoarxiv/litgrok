@@ -7,6 +7,7 @@ import { evaluateAutoHandoff } from './auto-handoff-gate.mjs';
 import { GOAL_SIGNAL, LOOP_SIGNAL, START_SIGNAL, closeGoalOwner, goalTurnEnd } from './lit-goal.mjs';
 import { planProgress } from './plan-progress.mjs';
 import { RUN_SIGNAL, activeRun, capContext, driveTurnEnd } from './start-work-run.mjs';
+import { SKILL_PLAN_SIGNAL, skillPlanTurnEnd } from './skill-plan.mjs';
 import { readWorkflowState, updateWorkflowState, workflowStatePath } from './workflow-stage.mjs';
 
 const observed = await recordPassiveEvent('Stop');
@@ -55,6 +56,24 @@ if (observed) {
       runOwnsTurnEnd = activeRun(observed.environment.realWorkspaceRoot, observed.environment.sessionId) !== null;
     } catch {
       runOwnsTurnEnd = false;
+    }
+    // The skill plan check: after the plan gate, before the goal check, once per turn and never during a run.
+    if (!held && !runOwnsTurnEnd && observed.ledgerFile) {
+      try {
+        const skills = skillPlanTurnEnd({
+          ledgerFile: observed.ledgerFile,
+          sessionId: observed.environment.sessionId,
+          event: observed.event,
+          records: readLedgerRecords(observed.ledgerFile, observed.environment.sessionId),
+        });
+        if (skills.block) {
+          held = true;
+          appendSessionRecord(observed.ledgerFile, observed.record, { signal: SKILL_PLAN_SIGNAL, missing: skills.missing });
+          process.stdout.write(`${JSON.stringify({ decision: 'block', reason: skills.reason })}\n`);
+        }
+      } catch (error) {
+        process.stderr.write(`LitGrok skill plan check: ${error instanceof Error ? error.message : String(error)}\n`);
+      }
     }
     if (!held) {
       try {
