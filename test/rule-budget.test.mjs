@@ -30,8 +30,10 @@ import { run } from '../bin/litgrok.mjs';
 // 21,911 says to tick a row whose parked step ran after an answer, since real Grok left it BLOCKED (16 bytes);
 // 22,123 names `review-plan` and the four other plan-review entries, which are no renamed skill (212 bytes);
 // 22,692 makes `litwork` the skill plan's base with every fitting skill (cut above 8 companions), load-or-SKIP,
-// stub-proof moved skills and the rule, first-call and Stop delivery, and adds five offers to the catalog line (569 bytes).
-const RULE_BUDGET_BYTES = 22_692;
+// stub-proof moved skills and the rule, first-call and Stop delivery, and adds five offers to the catalog line (569 bytes);
+// 22,707 says planning leads (lit-plan, start-work) plan alone like the read-only ones, so a planning turn ends on its
+// approval question (15 bytes).
+const RULE_BUDGET_BYTES = 22_707;
 const ROUTES = {
   'lit, English': 'lit fix the failing date parser',
   'lit, Korean': 'lit 날짜 파서 버그 고쳐줘',

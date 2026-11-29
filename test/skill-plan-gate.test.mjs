@@ -9,6 +9,7 @@ import test from 'node:test';
 
 import { EXTENSION_IDS } from '../bin/extensions.mjs';
 import { SKILL_TRIGGERS, movedSkill, planSkills } from '../.grok/hooks/skill-plan.mjs';
+import { entryFromPrompt } from '../.grok/hooks/workflow-stage.mjs';
 
 // The hook half of the project rule's "Skill plans" section: the prompt hook writes this session's plan (and prints
 // nothing), the first tool call carries the plan line once, a read of a planned SKILL.md marks it loaded, and Stop
@@ -92,14 +93,34 @@ test('the plan is litwork plus every matching section in the rule order; a plain
   assert.equal(ids('lit report.md 로 보고서 정리하고 슬라이드 요약'), null, 'a Markdown file is no Office file');
 });
 
-test('lit-schematic wins over lit-diagram-drawer, workflow routes lead, read-only leads keep read-only companions', () => {
-  assert.deepEqual(ids('lit 열교환기 P&ID 다이어그램과 보고서'), ['litwork', 'lit-schematic', 'lit-docx']);
-  assert.deepEqual(ids('lit plan 보고서와 슬라이드'), ['lit-plan', 'lit-docx', 'lit-pptx']);
+test('lit-schematic wins over lit-diagram-drawer, workflow routes lead, planning and read-only leads plan alone', () => {
+  assert.deepEqual(ids('lit 열교환기 P&ID 다이어그램과 보고서 만들어줘'), ['litwork', 'lit-schematic', 'lit-docx']);
+  // Companions belong to the later work: a planning or read-only lead keeps no plan, so the turn writes no plan file.
+  for (const text of ['lit plan 보고서와 슬라이드', 'lit plan a dashboard with charts', 'lit start plans/x.md 그래프 그려줘', 'lit review 어디까지 했는지 브리핑',
+    'lit research 그래프 그리는 법', 'lit brainstorm 발표자료 만들 아이디어', 'lit 계획 리뷰 그래프 그려줘']) {
+    assert.equal(ids(text), null, text);
+  }
   assert.deepEqual(ids('lit review work 보고서 그래프'), null, 'review-work takes no writing companion');
   assert.deepEqual(ids('lit 아키텍처 재설계 다이어그램'), ['litwork', 'lit-crucible', 'lit-diagram-drawer']);
   assert.deepEqual(ids('lit +viz +deck +nope 정리'), ['lit-scientific-visualization', 'lit-pptx']);
   assert.deepEqual(planSkills('lit +viz +deck +nope 정리').cuts, [{ id: 'nope', reason: 'unknown alias' }]);
   assert.deepEqual(ids('lit 키네틱 타이포그래피 영상 만들어서 발표'), ['litwork', 'lit-typographic-motion'], 'a film wins over a bare 발표');
+});
+
+test('a trigger noun plans its skill only with a make, write or draw verb; code work that names one plans nothing', () => {
+  for (const text of ['lit 키워드 검색 고쳐줘', 'lit 패스워드 리셋 버그', 'lit 이 함수 문서화해줘', 'lit fix the word wrap', 'lit add a doc comment', 'lit fix the bug report parser',
+    'lit 클립보드 복사 버튼 만들어줘', 'lit build the video player component', 'lit fix the dependency graph code', 'lit fix the chart tooltip']) {
+    assert.equal(ids(text), null, text);
+  }
+  for (const [text, id] of [['lit 분기 실적 보고서 만들어줘', 'lit-docx'], ['lit write the quarterly report as a Word file', 'lit-docx'], ['lit 발표자료 만들어줘', 'lit-pptx'],
+    ['lit 이 데이터로 그래프 그려줘', 'lit-scientific-visualization'], ['lit plot the isotherm data', 'lit-scientific-visualization'],
+    ['lit draw an architecture diagram', 'lit-diagram-drawer'], ['lit 가사 영상 만들어줘', 'lit-typographic-motion']]) {
+    assert.ok(ids(text)?.includes(id), `${text}: ${JSON.stringify(ids(text))}`);
+  }
+  // `계획 리뷰` leads review only as its own word, as the workflow row reads it; `리뷰해줘` is ordinary work.
+  assert.deepEqual(ids('lit 계획 리뷰해줘 그래프 그려줘'), ['litwork', 'lit-scientific-visualization']);
+  assert.equal(entryFromPrompt('lit 계획 리뷰해줘').discipline, undefined);
+  assert.equal(entryFromPrompt('lit 계획 리뷰').discipline, 'review-work');
 });
 
 test('a plan above 8 companions keeps the first 8 and names each cut with its reason', () => {
@@ -189,10 +210,50 @@ test('a SKIP line in the closing message counts, and a turn that ends on a quest
   assert.equal(stop(textual, { lastAssistantMessage: '어떤 열을 그래프로 그릴까요?' }).json, null, 'a closing question passes');
 });
 
+test('re-entry: a lit prompt that continues a running workflow row does not ask for the lead again', (t) => {
+  const PLOT = 'lit 이 데이터로 그래프 그려줘';
+  const fresh = project(t);
+  prompt(fresh, PLOT);
+  post(fresh, extensionSkill(fresh, 'lit-scientific-visualization'));
+  assert.match(stop(fresh).json?.reason ?? '', /neither loaded nor skipped: litwork/u, 'a first activation loads the lead');
+
+  const again = project(t);
+  prompt(again, 'lit 이 버그 고쳐줘');
+  stop(again);
+  prompt(again, PLOT);
+  post(again, extensionSkill(again, 'lit-scientific-visualization'));
+  assert.equal(stop(again).json, null, 'litwork is already active in this session');
+  prompt(again, 'lit new 이 데이터로 그래프 그려줘');
+  assert.match(stop(again).json?.reason ?? '', /neither loaded nor skipped: litwork/u, 'lit new starts over with the full activation');
+});
+
+test('a SKILL.md this session read in an earlier turn counts as loaded; a moved skill note still never does', (t) => {
+  const fx = project(t);
+  prompt(fx, '그래프 그리는 법 알려줘');
+  post(fx, join(SKILLS, 'litwork', 'SKILL.md'));
+  post(fx, extensionSkill(fx, 'lit-scientific-visualization'));
+  stop(fx);
+  prompt(fx, '고마워');
+  stop(fx);
+  prompt(fx, PROMPT);
+  post(fx, extensionSkill(fx, 'lit-pptx'));
+  assert.equal(stop(fx).json, null, 'litwork and the visualization skill were read earlier this session');
+
+  const note = project(t);
+  prompt(note, '정리해줘');
+  post(note, join(SKILLS, 'lit-pptx', 'SKILL.md'));
+  post(note, join(SKILLS, 'litwork', 'SKILL.md'));
+  prompt(note, PROMPT);
+  const blocked = stop(note).json?.reason ?? '';
+  assert.match(blocked, /lit-pptx/u, 'an earlier read of the same-name note loads nothing');
+  assert.doesNotMatch(blocked.split('neither loaded nor skipped:')[1], /\blitwork\b/u);
+  assert.equal(stop(note, {}, 'session-b').json, null, 'another session inherits nothing');
+});
+
 test('two sessions in one project keep separate plans, and one session never reads the other', (t) => {
   const fx = project(t);
   prompt(fx, PROMPT, 'session-a');
-  prompt(fx, 'lit 보고서와 발표자료', 'session-b');
+  prompt(fx, 'lit 보고서와 발표자료 만들어줘', 'session-b');
   assert.notEqual(planFile(fx, 'session-a'), planFile(fx, 'session-b'));
   assert.ok(existsSync(planFile(fx, 'session-a')) && existsSync(planFile(fx, 'session-b')));
   const b = stop(fx, {}, 'session-b');
@@ -220,12 +281,13 @@ test('the check stays out of an active start-work run', (t) => {
 test('the plan gate keeps its turn end, and the goal check still comes after the skill check', (t) => {
   const fx = project(t);
   prompt(fx, 'lit plan 보고서와 슬라이드');
+  assert.equal(existsSync(planFile(fx)), false, 'a planning turn writes no skill plan');
   const gate = stop(fx);
   assert.match(gate.json?.reason ?? '', /lit-plan must persist/u, 'the plan gate blocks first');
   assert.doesNotMatch(gate.json.reason, /skill plan/iu);
   writeFileSync(join(fx.root, 'plans', 'x.md'), '# x\n\n## Todos\n\n- [ ] 1. Row\n');
-  const skill = stop(fx, { stopHookActive: true });
-  assert.match(skill.json?.reason ?? '', /lit-docx/u, 'then the skill check has its one block');
+  const saved = stop(fx, { stopHookActive: true });
+  assert.doesNotMatch(saved.stdout, /skill plan/iu, 'the approval question stays the last message of a planning turn');
 
   const goal = project(t);
   writeFileSync(join(goal.root, 'package.json'), `${JSON.stringify({ name: 'g', scripts: { test: 'node --test' } })}\n`);

@@ -675,8 +675,29 @@ test("the user's own line beside a teammate block still routes, and a bare or un
   });
 });
 
+const MID_SENTENCE = ["don't use lit-plan, just fix it", 'why did lit-plan fire?', 'the start-work run stopped, why?', 'is review-work slow?', 'what does deep-interview ask?', 'see docs/lit-plan.md'];
+// Each documented route form, its stage, whether it arms the plan gate, and the discipline the card shows for it.
+const ROUTE_FORMS = [
+  ['lit-plan the cache rewrite', 'plan', true, 'lit-plan'],
+  ['/lit-plan the cache rewrite', 'plan', true, 'lit-plan'],
+  ['lit plan the cache rewrite', 'plan', true, 'lit-plan'],
+  ['/lit plan the cache rewrite', 'plan', true, 'lit-plan'],
+  ['  lit-plan the cache rewrite', 'plan', true, 'lit-plan'],
+  ['Use /lit-plan to plan the refactor.', 'plan', true, 'lit-plan'],
+  ['Context first.\nlit-plan the cache rewrite', 'plan', true, 'lit-plan'],
+  ['start-work', 'work', false, null],
+  ['/start-work', 'work', false, null],
+  ['review-work the branch', 'review', false, 'review-work'],
+  ['lit review work', 'review', false, 'review-work'],
+  ['lit review plan', 'review', false, 'review-work'],
+  ['deep-interview the request', 'interview', false, null],
+  ['litwork', 'work', false, 'litwork'],
+  ['lit fix the cache', 'work', false, 'litwork'],
+  ['lit-loop fix the cache', 'work', false, null],
+];
+
 test('a route word inside a sentence sets no stage and arms no plan gate', () => {
-  const prompts = ["don't use lit-plan, just fix it", 'why did lit-plan fire?', 'the start-work run stopped, why?', 'is review-work slow?', 'what does deep-interview ask?', 'see docs/lit-plan.md'];
+  const prompts = MID_SENTENCE;
   prompts.forEach((prompt, index) => {
     const { stdout, record } = promptTurn(`mid-sentence-${index}`, prompt);
     assert.equal(stdout, '', prompt);
@@ -685,25 +706,21 @@ test('a route word inside a sentence sets no stage and arms no plan gate', () =>
   });
 });
 
+test('a route word inside a sentence sets no card discipline, and every documented route form keeps its own', async () => {
+  for (const [index, prompt] of MID_SENTENCE.entries()) {
+    const session = disciplineSession(`hud-mid-${index}`);
+    session.turn(prompt);
+    assert.equal(await session.hud(), null, prompt);
+  }
+  for (const [index, [prompt, , , discipline]] of ROUTE_FORMS.entries()) {
+    const session = disciplineSession(`hud-route-${index}`);
+    session.turn(prompt);
+    assert.equal(await session.hud(), discipline, prompt);
+  }
+});
+
 test('every documented route form still sets its stage, and the plan forms arm the gate', () => {
-  const cases = [
-    ['lit-plan the cache rewrite', 'plan', true],
-    ['/lit-plan the cache rewrite', 'plan', true],
-    ['lit plan the cache rewrite', 'plan', true],
-    ['/lit plan the cache rewrite', 'plan', true],
-    ['  lit-plan the cache rewrite', 'plan', true],
-    ['Use /lit-plan to plan the refactor.', 'plan', true],
-    ['Context first.\nlit-plan the cache rewrite', 'plan', true],
-    ['start-work', 'work', false],
-    ['/start-work', 'work', false],
-    ['review-work the branch', 'review', false],
-    ['lit review work', 'review', false],
-    ['lit review plan', 'review', false],
-    ['deep-interview the request', 'interview', false],
-    ['litwork', 'work', false],
-    ['lit fix the cache', 'work', false],
-    ['lit-loop fix the cache', 'work', false],
-  ];
+  const cases = ROUTE_FORMS;
   cases.forEach(([prompt, stage, gate], index) => {
     const { stdout, record } = promptTurn(`route-form-${index}`, prompt);
     assert.equal(record.stage, stage, prompt);
@@ -835,6 +852,17 @@ test('Stop plan gate stays out of the way outside plan mode and for session-end 
   assert.equal(runTurn(workspaceRoot, { promptExtra: { prompt: 'Explain the lit-planning of crops.' } }).stdout, '', 'a non-invoking mention must not arm the gate');
   assert.equal(runTurn(workspaceRoot, { stopExtra: { permissionMode: 'plan', reason: 'channel_closed' } }).stdout, '');
   assert.equal(runTurn(workspaceRoot, { stopExtra: { permissionMode: 'plan', subagentType: 'explore' } }).stdout, '');
+});
+
+test('a Stop that carries subagentType is recorded as a subagent stop, by a mark and never the type itself', () => {
+  const workspaceRoot = planGateWorkspace('subagent-stop');
+  runTurn(workspaceRoot, { stopExtra: { subagentType: 'explore' } });
+  runTurn(workspaceRoot);
+  const ledgerDirectory = join(workspaceRoot, '.grok', 'litgrok', 'session-ledger');
+  const file = readdirSync(ledgerDirectory).find((name) => name.endsWith('.jsonl'));
+  const stops = readFileSync(join(ledgerDirectory, file), 'utf8').trim().split('\n').map((line) => JSON.parse(line)).filter((record) => record.event === 'Stop');
+  assert.deepEqual(stops.map((record) => record.subagent ?? false), [true, false]);
+  assert.ok(stops.every((record) => !JSON.stringify(record).includes('explore')), 'the subagent type is not stored');
 });
 
 test('Stop plan gate blocks at most twice per session, then passes with a warning', () => {

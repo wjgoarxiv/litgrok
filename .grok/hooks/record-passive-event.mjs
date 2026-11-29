@@ -34,7 +34,6 @@ const RECORD_SCHEMA = 'litgrok.hook-event/v1';
 const LIVENESS_BY_EVENT = Object.freeze({ PostToolUse: 'alive', PostToolUseFailure: 'alive', Stop: 'idle', SessionEnd: 'ended' });
 // A finished call by one of these tools cannot have changed a plan file, so it skips the plan reread.
 const READ_ONLY_TOOLS = /^(?:read_file|grep|list_dir|glob|todo_write|web_search|web_fetch|read|ls)$/iu;
-const HUD_DISCIPLINE_PATTERN = /(?:^|[\s/])(lit-scientific-visualization|lit-handoff|lit-brainstorm|lit-adhd|lit-rewind|autoconference|autoresearch|lit-plan|litwork|review-work|lit)(?=$|[^\w-])/iu;
 // The skill also runs from bare words, the rule and the catalog, where no prompt names it. Its
 // collector starting is the run, so that call switches the card to the rewind look. The command
 // text is only inspected, never stored: the ledger keeps the tool name alone.
@@ -85,6 +84,10 @@ const TEAMMATE_BLOCK = /<teammate-message\s[^>]*>[\s\S]*?<\/teammate-message>/gu
 // A route word counts at the start of a line, with or without its slash, or as a slash command after a space.
 const ROUTE_START = String.raw`(?:^[\t ]*\/?|\s\/)`;
 const LIT_PLAN_ROUTE = new RegExp(`${ROUTE_START}lit-plan(?=$|[^\\w-])`, 'imu');
+// The card's discipline follows the same anchor: "why did lit-plan fire?" names none. `lit` and `litwork` also start a
+// run as the prompt's last word, as the workflow row reads them.
+const HUD_DISCIPLINE_PATTERN = new RegExp(`${ROUTE_START}(lit-scientific-visualization|lit-handoff|lit-brainstorm|lit-adhd|lit-rewind|autoconference|autoresearch|lit-plan|litwork|review-work|lit)(?=$|[^\\w-])`, 'imu');
+const HUD_TRAILING_RUN = /(?:^|\s)\/?(litwork|lit)[\s.!?。]*$/iu;
 
 export function visiblePromptText(prompt) {
   let fence = null;
@@ -107,7 +110,8 @@ export function visiblePromptText(prompt) {
 
 function hudDisciplineFromPrompt(prompt) {
   if (typeof prompt !== 'string') return null;
-  const match = HUD_DISCIPLINE_PATTERN.exec(visiblePromptText(prompt));
+  const visible = visiblePromptText(prompt);
+  const match = HUD_DISCIPLINE_PATTERN.exec(visible) ?? HUD_TRAILING_RUN.exec(visible);
   if (!match) return null;
   const token = match[1].toLowerCase();
   if (token === 'lit') return 'litwork';
@@ -495,6 +499,8 @@ export async function recordPassiveEvent(expectedEvent) {
     const test = TOOL_EVENTS.has(expectedEvent) ? testVerdict(event, expectedEvent === 'PostToolUseFailure') : null;
     if (test !== null) record.test = test;
     if (expectedEvent === 'Stop') record.signal = 'turn-ended';
+    // A Stop that names a subagent type ends that subagent, not the main turn; only the mark is kept, never the type.
+    if (expectedEvent === 'Stop' && event.subagentType !== undefined) record.subagent = true;
     if (ledgerFile !== null) {
       appendRecord(ledgerFile, record);
       await noteWorkflow(ledgerFile, environment, expectedEvent, record, entry?.entry, selected, planPathFromPrompt(visiblePrompt));

@@ -298,6 +298,12 @@ test('--check wants the question, answer file and default of each courier row', 
     assert.equal(result.status, 1, `${name} must fail`);
     assert.ok(result.stderr.includes(`courier row 2 lacks ${missing}`), `${name}: ${result.stderr}`);
   }
+  // A leading "none" line does not hide a table under it: the table is checked whenever there is one.
+  const hidden = checkText(root, 'courier-none-table.md', delegatingPlan({
+    orchestration: ORCHESTRATION.replace('### Courier rows\nnone\n', '### Courier rows\nnone yet; row 2:\n| Row | Question | Answer file | Default |\n|---|---|---|---|\n| 2 | | | |\n'),
+  }));
+  assert.equal(hidden.status, 1, hidden.stderr);
+  assert.ok(hidden.stderr.includes('courier row 2 lacks Question, Answer file, Default'), hidden.stderr);
 });
 
 test('the scaffold skeleton carries the new matrix and the single-lane line', () => {

@@ -221,10 +221,11 @@ function turnActivity(records, promptId) {
   if (start === undefined) return null;
   const turn = records.slice(start + 1);
   const count = (event) => turn.filter((record) => record.event === event).length;
-  const held = (record) => record.signal === 'plan-gate-block' || record.signal === 'auto-handoff-directive'
+  const held = (record) => record.signal === 'plan-gate-block' || record.signal === 'skill-plan-check' || record.signal === 'auto-handoff-directive'
     || (record.signal === 'auto-handoff-reload' && record.outcome === 'loaded');
-  // A subagent that stops after the main turn's Stop does not reopen the turn.
-  const last = turn.filter((record) => record.event !== 'SubagentStart' && record.event !== 'SubagentStop').at(-1);
+  // A subagent that stops after the main turn's Stop does not reopen the turn, and its own Stop (marked by the
+  // recorder) does not end it.
+  const last = turn.filter((record) => record.event !== 'SubagentStart' && record.event !== 'SubagentStop' && record.subagent !== true).at(-1);
   const failed = last?.event === 'StopFailure';
   const ended = (last?.event === 'Stop' && !held(last)) || failed;
   // A call is in flight while its PreToolUse is the turn's newest tool record. Parallel calls can hide

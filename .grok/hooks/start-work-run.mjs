@@ -163,12 +163,13 @@ export function runMayBeActive(projectRoot) {
   }
 }
 
-// The first line of every guard refusal the reasons below name (park, refuse, held cap, parking full, guard error),
-// on its own line, so a denied call does not read like a crash of the tool or the hook (B8).
+// The first line of every guard refusal and park reason (park, refuse, repeat park, held cap, parking full, 4 KB,
+// one command per call, edit refusal, state full or unreadable, guard error), on its own line, so a denied call does
+// not read like a crash of the tool or the hook (B8).
 export const GUARD_STOPPED = "Not a crash: LitGrok's start-work guard stopped this call on purpose.";
 
-const UNREADABLE = 'LitGrok start-work cannot read its run state, so this call did not run. Tell the user: the run state file is too large or damaged, and closing the run from the prompt moves it aside.';
-const STATE_FULL = 'LitGrok start-work could not store this call (the run state is full or cannot be written), so it did not run and is not parked. Continue without it and tell the user at the end.';
+const UNREADABLE = `${GUARD_STOPPED}\nLitGrok start-work cannot read its run state, so this call did not run. Tell the user: the run state file is too large or damaged, and closing the run from the prompt moves it aside.`;
+const STATE_FULL = `${GUARD_STOPPED}\nLitGrok start-work could not store this call (the run state is full or cannot be written), so it did not run and is not parked. Continue without it and tell the user at the end.`;
 
 function stored(projectRoot, run) {
   try {
@@ -352,10 +353,10 @@ export function guardShellCall({ projectRoot, sessionId, command, cwd: eventCwd,
     return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work refused this shell call: ${verdict.reason}. It is not parked, so there is nothing to approve later; leave it out and continue with the next row.` };
   }
   if (verdict.decision === 'split') {
-    return { allow: false, reason: `LitGrok start-work runs one plain command per call. Run each part as its own call: ${verdict.parts.map((part) => codeSpan(part)).join(', ')}; the tool reports each exit code. Nothing was parked.` };
+    return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work runs one plain command per call. Run each part as its own call: ${verdict.parts.map((part) => codeSpan(part)).join(', ')}; the tool reports each exit code. Nothing was parked.` };
   }
   if (Buffer.byteLength(command) > MAX_COMMAND_BYTES) {
-    return { allow: false, reason: 'LitGrok start-work refused this shell call: it is longer than 4 KB, so it is not stored and cannot be approved later. Split it into shorter calls, or put the work in a script inside the project.' };
+    return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work refused this shell call: it is longer than 4 KB, so it is not stored and cannot be approved later. Split it into shorter calls, or put the work in a script inside the project.` };
   }
   const tier = verdict.decision === 'hold' ? 'X' : verdict.tier;
   const hold = verdict.decision === 'hold' ? verdict.reason : undefined;
@@ -365,7 +366,7 @@ export function guardShellCall({ projectRoot, sessionId, command, cwd: eventCwd,
   if (known) {
     known.count += 1;
     if (!stored(projectRoot, run)) return { allow: false, reason: STATE_FULL };
-    return { allow: false, reason: `LitGrok start-work already parked this exact call (asked ${known.count} times); do not retry it. Continue with ${next}; it waits in the wrap-up list.` };
+    return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work already parked this exact call (asked ${known.count} times); do not retry it. Continue with ${next}; it waits in the wrap-up list.` };
   }
   if (hold && run.parked.filter((step) => step.hold).length >= CAPS.held) {
     run.overflow.held = (run.overflow.held ?? 0) + 1;
@@ -406,7 +407,7 @@ export function guardEditCall({ projectRoot, sessionId, toolName, toolInput, eve
   const context = guardContext(run, null, { projectRoot, cwd: projectRoot, event, env });
   for (const path of paths) {
     const reason = editRefusal(path, context);
-    if (reason) return { allow: false, reason: `LitGrok start-work refused this edit: ${reason}. A run never writes there; leave it out and continue.` };
+    if (reason) return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work refused this edit: ${reason}. A run never writes there; leave it out and continue.` };
   }
   return { allow: true };
 }

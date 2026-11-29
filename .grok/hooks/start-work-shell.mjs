@@ -428,6 +428,14 @@ function readerAllowed(abs, ctx) {
   return ctx.readRoots.some((root) => inside(realish(abs) ?? abs, root));
 }
 
+// open() follows a link before `..` where resolve() drops `link/..`, so the file a reader really opens is checked too.
+function readable(word, cwd, ctx) {
+  const abs = pathCheck(word, cwd, ctx);
+  const real = physical(cwd, word);
+  if (real !== null && real !== abs) pathCheck(real, cwd, ctx);
+  return readerAllowed(abs, ctx) && (real === null || readerAllowed(real, ctx));
+}
+
 // A long option written as any unique prefix of its full name (`--incl` for `--include-untracked`).
 const longPrefix = (word, full, least = 1) => {
   const body = /^--([^=]+)/u.exec(word)?.[1];
@@ -506,7 +514,7 @@ function readerSegment(verb, args, cwd, ctx) {
       if (recursive && holdsProtected(abs, ctx)) throw new RefusedError('it reads a folder that holds a protected home folder');
     }
     for (const word of [...targets, ...lists]) {
-      if (!readerAllowed(pathCheck(word, cwd, ctx), ctx)) return { kind: 'x', reason: 'it reads outside the project' };
+      if (!readable(word, cwd, ctx)) return { kind: 'x', reason: 'it reads outside the project' };
     }
     return { kind: 'read' };
   }
@@ -519,11 +527,11 @@ function readerSegment(verb, args, cwd, ctx) {
   // uniq writes its second operand.
   if (verb === 'uniq' && paths.length > 1) return { kind: 'x', reason: 'uniq writes its second operand' };
   for (const word of paths) {
-    const abs = pathCheck(word, cwd, ctx);
-    if (verb !== 'echo' && verb !== 'jq' && !readerAllowed(abs, ctx)) return { kind: 'x', reason: 'it reads outside the project' };
+    if (verb === 'echo' || verb === 'jq') pathCheck(word, cwd, ctx);
+    else if (!readable(word, cwd, ctx)) return { kind: 'x', reason: 'it reads outside the project' };
   }
   // jq takes a filter first; every later word is a path.
-  if (verb === 'jq' && paths.slice(1).some((word) => !readerAllowed(resolve(cwd, word), ctx))) {
+  if (verb === 'jq' && paths.slice(1).some((word) => !readable(word, cwd, ctx))) {
     return { kind: 'x', reason: 'it reads outside the project' };
   }
   if ((verb === 'pwd' || verb === 'ls' || verb === 'find') && paths.length === 0 && !readerAllowed(cwd, ctx)) {
@@ -675,6 +683,10 @@ function commitSegment(args, cwd, ctx) {
   if (!chartersHead(head, ctx)) {
     return { kind: 'x', reason: `the charter does not cover ${head?.branch ?? 'this branch'} in this repository` };
   }
+  // In a repository other than the project's own, `-a` would commit tracked changes nobody named.
+  if (args.some((word) => word === '-a' || word === '--all') && fold(head.repo) !== fold(gitHead(ctx.projectReal)?.repo ?? '')) {
+    return { kind: 'x', reason: 'git commit -a in a repository outside the project commits files nobody named' };
+  }
   // The message file becomes commit text: it may come from the repository itself or the temp folder, never from the
   // project (when the repository is another one) or anywhere else. The path goes last so a clipped reason keeps it.
   const stray = messageFiles.find((file) => !inside(file, head.repo)
@@ -723,13 +735,14 @@ function segmentKind(list, cwd, ctx) {
   }
   if (verb === 'git') {
     // `-C <dir>` and `-c k=v` come before the subcommand; the clean and stash refusals below look past them.
-    // Each `-C` moves on from the folder the one before it named, as git reads them.
+    // Each `-C` moves on from the folder the one before it named, as git's chdir finds it (a link before `..`
+    // first); null once a hop does not resolve.
     let at = 0;
     let dir = cwd;
     let config = false;
     while (args[at] === '-C' || args[at] === '-c') {
       if (args[at] === '-c') config = true;
-      else if (args[at + 1] !== undefined) dir = resolve(dir, args[at + 1]);
+      else if (args[at + 1] !== undefined && dir !== null) dir = physical(dir, args[at + 1]);
       at += 2;
     }
     const [sub, ...rest] = args.slice(at);
@@ -755,6 +768,7 @@ function segmentKind(list, cwd, ctx) {
     // `-c k=v` can name a program (a pager, a diff tool, fsmonitor), so only `-C` in front of a read runs now.
     if (at > 0 && (config || !reads)) return { kind: 'x', reason: 'git runs with a global flag' };
     if (at > 0) {
+      if (dir === null) return { kind: 'x', reason: 'git -C names no existing folder' };
       const target = pathCheck(dir, cwd, ctx);
       if (gitInternals(target, ctx)) throw new RefusedError('it names .git or the run state');
       const real = realish(target);

@@ -203,8 +203,10 @@ test('HUD discipline follows bounded visible prompt tokens and clears code or no
     ['lit-plan-x', null],
     ['`lit`', null],
     ['```text\nlit\n```', null],
-    ['`lit` then lit-plan', 'lit-plan'],
-    ['example:\n~~~md\nlit-plan\n~~~\nnow lit-handoff', 'lit-handoff'],
+    // A skill name inside a sentence is a mention, not a route: the card names no discipline for it.
+    ['`lit` then lit-plan', null],
+    ['example:\n~~~md\nlit-plan\n~~~\nnow lit-handoff', null],
+    ['example:\n~~~md\nlit-plan\n~~~\nlit-handoff now', 'lit-handoff'],
   ];
 
   for (const [prompt, discipline] of prompts) {

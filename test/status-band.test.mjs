@@ -205,6 +205,18 @@ test('a turn that just ended shows a brief complete state, and only when the sto
 
   seedLedger(sb.workspace, [...busyTurn(125), ['Stop', 5, { signal: 'turn-ended' }], ['Stop', 5, { signal: 'plan-gate-block' }]]);
   assert.doesNotMatch(runStatus(sb, { env: PLAIN }).plain.join('\n'), /complete/u, 'a held stop is not a completion');
+
+  // The skill plan check holds the stop the same way: the model goes on loading or skipping its planned skills.
+  seedLedger(sb.workspace, [...busyTurn(125), ['Stop', 5, { signal: 'turn-ended' }], ['Stop', 5, { signal: 'skill-plan-check', missing: ['lit-pptx'] }]]);
+  const checked = runStatus(sb, { env: PLAIN }).plain.join('\n');
+  assert.doesNotMatch(checked, /complete| idle/u, 'a skill plan check is not a completion');
+  assert.match(checked, /● 2m0\ds/u, 'the turn keeps running');
+
+  // A subagent's own Stop (the recorder marks it) does not end the main turn.
+  seedLedger(sb.workspace, [...busyTurn(125), ['Stop', 5, { signal: 'turn-ended', subagent: true }]]);
+  const lane = runStatus(sb, { env: PLAIN }).plain.join('\n');
+  assert.doesNotMatch(lane, /complete| idle/u, 'a subagent stop is not the turn end');
+  assert.match(lane, /● 2m0\ds/u);
 });
 
 test('amber warnings: a plan-gate block this turn and a context nearing the automatic handoff', (t) => {

@@ -3,11 +3,14 @@
 // `additionalContext`, once) and one `Stop` block naming each planned skill neither loaded nor skipped.
 //
 // The prompt hook computes the plan from the visible prompt (relayed agent text, fences, inline code and quoted lines
-// removed) and writes it to `.grok/litgrok/skill-plan/<session key>.json`, the key the session ledger uses; every
-// other prompt removes it, so a plan lives for one turn. `PostToolUse` marks a planned skill loaded when a read of its
-// `SKILL.md` is seen. A moved skill's same-name note (its description starts `Moved: <id> `) never counts: only the
-// extension's own SKILL.md does. The Stop check blocks at most once per turn, passes a turn that ends on a question,
-// and is never asked during this session's start-work run.
+// removed) and writes it to `.grok/litgrok/skill-plan/<session key>.json`, the key the session ledger uses. A plan
+// lives for one turn; the same file also keeps, for the whole session, every skill whose `SKILL.md` `PostToolUse` saw
+// read, so a skill read in an earlier turn counts as loaded. A moved skill's same-name note (its description starts
+// `Moved: <id> `) never counts: only the extension's own SKILL.md does. A `lit …` prompt that continues a running
+// workflow row does not ask for the `litwork` lead again. The Stop check blocks at most once per turn and is never
+// asked during this session's start-work run. The reply text it reads for SKIP lines and a closing question,
+// `lastAssistantMessage`, is a host field no Grok Build document names; without it only an `ask_user_question` call
+// counts as ending on a question, and no SKIP line is seen.
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +22,7 @@ const SCHEMA = 'litgrok.skill-plan/v1';
 export const SKILL_PLAN_SIGNAL = 'skill-plan-check';
 const MAX_COMPANIONS = 8;
 const MAX_PLAN_BYTES = 64 * 1024;
+const MAX_LOADED = 64;
 const READ_TOOLS = /^(?:read_file|read|view|view_file|open_file)$/iu;
 const SHELL_TOOLS = /^(?:run_terminal_command|bash|shell|run_command)$/iu;
 const SKILL_FILE = /(?:^|[\\/])([a-z0-9][a-z0-9-]*)[\\/]SKILL\.md$/iu;
@@ -43,7 +47,11 @@ const FILM_EXCLUSIONS = [
   words(['스크립트', '대본', '썸네일', '요약', '기획안', 'script', 'transcript', 'thumbnail', 'summary', 'storyboard']),
 ];
 const EMBED = words(['넣', '삽입', 'embed', 'insert', '배경 영상', 'background video']);
-const CONTAINERS = words(['페이지', '웹사이트', '랜딩', '화면', '컴포넌트', '버튼', 'page', 'website', 'landing', 'screen', 'component', 'button', '발표자료', '슬라이드', 'PPT', '덱', '보고서', '문서', 'slides', 'deck', 'pptx', 'report', 'document']);
+const INTERFACE = words(['페이지', '웹사이트', '랜딩', '화면', '컴포넌트', '버튼', 'page', 'website', 'landing', 'screen', 'component', 'button']);
+const CONTAINERS = [...INTERFACE, ...words(['발표자료', '슬라이드', 'PPT', '덱', '보고서', '문서', 'slides', 'deck', 'pptx', 'report', 'document'])];
+// The nouns of a document or a figure are also code words (a doc comment, a dependency graph, 키워드), so those
+// sections plan their skill only beside a verb that makes, writes or draws one.
+const MAKE_VERBS = words(['만들', '작성', '그려', '그리기', '그릴', '제작', '뽑아', '정리', '써', 'make', 'create', 'write', 'draft', 'draw', 'plot', 'build', 'produce', 'render', 'generate', 'prepare', 'design', 'turn']);
 const PLAIN_TEXT_FILE = /\.(?:md|markdown|txt)(?![a-z0-9])|markdown|마크다운|plain text/iu;
 const SCHEMATIC = words(['P&ID', 'PFD', 'BFD', '공정도', '계장도', '장치도', '모식도', '배치도', '계통도', '단면도', 'apparatus', 'isometric cutaway', 'equipment layout']);
 const BARE_PRESENTATION = words(['발표']);
@@ -52,6 +60,8 @@ const PPTX = words(['slides', 'slide', 'deck', 'presentation', 'PPT', 'pptx', '�
 function filmRequest(text) {
   if (!hits(FILM_VERBS, text) || !(hits(FILM_COMPOUNDS, text) || hits(FILM_NOUNS, text))) return false;
   if (FILM_EXCLUSIONS.some((group) => hits(group, text))) return false;
+  // A video player or a clipboard button is interface work unless the prompt names a kind of film.
+  if (hits(INTERFACE, text) && !hits(FILM_COMPOUNDS, text)) return false;
   if (hits(EMBED, text) && hits(CONTAINERS, text)) return false;
   return !hits(SCHEMATIC, text);
 }
@@ -63,18 +73,20 @@ function filmRequest(text) {
 export const SKILL_TRIGGERS = Object.freeze([
   { id: 'lit-typographic-motion', section: 'New film selection', match: filmRequest },
   { id: 'lit-schematic', section: 'Equipment drawings', patterns: SCHEMATIC },
-  { id: 'lit-scientific-visualization', section: 'Equipment drawings', patterns: words(['그래프', '플롯', '차트', '산점도', '히스토그램', 'plot', 'plots', 'graph', 'graphs', 'chart', 'charts', 'scatter plot', 'histogram']) },
+  { id: 'lit-scientific-visualization', section: 'Equipment drawings', made: true, patterns: words(['그래프', '플롯', '차트', '산점도', '히스토그램', 'plot', 'plots', 'graph', 'graphs', 'chart', 'charts', 'scatter plot', 'histogram']) },
   { id: 'lit-diagram-drawer', section: 'Equipment drawings', patterns: words(['다이어그램', '구성도', '도식', '흐름도', '순서도', '개념도', 'diagram', 'diagrams', 'flowchart']) },
   { id: 'lit-adhd', section: 'Brief over sessions', patterns: words(['adhd', 'rewind', 'where was i', 'catch up', '어디까지', '브리핑']) },
   { id: 'lit-hijack', section: 'Mechanism ports', patterns: words(['hijack', 'hijacking', '하이재킹', '하이잭']) },
-  { id: 'lit-docx', section: 'Office output selection', office: true, patterns: words(['report', 'reports', 'doc', 'docx', 'Word', '보고서', '리포트', '기획서', '제안서', '문서', '워드']) },
+  { id: 'lit-docx', section: 'Office output selection', office: true, made: true, patterns: words(['report', 'reports', 'doc', 'docx', 'Word', '보고서', '리포트', '기획서', '제안서', '문서', '워드']) },
   { id: 'lit-pptx', section: 'Office output selection', office: true, patterns: PPTX },
   { id: 'frontend-ui-ux', section: 'Interface modes', patterns: words(['웹페이지', '웹사이트', '홈페이지', '랜딩 페이지', '대시보드', '웹앱', '웹 앱', 'website', 'web page', 'webpage', 'landing page', 'web app', 'dashboard', 'UI', 'frontend']) },
 ]);
 
 // Workflow routes and named disciplines that lead in place of `litwork`, read from the words after `lit`.
 const LEADS = [
-  [/^(?:review[\s-]+plan|plan[\s-]+review|계획\s*리뷰)(?![\w-])/iu, 'review-work'],
+  // A Korean word runs on with its ending, so 리뷰 counts only before a space, punctuation or the end, as the workflow
+  // row reads it: `lit 계획 리뷰해줘` is ordinary work.
+  [/^(?:(?:review[\s-]+plan|plan[\s-]+review)(?![\w-])|계획\s*리뷰(?=$|[\s.,:;!?。]))/iu, 'review-work'],
   [/^review(?:[\s-]+work)?(?![\w-])/iu, 'review-work'],
   [/^(?:plan|lit-plan)(?![\w-])/iu, 'lit-plan'],
   [/^(?:start-work|start)(?![\w-])/iu, 'start-work'],
@@ -84,7 +96,9 @@ const LEADS = [
   [/^research(?![\w-])/iu, 'litresearch'],
   [/^team(?![\w-])/iu, 'lit-team'],
 ];
-const READ_ONLY = new Set(['lit-adhd', 'review-work', 'litresearch', 'lit-brainstorm', 'ultra-brainstorm']);
+// A planning or read-only lead plans alone: the companions belong to the later work, and a planning turn must end
+// on its approval question.
+const ALONE = new Set(['lit-plan', 'start-work', 'lit-adhd', 'review-work', 'litresearch', 'lit-brainstorm', 'ultra-brainstorm']);
 const CRUCIBLE = words(['redesign', 'architecture', 'migration', '설계', '재설계', '아키텍처']);
 const ALIASES = Object.freeze({
   viz: 'lit-scientific-visualization', plot: 'lit-scientific-visualization', ui: 'frontend-ui-ux', design: 'frontend-ui-ux',
@@ -130,14 +144,14 @@ export function planSkills(prompt) {
     const lead = LEADS.find(([pattern]) => pattern.test(rest))?.[1] ?? 'litwork';
     const plainText = PLAIN_TEXT_FILE.test(rest);
     const film = filmRequest(rest);
+    const made = hits(MAKE_VERBS, rest) > 0;
     let found = SKILL_TRIGGERS.filter((trigger) => (trigger.match ? trigger.match(rest) : hits(trigger.patterns, rest) > 0))
-      .filter((trigger) => !(trigger.office && plainText))
+      .filter((trigger) => !(trigger.office && plainText) && !(trigger.made && !made))
       .map(({ id }) => id);
     if (found.includes('lit-schematic')) found = found.filter((id) => id !== 'lit-diagram-drawer');
     if (film && hits(PPTX, rest) === hits(BARE_PRESENTATION, rest)) found = found.filter((id) => id !== 'lit-pptx');
     const crucible = hits(CRUCIBLE, rest) > 0 || found.length >= 3 ? ['lit-crucible'] : [];
-    ids = [lead, ...crucible, ...found];
-    if (READ_ONLY.has(lead)) ids = ids.filter((id) => READ_ONLY.has(id));
+    ids = ALONE.has(lead) ? [lead] : [lead, ...crucible, ...found];
   }
   ids = ids.filter((id, index) => ids.indexOf(id) === index);
   for (const id of ids.slice(1 + MAX_COMPANIONS)) cuts.push({ id, reason: `over ${MAX_COMPANIONS} companions` });
@@ -173,14 +187,23 @@ function writePlan(ledgerFile, plan) {
   renameSync(temporary, path);
 }
 
-/** The prompt hook: write this turn's plan, or remove the last one. Prints nothing. */
-export function recordSkillPlan({ ledgerFile, sessionId, prompt, runActive }) {
+// A record with no plan for this turn: it only keeps the skills this session has read.
+const noPlan = (sessionId, loaded) => ({ schema: SCHEMA, sessionId, skills: [], cuts: [], loaded, told: true, checked: true });
+
+/**
+ * The prompt hook: write this turn's plan, or drop the last one (keeping the session's loaded skills). `continues`
+ * is true when the prompt continues a running workflow row, so the `litwork` lead is already active. Prints nothing.
+ */
+export function recordSkillPlan({ ledgerFile, sessionId, prompt, runActive, continues = false }) {
+  const loaded = readPlan(ledgerFile, sessionId)?.loaded ?? [];
   const plan = runActive ? null : planSkills(prompt);
   if (plan === null) {
-    rmSync(planPath(ledgerFile), { force: true });
+    if (loaded.length > 0) writePlan(ledgerFile, noPlan(sessionId, loaded));
+    else rmSync(planPath(ledgerFile), { force: true });
     return null;
   }
-  writePlan(ledgerFile, { schema: SCHEMA, sessionId, ...plan, loaded: [], told: false, checked: false });
+  const active = continues && plan.skills[0].id === 'litwork' ? ['litwork'] : [];
+  writePlan(ledgerFile, { schema: SCHEMA, sessionId, ...plan, loaded, active, told: false, checked: false });
   return plan;
 }
 
@@ -191,7 +214,7 @@ function planLine(plan) {
 /** The first tool call of the turn: the plan line for `additionalContext`, once. */
 export function takeSkillPlanLine({ ledgerFile, sessionId }) {
   const plan = readPlan(ledgerFile, sessionId);
-  if (plan === null || plan.told) return null;
+  if (plan === null || plan.told || plan.skills.length === 0) return null;
   writePlan(ledgerFile, { ...plan, told: true });
   const moved = plan.skills.filter(({ moved }) => moved).map(({ id }) => `\`${id}:${id}\``);
   return [
@@ -213,22 +236,22 @@ function readPaths(event) {
   return [];
 }
 
-/** `PostToolUse`: a read of a planned skill's SKILL.md marks it loaded; a moved skill's note never does. */
+/** `PostToolUse`: a read of a skill's SKILL.md marks it loaded for this session; a moved skill's note never does. */
 export function noteSkillLoad({ ledgerFile, sessionId, event }) {
-  const plan = readPlan(ledgerFile, sessionId);
-  if (plan === null) return null;
+  const paths = readPaths(event);
+  if (paths.length === 0) return null;
+  const plan = readPlan(ledgerFile, sessionId) ?? noPlan(sessionId, []);
   const cwd = typeof event.cwd === 'string' && isAbsolute(event.cwd) ? event.cwd : event.workspaceRoot;
   const loaded = new Set(plan.loaded);
-  for (const raw of readPaths(event)) {
+  for (const raw of paths) {
     const id = SKILL_FILE.exec(raw)?.[1];
-    const skill = plan.skills.find((entry) => entry.id === id);
-    if (!skill || loaded.has(id)) continue;
+    if (!id || loaded.has(id)) continue;
     const path = resolve(cwd, raw);
-    if (skill.moved && (!existsSync(path) || isMovedNote(path, id))) continue;
+    if (movedSkill(id) && (!existsSync(path) || isMovedNote(path, id))) continue;
     loaded.add(id);
   }
   if (loaded.size === plan.loaded.length) return null;
-  writePlan(ledgerFile, { ...plan, loaded: [...loaded] });
+  writePlan(ledgerFile, { ...plan, loaded: [...loaded].slice(-MAX_LOADED) });
   return [...loaded];
 }
 
@@ -245,12 +268,13 @@ export function skillPlanTurnEnd({ ledgerFile, sessionId, event, records = [] })
   if (event.reason !== undefined && event.reason !== 'end_turn') return { block: false };
   if (event.subagentType !== undefined) return { block: false };
   const plan = readPlan(ledgerFile, sessionId);
-  if (plan === null || plan.checked) return { block: false };
+  if (plan === null || plan.checked || plan.skills.length === 0) return { block: false };
   if (endsOnQuestion(event, records)) return { block: false };
   const skipped = new Set(typeof event.lastAssistantMessage === 'string'
     ? [...event.lastAssistantMessage.matchAll(/^\s*SKIP ([a-z0-9][a-z0-9-]*):/gmu)].map((found) => found[1])
     : []);
-  const missing = plan.skills.filter(({ id }) => !plan.loaded.includes(id) && !skipped.has(id));
+  const active = Array.isArray(plan.active) ? plan.active : [];
+  const missing = plan.skills.filter(({ id }) => !plan.loaded.includes(id) && !active.includes(id) && !skipped.has(id));
   // The check is spent before it blocks, so a failed write can never turn it into a loop.
   writePlan(ledgerFile, { ...plan, checked: true });
   if (missing.length === 0) return { block: false };

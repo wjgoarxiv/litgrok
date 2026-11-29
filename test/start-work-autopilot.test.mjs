@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -975,6 +975,33 @@ test('B7 a read with git -C outside the granted folders is refused and never par
   assert.equal(run(fx).parked.length, 0);
 });
 
+test('B7 git -C and plain reads follow a link before `..`, as the OS does', (t) => {
+  const fx = project(t);
+  // `sub/up/..` reads as the project's sub on paper, but chdir and open follow the link into another repository first.
+  const other = join(fx.base, 'other');
+  mkdirSync(join(other, 'deep'), { recursive: true });
+  spawnSync('git', ['init', '-q'], { cwd: other });
+  writeFileSync(join(other, 'x'), 'x\n');
+  mkdirSync(join(fx.root, 'sub'));
+  writeFileSync(join(fx.root, 'sub', 'x'), 'x\n');
+  symlinkSync(join(other, 'deep'), join(fx.root, 'sub', 'up'));
+  for (const command of ['git -C sub/up/.. log', 'git -C sub/up/.. grep -e x', 'git -C sub/up/.. status', 'git -C sub/up/.. show HEAD:f', 'git -C sub -C up/.. log']) {
+    const verdict = classifyCommand(command, ctx(fx));
+    assert.equal(verdict.decision, 'refuse', `${command}: ${JSON.stringify(verdict)}`);
+    assert.match(verdict.reason, /reads outside the granted folders/u, command);
+  }
+  const missing = classifyCommand('git -C sub/missing/.. log', ctx(fx));
+  assert.equal(missing.decision === 'park' && missing.tier, 'X', `an unresolvable -C is not a read: ${JSON.stringify(missing)}`);
+  for (const command of ['cat sub/up/../x', 'head -1 sub/up/../x', 'grep -n x sub/up/../x']) {
+    const verdict = classifyCommand(command, ctx(fx));
+    assert.notEqual(verdict.decision, 'allow', `${command}: ${JSON.stringify(verdict)}`);
+  }
+  for (const command of ['git -C sub log', 'git -C src log -1', 'cat sub/x', 'cat sub/../src/a.mjs']) {
+    const verdict = classifyCommand(command, ctx(fx));
+    assert.equal(verdict.decision, 'allow', `${command}: ${JSON.stringify(verdict)}`);
+  }
+});
+
 test('B7 forms that are not plain reads stay parked: writes, programs, browsers and methods other than GET', (t) => {
   const fx = project(t);
   for (const command of ['gh api -X POST repos/o/r/issues', 'gh api -XPOST repos/o/r/issues', 'gh api --method=DELETE repos/o/r', 'gh api -X get repos/o/r', 'gh api repos/x -f a=b',
@@ -1047,6 +1074,8 @@ test('S-A4-01 and S-A4-04 a run charter lets the run commit named files on its b
   const fx = charterProject(t);
   const result = shell(fx, 'git add f.txt && git commit -m "add f"');
   assert.equal(result.status, 0, result.stdout);
+  // In the project's own repository `-a` stays granted; only a repository outside the project parks it (B4).
+  assert.equal(shell(fx, 'git commit -a -m "all"').status, 0);
   assert.equal(run(fx).parked.length, 0);
   assert.match(stop(fx).json.reason, /Run charter: commits are allowed on feat\/qa in `[^`]+` \(named files only, never push\)/u);
   assert.doesNotMatch(stop(fx, { stopHookActive: true }).json?.reason ?? '', /Run charter:/u);
@@ -1145,7 +1174,7 @@ test('B4 charter outside the project: git -C <repo> add and commit and a cd into
   const fx = outsideCharter(t);
   const { skills, temp } = fx;
   for (const command of [`git -C ${skills} add a.txt`, `git -C ${skills} commit -m step`, `git -C ${skills} commit -F ${skills}/msg.txt`, `git -C ${skills} commit -F msg.txt`,
-    `git -C ${skills} commit -a -m step`, `git -C ${skills} commit -F ${temp}/msg.txt`, `git -C ${skills} add a.txt && git -C ${skills} commit -m step`,
+    `git -C ${skills} commit -F ${temp}/msg.txt`, `git -C ${skills} add a.txt && git -C ${skills} commit -m step`,
     `git -C ${skills}/sub add b.txt`, `git -C ${skills}/sub commit -m step`, `cd ${skills} && git add a.txt`, `cd ${skills} && git add a.txt && git commit -F msg.txt`,
     `cd ${skills} && git commit -F ${temp}/msg.txt`, `cd ${skills}/sub && git add b.txt && git commit -m step`]) {
     const verdict = classifyCommand(command, fx.c());
@@ -1176,7 +1205,7 @@ test('B4 charter outside the project: another repository, a second -C, global fl
   const fx = outsideCharter(t);
   const { skills, third, nested } = fx;
   const commit = ['commit --amend -m x', 'commit --no-verify -m x', 'commit -n -m x', 'commit --allow-empty -m x', 'commit -s -m x', 'commit -C HEAD', 'commit --reuse-message=HEAD',
-    'commit', 'commit -m x -- a.txt', 'commit --file=msg.txt', 'commit -Fmsg.txt'];
+    'commit', 'commit -m x -- a.txt', 'commit --file=msg.txt', 'commit -Fmsg.txt', 'commit -a -m x', 'commit --all -m x', 'commit -q -a -m x'];
   const add = ['add -A', 'add -u', 'add --all', 'add .', 'add ./', 'add sub', "add ':/'", "add ':(top)a.txt'", "add ':!x'", 'add -- -A', "add ''", 'add missing.txt',
     'add nested/a.txt'];
   const other = [GIT_PUSH.slice(4), `${GIT_PUSH.slice(4)} origin run-branch`, `${GIT_TAG.slice(4)} v1`, 'reset --hard', 'checkout -b x', 'config user.name x', 'stash', 'rebase main',
@@ -1635,6 +1664,27 @@ test('B8 park, refuse, held-cap and parking-full reasons open with the same on-p
   full.nextId = 33;
   writeRun(fx.root, full);
   opensOnPurpose(shell(fx, 'touch one-more.txt'), 'parking full');
+});
+
+test('B8 the 4 KB refusal, a repeat park, an edit refusal, one command per call and a full or unreadable state open with the same line', (t) => {
+  const fx = project(t);
+  start(fx);
+  opensOnPurpose(shell(fx, `${GIT_PUSH} origin ${'a'.repeat(5000)}`), '4 KB');
+  shell(fx, `${GIT_PUSH} origin feat/qa`);
+  opensOnPurpose(shell(fx, `${GIT_PUSH} origin feat/qa`), 'already parked');
+  opensOnPurpose(hook(fx, 'pre-tool-use', { hookEventName: 'PreToolUse', toolName: 'search_replace', toolInput: { file_path: '.git/config', new_string: 'x' } }), 'edit');
+  opensOnPurpose(shell(fx, 'node check.mjs; echo "exit=$?"'), 'one command per call');
+  // A run state that cannot be written: the folder takes no new file, so the next park is not stored.
+  const folder = join(fx.root, '.grok', 'litgrok', 'start-work');
+  chmodSync(folder, 0o500);
+  try {
+    opensOnPurpose(shell(fx, 'touch full.txt'), 'state full');
+  } finally {
+    chmodSync(folder, 0o700);
+  }
+  writeFileSync(statePath(fx.root), '{"schema":');
+  opensOnPurpose(shell(fx, 'cat ok.mjs'), 'state unreadable');
+  opensOnPurpose(hook(fx, 'pre-tool-use', { hookEventName: 'PreToolUse', toolName: 'search_replace', toolInput: { file_path: 'ok.mjs', new_string: 'x' } }), 'edit, state unreadable');
 });
 
 test('B8 a guard error during a run opens with the on-purpose line, not "could not check this call"', (t) => {

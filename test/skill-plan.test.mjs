@@ -52,11 +52,11 @@ test('lit-crucible joins large or risky design asks in English and Korean, never
   for (const cue of ['redesign', 'architecture', 'migration', '설계', '재설계', 'three or more deliverables']) assert.ok(text.includes(cue), cue);
 });
 
-test('read-only primaries take only read-only companions, and those skills never set a goal', () => {
+test('planning and read-only primaries plan alone, and the read-only skills never set a goal', () => {
   const text = section();
-  const list = /Read-only leads \(([^)]+)\)/u.exec(text)[1].split(/,\s*/u);
-  assert.deepEqual(list, ['lit-adhd', 'review-work', 'litresearch', 'lit-brainstorm', 'ultra-brainstorm']);
-  for (const id of list) assert.match(readFileSync(join(root, '.grok', 'skills', id, 'SKILL.md'), 'utf8'), /^goal: never$/mu, id);
+  const list = /Planning and read-only leads \(([^)]+)\) plan alone\./u.exec(text)[1].split(/,\s*/u);
+  assert.deepEqual(list, ['lit-plan', 'start-work', 'lit-adhd', 'review-work', 'litresearch', 'lit-brainstorm', 'ultra-brainstorm']);
+  for (const id of list.slice(2)) assert.match(readFileSync(join(root, '.grok', 'skills', id, 'SKILL.md'), 'utf8'), /^goal: never$/mu, id);
 });
 
 test('an extension skill is offered only when listed, otherwise with its real install line', () => {
