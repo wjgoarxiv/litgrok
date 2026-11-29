@@ -87,8 +87,12 @@ Your next move: <fill — e.g. approve, or ask for a high-accuracy review>. Full
 > Target 5-8 todos per wave. Fewer than 3 (except the final wave) means you under-split.
 
 ### Dependency matrix
-| Todo | Depends on | Blocks | Can parallelize with |
-| --- | --- | --- | --- |
+<!-- One line per row; a range such as "1 to 4" counts. Two rows with the same "Same lane as" never run together. -->
+| Row | Needs first | Same lane as | Runs with | Who else must act |
+| --- | --- | --- | --- | --- |
+
+Orchestration: single lane
+<!-- Keep the line above while the main session runs every row (a row the user answers counts as the main session's). When any row goes to a spawn_subagent child, a workflow run, lit-team or a herdr pane, replace it with a "## Orchestration" section holding ### Executors (table: Row | Executor | Why | Fallback), ### Isolation, ### Concurrency, ### Hand-back, ### Watchdog, ### Courier rows ("none" or table: Row | Question | Answer file | Default) and ### Guard notes. -->
 
 ## Todos
 > Implementation + Test = ONE todo. Never separate them.
@@ -193,7 +197,189 @@ export function checkPlanStructure(text, projectRoot = null) {
     for (const entry of uncoveredScopePaths(visibleLines, projectRoot)) problems.push(describeScopePath(entry));
   }
 
+  problems.push(...checkPlanOrchestration(visibleLines, numbers.map(String)));
+
   return { ok: problems.length === 0, problems };
+}
+
+// Orchestration: a plan that hands a row to anyone but the main session says, before the run,
+// what each row waits for, who runs it, where, and how its result comes back. Rows that only
+// share a wave are not handed to anyone, and neither is a row the user answers. A plan with no
+// delegation is not checked at all, so every older plan passes as it did; start-work never runs
+// this check.
+export const SINGLE_LANE_LINE = 'Orchestration: single lane';
+export const MATRIX_COLUMNS = ['Row', 'Needs first', 'Same lane as', 'Runs with', 'Who else must act'];
+export const EXECUTOR_COLUMNS = ['Row', 'Executor', 'Why', 'Fallback'];
+export const COURIER_COLUMNS = ['Row', 'Question', 'Answer file', 'Default'];
+export const ORCHESTRATION_PARTS = ['Executors', 'Isolation', 'Concurrency', 'Hand-back', 'Watchdog', 'Courier rows', 'Guard notes'];
+
+// Who can run a row in Grok Build. `delegate` rows need a fallback; `needs` is what the line must say.
+const GROK_EXECUTORS = [
+  { name: 'main session', pattern: /^(?:the )?main session\b/iu, delegate: false },
+  { name: 'spawn_subagent child', pattern: /spawn_subagent|\bsubagent\b|\.grok\/agents\/|^`?(?:general-purpose|explore|plan)`? (?:child|subagent)\b/iu, delegate: true },
+  { name: 'workflow run', pattern: /^(?:one |a )?`?workflow`?\b/iu, delegate: true, needs: [/user's own word/iu, "must say it runs only on the user's own word"] },
+  { name: 'lit-team', pattern: /^`?lit[- ]team`?\b/iu, delegate: true },
+  { name: 'herdr pane', pattern: /^(?:a |one )?herdr pane\b/iu, delegate: true, needs: [/HERDR_ENV=1/u, 'must say it applies only when HERDR_ENV=1'] },
+  { name: 'the user', pattern: /^(?:the )?(?:user|maintainer)\b/iu, delegate: false },
+];
+const EXECUTOR_NAMES = GROK_EXECUTORS.map(({ name }) => name).join(', ');
+const DELEGATE_WORD = /spawn_subagent|\bsubagents?\b|\bworkflow\b|\blit[- ]team\b|\bherdr\b|\.grok\/agents\//iu;
+const MAX_ROW_SPAN = 200;
+
+const plainCell = (cell) => cell.replace(/\([^)]*\)/gu, '').trim();
+const isEmptyCell = (cell) => /^(?:|-|—|none|n\/a|no)$/iu.test(plainCell(cell));
+const tableCells = (line) => line.trim().replace(/^\|/u, '').replace(/\|$/u, '').split('|').map((cell) => cell.trim());
+const isTableLine = (line) => /^\s*\|.*\|\s*$/u.test(line);
+const isTableRule = (line) => /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/u.test(line);
+
+// The lines under a `##` or `###` heading, up to the next heading of the same or a higher level.
+function sectionBody(lines, title, from = 0) {
+  const heading = new RegExp(`^(#{2,3}) ${title.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}\\s*$`, 'u');
+  const start = lines.findIndex((line, index) => index >= from && heading.test(line));
+  if (start === -1) return null;
+  const depth = heading.exec(lines[start])[1].length;
+  const body = [];
+  for (const line of lines.slice(start + 1)) {
+    const next = /^(#+) /u.exec(line);
+    if (next && next[1].length <= depth) break;
+    body.push(line);
+  }
+  return body;
+}
+
+function firstTable(lines) {
+  const at = lines.findIndex(isTableLine);
+  if (at === -1) return null;
+  const header = tableCells(lines[at]);
+  const rows = [];
+  for (const line of lines.slice(at + 1)) {
+    if (!isTableLine(line)) break;
+    if (isTableRule(line)) continue;
+    const values = tableCells(line);
+    rows.push(Object.fromEntries(header.map((name, index) => [name, values[index] ?? ''])));
+  }
+  return { header, rows };
+}
+
+// "1", "F1", "2, 3", "rows 4 to 6", "1-3" and "F1–F4" name rows; a range wider than any plan names none.
+export function rowIds(cell) {
+  const ids = new Set();
+  for (const raw of plainCell(cell).split(/,|\band\b/u)) {
+    const part = raw.trim().replace(/^rows?\s+/iu, '');
+    const range = /^(F?)(\d+)\s*(?:to|-|–)\s*F?(\d+)$/iu.exec(part);
+    if (range) {
+      const [first, last] = [Number(range[2]), Number(range[3])];
+      if (last >= first && last - first <= MAX_ROW_SPAN) for (let n = first; n <= last; n += 1) ids.add(`${range[1].toUpperCase()}${n}`);
+    } else if (/^F?\d+$/iu.test(part)) ids.add(part.toUpperCase());
+  }
+  return [...ids];
+}
+
+export function planDelegates(lines) {
+  if (lines.some((line) => /^## Orchestration\s*$/u.test(line))) return true;
+  return lines.filter((line) => /^\s+Parallelization:/u.test(line)).some((line) => DELEGATE_WORD.test(line));
+}
+
+function checkPlanOrchestration(visibleLines, planRows) {
+  const lines = visibleLines.map(({ line }) => line);
+  const problems = [];
+  const singleLane = lines.some((line) => line.trim() === SINGLE_LANE_LINE);
+  const sectionAt = lines.findIndex((line) => /^## Orchestration\s*$/u.test(line));
+  const delegates = planDelegates(lines);
+  const parts = ORCHESTRATION_PARTS.map((part) => `### ${part}`).join(', ');
+
+  if (singleLane) {
+    if (sectionAt !== -1) problems.push(`orchestration: the plan says "${SINGLE_LANE_LINE}" and has a ## Orchestration section; delete one of them`);
+    else if (delegates) problems.push(`orchestration: the plan says "${SINGLE_LANE_LINE}" but a Parallelization line hands a row to someone else; replace the line with a ## Orchestration section (${parts})`);
+    return problems;
+  }
+  if (!delegates) return problems;
+
+  // The skeleton leaves an empty matrix under "## Execution strategy"; the first matrix with rows counts.
+  const matrix = lines
+    .flatMap((line, index) => (/^#{2,3} Dependency matrix\s*$/u.test(line) ? [firstTable(sectionBody(lines, 'Dependency matrix', index))] : []))
+    .find((table) => table && table.rows.length > 0);
+  if (!matrix) {
+    problems.push(`orchestration: missing "Dependency matrix" table; fill the one under "### Dependency matrix" with the columns ${MATRIX_COLUMNS.join(' | ')}`);
+  } else {
+    const missing = MATRIX_COLUMNS.filter((column) => !matrix.header.includes(column));
+    if (missing.length > 0) problems.push(`orchestration: the dependency matrix lacks the column(s) ${missing.join(', ')}; its header is ${MATRIX_COLUMNS.join(' | ')}`);
+    else {
+      const lanes = new Map();
+      for (const row of matrix.rows) for (const id of rowIds(row.Row)) lanes.set(id, row);
+      const absent = planRows.filter((id) => !lanes.has(id));
+      if (absent.length > 0) problems.push(`orchestration: the dependency matrix has no line for row(s) ${absent.join(', ')}; add one per row (a range such as "1 to 4" counts)`);
+      const reported = new Set();
+      for (const [id, row] of lanes) {
+        if (isEmptyCell(row['Same lane as'])) continue;
+        const lane = plainCell(row['Same lane as']).toLowerCase();
+        for (const other of rowIds(row['Runs with'])) {
+          const peer = lanes.get(other);
+          const pair = [id, other].sort().join(' and ');
+          if (!peer || other === id || reported.has(pair) || plainCell(peer['Same lane as']).toLowerCase() !== lane) continue;
+          reported.add(pair);
+          problems.push(`orchestration: rows ${pair} are set to run together but share the lane "${plainCell(row['Same lane as'])}"; one writer per checkout, so set "Runs with" to none or give one row its own lane`);
+        }
+      }
+    }
+  }
+
+  if (sectionAt === -1) {
+    problems.push(`orchestration: missing section: ## Orchestration; a row is handed to someone besides the main session, so add the section with ${parts}, or write "${SINGLE_LANE_LINE}" if the main session runs every row`);
+    return problems;
+  }
+  const section = sectionBody(lines, 'Orchestration', sectionAt);
+  const part = (title) => sectionBody(section, title);
+  for (const title of ORCHESTRATION_PARTS) {
+    const body = part(title);
+    if (!body) problems.push(`orchestration: missing part: ### ${title}; add it under ## Orchestration (write "none" when nothing applies)`);
+    else if (!body.some((line) => line.trim() !== '')) problems.push(`orchestration: part ### ${title} is empty; write what applies, or "none"`);
+  }
+
+  const executorsBody = part('Executors');
+  const executors = executorsBody && firstTable(executorsBody);
+  if (executorsBody && (!executors || executors.rows.length === 0)) {
+    problems.push(`orchestration: ### Executors needs a table with the columns ${EXECUTOR_COLUMNS.join(' | ')}`);
+  } else if (executors) {
+    const missing = EXECUTOR_COLUMNS.filter((column) => !executors.header.includes(column));
+    if (missing.length > 0) problems.push(`orchestration: the executors table lacks the column(s) ${missing.join(', ')}; its header is ${EXECUTOR_COLUMNS.join(' | ')}`);
+    else {
+      const named = new Set(executors.rows.flatMap((row) => rowIds(row.Row)));
+      const absent = planRows.filter((id) => !named.has(id));
+      if (absent.length > 0) problems.push(`orchestration: ### Executors names no executor for row(s) ${absent.join(', ')}; add a line for each`);
+      for (const row of executors.rows) {
+        const label = plainCell(row.Row) || '?';
+        const kind = GROK_EXECUTORS.find(({ pattern }) => pattern.test(row.Executor));
+        if (!kind) {
+          problems.push(`orchestration: row ${label} names the executor "${row.Executor}", which Grok Build does not have; use one of: ${EXECUTOR_NAMES}`);
+          continue;
+        }
+        if (isEmptyCell(row.Why)) problems.push(`orchestration: row ${label} gives no reason for its executor; fill "Why"`);
+        if (kind.delegate && isEmptyCell(row.Fallback)) {
+          problems.push(`orchestration: row ${label} is handed to a ${kind.name} with no fallback; name who takes it over (${EXECUTOR_NAMES})`);
+        } else if (kind.delegate && !GROK_EXECUTORS.some(({ pattern }) => pattern.test(row.Fallback))) {
+          problems.push(`orchestration: row ${label} falls back to "${row.Fallback}", which is not a Grok Build executor; start it with one of: ${EXECUTOR_NAMES}`);
+        }
+        if (kind.needs && !kind.needs[0].test(`${row.Executor} ${row.Why}`)) problems.push(`orchestration: row ${label} uses a ${kind.name}; its line ${kind.needs[1]}`);
+      }
+    }
+  }
+
+  const courier = part('Courier rows');
+  const firstLine = courier?.find((line) => line.trim() !== '');
+  if (firstLine && !/^\s*none\b/iu.test(firstLine)) {
+    const table = firstTable(courier);
+    const missing = table ? COURIER_COLUMNS.filter((column) => !table.header.includes(column)) : COURIER_COLUMNS;
+    if (!table || table.rows.length === 0 || missing.length > 0) {
+      problems.push(`orchestration: ### Courier rows is "none" or a table with at least the columns ${COURIER_COLUMNS.join(' | ')}`);
+    } else {
+      for (const row of table.rows) {
+        const empty = COURIER_COLUMNS.filter((column) => column !== 'Row' && isEmptyCell(row[column]));
+        if (empty.length > 0) problems.push(`orchestration: courier row ${plainCell(row.Row) || '?'} lacks ${empty.join(', ')}; a courier row names its question, the file the answer goes to, and what happens with no answer`);
+      }
+    }
+  }
+  return problems;
 }
 
 function refuseSymlink(path, label) {

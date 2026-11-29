@@ -88,4 +88,22 @@ approval_state: approved
 
 A todo may name an absolute path outside the project only when a column-zero line of the form `Scope roots: <path> (<actions>)` covers it, for example `Scope roots: /srv/shared/fixtures (read)`. `<path>` is an existing folder and `<actions>` is a comma list such as `read`, `write` or `execute`; ask the user for anything beyond `read`. `node scripts/scaffold-plan.mjs --check plans/<slug>.md` lists every uncovered outside folder with the exact line to paste, and the Stop plan gate blocks a plan written this turn on the same finding (within its two-block cap). Paths inside fenced blocks and commands quoted in inline code (a span holding a space) do not count; a span that is one path does. When the nearest existing folder is the filesystem root, a top-level folder or the home folder, the check names a problem instead of a line: pick a narrower folder.
 
+### Orchestration
+
+A plan states who runs each row before the run starts. It is delegating when it has a `## Orchestration` section or a row's `Parallelization:` line hands the row to a `spawn_subagent` child, a `workflow` run, `lit-team` or a herdr pane. Rows that share a wave stay with the main session, which may run them one after another, and so does a row the user answers. A plan the main session runs alone keeps the skeleton's single line `Orchestration: single lane`. The check applies only to delegating plans and single-lane lines, so a plan written before this rule passes as it did, and `start-work` starts it as before.
+
+A delegating plan carries two parts:
+
+- The `Dependency matrix` table (under `### Dependency matrix` in the execution strategy, or its own `## Dependency matrix`) with the columns `Row | Needs first | Same lane as | Runs with | Who else must act` and a line for every row. A `Row` cell may name a list or a range (`2, 3`, `rows 4 to 6`, `F1–F4`); a range wider than 200 rows is ignored. Two rows with the same `Same lane as` value (one checkout, one real host) run one after the other.
+- A `## Orchestration` section with seven `###` parts, each with content (`none` is an answer):
+  - `Executors`: a table `Row | Executor | Why | Fallback` covering every row. The executors Grok Build has are the main session; a `spawn_subagent` child (general-purpose, explore, plan or a `.grok/agents/<name>.md` definition; depth one, so the child runs its row itself); one `workflow` run, whose line says it runs only on the user's own word; `lit-team`; a herdr pane, whose line says it applies only when `HERDR_ENV=1`; and the user. Every row handed to a child, a workflow, `lit-team` or a pane names a fallback that is itself one of these executors, usually the main session.
+  - `Isolation`: which checkout or worktree each lane writes, and which paths stay off limits.
+  - `Concurrency`: what may run at the same time; one test suite per checkout at a time.
+  - `Hand-back`: how each result returns (a child's summary through `get_command_or_subagent_output`, a file path) and where the main session saves it.
+  - `Watchdog`: how long a quiet member waits, the one `resume_from` nudge, and who takes the row over.
+  - `Courier rows`: `none`, or a table with at least `Row | Question | Answer file | Default` (add `Where to ask` and `Meanwhile` when they help) for a row that waits on someone outside the session; the default is what happens when nobody answers.
+  - `Guard notes`: what every member is forbidden to do (commit, push, print the environment) and which rows need the user.
+
+`node scripts/scaffold-plan.mjs --check plans/<slug>.md` prints one line per gap, naming the missing part and the fix.
+
 Before presenting the plan, check that each referenced path exists or is explicitly marked to be created, each command has a working directory, each count has a source, and each real-surface probe avoids external side effects. The plan subagent has no shell and no edits, so its claims must come from supplied evidence or read/list/search inspection rather than invented command output.

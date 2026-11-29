@@ -46,6 +46,8 @@ node .grok/skills/lit-plan/scripts/scaffold-plan.mjs <slug>
 
 The slug is lowercase kebab-case. A rerun over an existing file is a no-op, so a resumed session never clobbers appended tasks. Append every task as a column-zero `- [ ] N. <title>` row under `## Todos`; an indented row is invisible to `start-work`. Fill `## TL;DR (For humans)` last, then run `--check`. The package `Stop` hook blocks the end of a planning turn — plan permission mode, or a turn whose prompt invoked `lit-plan` — that has no `plans/*.md` written this turn or whose newest plan has zero task rows; the block reason names this script. The hook blocks at most twice per session and then passes with a warning.
 
+Say who runs each row. While the main session runs them all, keep the skeleton's `Orchestration: single lane` line; rows that share a wave, or a row the user answers, are still single lane. When a row goes to a `spawn_subagent` child, a `workflow` run (only on the user's own word), `lit-team` or a herdr pane (only when `HERDR_ENV=1`), fill the `Dependency matrix` and replace that line with a `## Orchestration` section of seven parts; `references/plan-schema.md` ("Orchestration") has the shape, and `--check` names any missing part.
+
 ## Goal at approval
 
 Fill the plan's `## Done when` block with one command that exits 0 only when the work is done, as `- check: \`<command>\``: a test runner (`npm test`, `node --test …`, `pytest …`, `cargo test`, `go test …`, `make test|check|verify`) or one `scripts/<name>.sh` the plan creates. Then run, from the project root:
