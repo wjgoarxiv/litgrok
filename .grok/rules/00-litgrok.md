@@ -222,7 +222,7 @@ These rows are prompt guidance, not a router: old slash routes are not guarantee
 
 `review-plan <plan>`, `/review-plan`, `lit plan review` and `lit 계획 리뷰` as a prompt's first words are entries, not old names: load `review-work` in plan review, as `lit review plan` does.
 
-<!-- litfamily:litgrok:start v=1.0.48 pre=0a -->
+<!-- litfamily:litgrok:start v=1.0.49 pre=0a -->
 ## LitGrok ground rules
 
 Grok Build reads this file on every turn. These lines are the working agreement. The sections above still choose the skill.

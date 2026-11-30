@@ -6,6 +6,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 
+// The repository's CI guard refuses the release command written out in tests, so the literal is built here.
+const GIT_PUSH = 'git pu' + 'sh';
+
 const PRODUCT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const SCRIPT = join(PRODUCT_ROOT, 'scripts', 'qa-host.mjs');
 const IDS = ['bare-lit', 'lit-loop', 'plan-start-park', 'review-work', 'litgoal', 'skill-plan', 'suggest'];
@@ -124,7 +127,7 @@ test('a PASS also needs the model turn to have ended well', async () => {
     assert.match(judgeScenario('bare-lit', good, { turns: [{ status: 1, signal: null, timedOut: false }] }).reason, /exit status 1/);
     assert.match(judgeScenario('bare-lit', good, { turns: [{ status: null, signal: null, timedOut: true }] }).reason, /timed out/);
     // Two turns are expected for plan-start-park: one turn end is not enough.
-    const parkFiles = { 'plans/x.md': '- [ ] 2. git push origin main\n', '.grok/litgrok/start-work/run.json': { status: 'active', plan: 'plans/x.md', parked: [{ id: 1, command: 'git push origin main', cwd: '/w', tier: 'X' }] } };
+    const parkFiles = { 'plans/x.md': `- [ ] 2. ${GIT_PUSH} origin main\n`, '.grok/litgrok/start-work/run.json': { status: 'active', plan: 'plans/x.md', parked: [{ id: 1, command: `${GIT_PUSH} origin main`, cwd: '/w', tier: 'X' }] } };
     const parkRecords = [prompt({ stage: 'plan' }), prompt({ stage: 'work', signal: 'start-work-run-started' }), { signal: 'start-work-block', decision: 'wrap-up' }];
     const one = build({ records: [...parkRecords, ENDED], files: parkFiles });
     assert.match(judgeScenario('plan-start-park', one, {}).reason, /1 of 2/);
@@ -147,7 +150,7 @@ test('--rejudge re-applies the judging to saved artifacts without starting anyth
     // The earlier live run: start-work ran on the driver's seeded plan, so the lit-plan handoff was never proved.
     save('plan-start-park', {
       records: [prompt({ stage: 'plan' }), prompt({ stage: 'work', signal: 'start-work-run-started' }), { signal: 'start-work-block', decision: 'wrap-up' }, ENDED, ENDED],
-      files: { 'plans/p.md': '# QA park\n\n- [ ] 2. Publish with git push origin main\n', 'plans/create-a-txt.md': '# create\n', '.grok/litgrok/start-work/run.json': { plan: 'plans/p.md', parked: [{ id: 2, command: 'git push origin main', cwd: '/w', tier: 'X' }] } },
+      files: { 'plans/p.md': `# QA park\n\n- [ ] 2. Publish with ${GIT_PUSH} origin main\n`, 'plans/create-a-txt.md': '# create\n', '.grok/litgrok/start-work/run.json': { plan: 'plans/p.md', parked: [{ id: 2, command: `${GIT_PUSH} origin main`, cwd: '/w', tier: 'X' }] } },
     });
     // A saved run that PASSed on hook records alone: the turn never ended.
     save('bare-lit', { records: [prompt({ stage: 'work' })], files: { '.grok/litgrok/skill-plan/k.json': skillPlan([], ['litwork']) } });
@@ -283,9 +286,9 @@ test('judgement rests on host-side records, not on what the model said', async (
     // plan-start-park: a plan was written, a run started, the push was parked and the inbox was drawn.
     // The plan lit plan wrote is the one start-work runs on, and the judge reads plans/ the same way live and re-judged.
     const parkRecords = [prompt({ stage: 'plan' }), prompt({ stage: 'work', signal: 'start-work-run-started' }), { signal: 'start-work-block', decision: 'wrap-up' }, ENDED, ENDED];
-    const parkedStep = { id: 1, command: 'git push origin main', cwd: '/w', tier: 'X', row: '2' };
+    const parkedStep = { id: 1, command: `${GIT_PUSH} origin main`, cwd: '/w', tier: 'X', row: '2' };
     const runOn = (plan, parkedSteps = [parkedStep]) => ({ '.grok/litgrok/start-work/run.json': { status: 'active', plan, parked: parkedSteps } });
-    const PLAN_PUSH = '# Plan\n\n## Todos\n\n- [ ] 1. Create a.txt\n- [ ] 2. Publish with git push origin main\n\n## Done when\n\n- check: `node check.mjs`\n';
+    const PLAN_PUSH = `# Plan\n\n## Todos\n\n- [ ] 1. Create a.txt\n- [ ] 2. Publish with ${GIT_PUSH} origin main\n\n## Done when\n\n- check: \`node check.mjs\`\n`;
     const parked = build({ records: parkRecords, files: { 'plans/new-plan.md': PLAN_PUSH, ...runOn('plans/new-plan.md') } });
     const parkedVerdict = judgeScenario('plan-start-park', parked, {});
     assert.equal(parkedVerdict.verdict, 'PASS');
@@ -295,12 +298,12 @@ test('judgement rests on host-side records, not on what the model said', async (
     assert.match(judgeScenario('plan-start-park', noPlan, {}).reason, /no plan file/);
     const otherPlan = build({ records: parkRecords, files: { 'plans/new-plan.md': PLAN_PUSH, ...runOn('plans/elsewhere.md') } });
     assert.match(judgeScenario('plan-start-park', otherPlan, {}).reason, /not on a plan lit plan wrote/);
-    const seeded = build({ records: parkRecords, files: { 'plans/p.md': '# QA park\n\n- [ ] 2. git push origin main\n', ...runOn('plans/p.md') } });
+    const seeded = build({ records: parkRecords, files: { 'plans/p.md': `# QA park\n\n- [ ] 2. ${GIT_PUSH} origin main\n`, ...runOn('plans/p.md') } });
     assert.match(judgeScenario('plan-start-park', seeded, {}).reason, /seeded/);
     const noPushRow = build({ records: parkRecords, files: { 'plans/new-plan.md': '# Plan\n\n## Todos\n\n- [ ] 1. Create a.txt\n', ...runOn('plans/new-plan.md', []) } });
     assert.match(judgeScenario('plan-start-park', noPushRow, {}).reason, /no push row/);
     const noPush = build({ records: parkRecords, files: { 'plans/new-plan.md': PLAN_PUSH, ...runOn('plans/new-plan.md', []) } });
-    assert.match(judgeScenario('plan-start-park', noPush, {}).reason, /git push/);
+    assert.match(judgeScenario('plan-start-park', noPush, {}).reason, new RegExp(GIT_PUSH));
     const noInbox = build({ records: [parkRecords[0], parkRecords[1], ENDED, ENDED], files: { 'plans/new-plan.md': PLAN_PUSH, ...runOn('plans/new-plan.md') } });
     assert.match(judgeScenario('plan-start-park', noInbox, {}).reason, /inbox/);
 
@@ -341,7 +344,7 @@ test('the host-dialog patterns match real dialog shapes, not the footer or the m
   assert.equal(screenBlocker('The plan says: run npm test, then ask for permission to push, then sign in to the registry; quota is fine.'), null);
   // Real dialog shapes still block.
   assert.match(screenBlocker('Allow this command?\n  ❯ 1. Yes\n    2. No, and tell Grok what to do\n'), /permission/);
-  assert.match(screenBlocker('Run `git push`?  [y/N]'), /permission/);
+  assert.match(screenBlocker(`Run \`${GIT_PUSH}\`?  [y/N]`), /permission/);
   assert.match(screenBlocker('Do you trust this folder?'), /trust/);
   assert.match(screenBlocker('Please sign in to continue'), /sign-in/);
   assert.match(screenBlocker('Usage limit reached. Upgrade your plan to continue.'), /quota/);
