@@ -45,6 +45,33 @@ test('LitGrok detector retains caption, quote, code, internal-path, and mixed-la
   assert.equal(scanText('I hope this helps — 한국어 설명도 있습니다.', rules, 'mixed.md').length > 0, true);
 });
 
+test('the internal-path skip reads the path from the project root down, not the absolute path above it', (t) => {
+  const rules = parseRules(readFileSync(join(SKILL, 'rules.json'), 'utf8'));
+  const text = 'I hope this helps — 한국어 설명도 있습니다.';
+  const holder = mkdtempSync(join(tmpdir(), 'litgrok-internal-path-'));
+  t.after(() => rmSync(holder, { recursive: true, force: true }));
+  // A project that merely lives under folders named like internal ones: plans, a dot scratch folder, evidence.
+  const project = join(holder, 'plans', '.litscratch', 'evidence', 'proj');
+  for (const folder of ['.git', 'docs', 'plans', '.grok/litgrok']) mkdirSync(join(project, folder), { recursive: true });
+  const hits = (file) => scanText(text, rules, file).length;
+  assert.ok(hits(join(project, 'docs', 'report.md')) > 0, 'a project under internal-looking folders is scanned');
+  assert.ok(hits(join(project, 'README.md')) > 0, 'a file at the project root is scanned');
+  assert.equal(hits(join(project, 'plans', 'notes.md')), 0, 'the project own plans folder stays skipped');
+  assert.equal(hits(join(project, '.grok', 'litgrok', 'state.md')), 0, 'the project own state folder stays skipped');
+  assert.equal(hits(join(project, 'HANDOFF.md')), 0, 'a handoff file stays skipped');
+  // A worktree keeps `.git` as a file, which is a project root too.
+  const worktree = join(holder, 'evidence', 'wt');
+  mkdirSync(join(worktree, 'docs'), { recursive: true });
+  writeFileSync(join(worktree, '.git'), 'gitdir: ../elsewhere\n');
+  assert.ok(hits(join(worktree, 'docs', 'report.md')) > 0, 'a worktree project is scanned too');
+  // No `.git` above the file: the whole path counts, as before.
+  const loose = join(holder, 'plans', 'loose');
+  mkdirSync(loose, { recursive: true });
+  assert.equal(hits(join(loose, 'report.md')), 0, 'a loose file under a plans folder stays skipped');
+  // A relative name was never judged by what lies above the working folder.
+  assert.ok(hits('docs/report.md') > 0);
+});
+
 test('LitGrok Korean metrics retain canonical golden results', async () => {
   const { analyzeKoText } = await import('../.grok/skills/lit-humanizer/scripts/ko-metrics.mjs');
   const golden = JSON.parse(readFileSync(join(SKILL, 'fixtures', 'ko-metrics-golden.json'), 'utf8'));
