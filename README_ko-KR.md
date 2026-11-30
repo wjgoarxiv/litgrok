@@ -257,7 +257,7 @@ LitGrok만으로는 슬라이드, 보고서, 그림을 만들지 않습니다. L
 ### 설치하고, 무엇을 했는지 보기
 
 `litgrok install`은 노을빛 마크로 시작해 질문 하나를 합니다. 사용자 규칙에 짧은 기본 약속 절을 넣을지 묻습니다. 끝나면
-단계가 한 줄로 접히고, 마무리 카드에 쓴 것, Grok Build가 맡는 설정(모델, 노력 수준, 출력 스타일), 사용자에게 남은 일(프로젝트 훅
+단계가 한 줄로 접히고, 마무리 카드에 쓴 것, Grok Build가 맡는 설정(모델 경로, 모델 선택기, 출력 스타일), 사용자에게 남은 일(프로젝트 훅
 신뢰와 재시작)이 나옵니다.
 
 <table>
@@ -296,8 +296,8 @@ LitGrok만으로는 슬라이드, 보고서, 그림을 만들지 않습니다. L
 
 ### 쉬었다 돌아온 뒤
 
-`lit adhd`는 세션, 계획, Git을 읽고 몇 줄로 답합니다. 마지막으로 본 뒤 달라진 것, 지금 할 한 가지, 입력할 것, 그 이유입니다. 사용자가
-쓰는 언어로 답합니다.
+`lit adhd`는 세션, 계획, Git을 읽고 몇 줄로 답합니다. 마지막으로 본 뒤 달라진 것, 지금 할 한 가지, 입력할 것, 그 이유입니다. 기본은
+한국어로 답하고, `--en`이나 `in English`를 붙이면 영어로 답합니다.
 
 <table>
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="820" alt="lit adhd: 처음 봄 – 비교할 기준 없음. 지금 할 일: project에서 질문에 답하기, Should the reader pause when the consumer falls behind. 입력: 없음, project에서 직접 답하기. 이유: 그 세션이 네 답을 기다림. 안 하면: 그 세션이 계속 기다림. 읽음 2/2 세션." /><br /><b>lit-adhd</b> · 판정 카드<br /><code>lit adhd</code></td></tr>

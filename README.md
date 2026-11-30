@@ -257,7 +257,7 @@ installer, the status line, the hooks and the lit-adhd collector), captured from
 
 `litgrok install` opens with the sunset mark and asks one question: whether to add a short ground-rules section to
 your user rule. When it is done, the steps fold to one row and a closing card lists what was written, which settings
-stay with Grok Build (the model, the effort, the output style), and what is left to you: trusting the project's hooks
+stay with Grok Build (the model route, the model picker, the output style), and what is left to you: trusting the project's hooks
 and restarting.
 
 <table>
@@ -298,10 +298,10 @@ plan's own check passes, the run closes itself.
 ### Come back after a break
 
 `lit adhd` reads your sessions, plans and Git and answers in a few lines: what changed since you last looked, the one
-thing to do now, what to type, and why. It answers in the language you write in.
+thing to do now, what to type, and why. It answers in Korean by default; add `--en` or write `in English` for the English card.
 
 <table>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="820" alt="lit adhd: First look, nothing to compare with; Do now: in project, answer the question Should the reader pause when the consumer falls behind; Type: nothing, answer in project yourself; Why: that session waits for your answer; If not: that session keeps waiting; Read 2/2 sessions." /><br /><b>lit-adhd</b> · the verdict card<br /><code>lit adhd</code></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="820" alt="lit adhd --en: First look, nothing to compare with; Do now: in project, answer the question Should the reader pause when the consumer falls behind; Type: nothing, answer in project yourself; Why: that session waits for your answer; If not: that session keeps waiting; Read 2/2 sessions." /><br /><b>lit-adhd</b> · the verdict card in English<br /><code>lit adhd --en</code></td></tr>
 </table>
 
 ### Made with the extension pack
