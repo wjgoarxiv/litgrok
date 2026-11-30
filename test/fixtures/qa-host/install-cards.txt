@@ -1,0 +1,40 @@
+
+                             ▀  ▀          ▀      ▀    ▀▀    ▀     ▀
+                             ▀  ▀    ▀▀▀     ▀ ▀▀▀▀▀   ▀▀▀▀▀▀▀▀▀   ▀▀
+                             ▀▀▀▀▀▀▀▀ ▀▀ ▀▀▀▀▀▀▀▀▀▀▀ ▀▀ ▀▀▀▀▀▀▀▀ ▀▀▀▀▀▀▀▀
+                             ▀▀▀▀▀▀▀▀ ▀▀ ▀▀▀▀▀▀▀ ▀▀ ▀▀▀▀▀▀ ▀▀ ▀▀▀▀▀▀▀▀▀▀▀
+                                      ▀▀    ▀▀▀▀ ▀▀ ▀▀▀▀▀▀ ▀▀
+                                      ▀▀▀▀▀▀▀▀▀▀ ▀▀ ▀▀▀▀▀▀ ▀▀
+                                      ▀▀▀▀▀▀ ▀▀ ▀▀▀▀▀▀▀▀▀▀ ▀▀
+                             ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                             ▀▀▀▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀▀▀
+                             ▀▀▀▀▀ ▀▀▀▀ ▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+                             ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                              ▀ ▀ ▀  ▀▀       ▀▀       ▀▀       ▀▀  ▀ ▀ ▀
+                             ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                                           LIT · grok build
+                    litgrok v1.0.48 · Grok Build skills, project rules, and hooks
+
+ Installs into
+ /tmp/qa/project/.grok,
+ project scope (--user for user scope). 400 files, byte-identical copies.
+
+ ✓ Install steps        4 of 4 checked
+
+ ╭─  LIT  · LitGrok 1.0.48 is installed ────────────────────────────────────────────────────────────╮
+ │                                                                                                  │
+ │ Installed                                                                                        │
+ │ ✓ Scope              /tmp/qa/project/.grok (project scope; use --user for user scope)            │
+ │                                                                                                  │
+ │ ✓ Files              400 written · 0 already-current · 0 owned                                   │
+ │                                                                                                  │
+ │ Settings                                                                                         │
+ │ · Model route        host-owned; the installer writes no model keys                              │
+ │ · Model picker       host limit — Grok Build owns session selection; no model keys are written   │
+ │ · Output styles      host limit — Grok Build exposes no output-style selector; the installer     │
+ │                      writes no style keys                                                        │
+ │                                                                                                  │
+ │ Next                                                                                             │
+ │ · Hooks              project hooks require trust from a Git project root                         │
+ │ · Trust              use /hooks-trust or, on Grok Build 1.0.13, grok --trust inspect --json      │
+ │ · Left to you        Installer never runs git init or changes trust                              │

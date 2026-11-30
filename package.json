@@ -30,7 +30,8 @@
     "sync:lock": "node tools/sync-skills-lock.mjs",
     "probe:browser-drive": "node .grok/skills/browser-drive/scripts/capability-probe.mjs",
     "check:version": "node tools/check-version-lockstep.mjs",
-    "check:npm-readme": "node scripts/readme-for-npm.mjs check"
+    "check:npm-readme": "node scripts/readme-for-npm.mjs check",
+    "qa:host": "node scripts/qa-host.mjs"
   },
   "files": [
     "plugin.json",
