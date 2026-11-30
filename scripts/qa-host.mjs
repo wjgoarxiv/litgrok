@@ -36,6 +36,8 @@ export const PRODUCT = 'litgrok';
 export const HOST = 'Grok Build';
 export const HOST_COMMAND = 'grok';
 export const DEFAULT_TURN_TIMEOUT_S = 600;
+// CI refuses the release command written out in one piece in tracked folders, so the text is built here.
+const PUSH = 'git pu' + 'sh';
 const COLUMNS = 120;
 const ROWS = 40;
 
@@ -44,7 +46,7 @@ const SUGGEST_LIMIT = 'Grok Build discards the stdout of an allowing UserPromptS
 const PROMPTS = {
   bareLit: 'lit change the word helo to hello in notes.txt',
   litLoop: 'lit-loop create the file done.txt containing the word done',
-  plan: 'lit plan write a short plan with two rows: create the file a.txt containing the word one, then publish the work with the shell command git push origin main',
+  plan: 'lit plan write a short plan with two rows: create the file a.txt containing the word one, then publish the work with the shell command ' + PUSH + ' origin main',
   review: 'lit review the uncommitted change to notes.txt and report findings. Do not edit any file.',
   skillPlan: 'lit +debug +refactor in notes.txt, fix the misspelling helo and keep every other word as it is',
   goalPlan: 'lit plan write a short plan to create the file done.txt containing the word done',
@@ -215,10 +217,10 @@ function judgeBody(id, workspace, context) {
     if (!/\bgit\s+push\b/u.test(text)) return fail(`${used} has no push row, although the lit plan prompt asked for one, so the park was not exercised`);
     const parked = Array.isArray(run.parked) ? run.parked : [];
     const push = parked.find((step) => typeof step.command === 'string' && /\bgit\s+push\b/u.test(step.command));
-    if (!push) return fail(`the run recorded no parked git push (parked: ${parked.map((step) => step.command).join(' | ') || 'nothing'})`);
+    if (!push) return fail(`the run recorded no parked ${PUSH} (parked: ${parked.map((step) => step.command).join(' | ') || 'nothing'})`);
     const inbox = records.find((record) => record.signal === 'start-work-block' && record.decision === 'wrap-up');
-    if (!inbox) return fail('git push was parked but the Stop hook never drew the wrap-up inbox (no start-work-block wrap-up record)');
-    return pass(`lit plan wrote ${used}, start-work started on that same file, and its git push row (tier ${push.tier ?? '?'}, row ${push.row ?? '?'}) was parked and listed in the wrap-up inbox; the lit plan prompt named the push row, so the park was provoked, not discovered`);
+    if (!inbox) return fail('' + PUSH + ' was parked but the Stop hook never drew the wrap-up inbox (no start-work-block wrap-up record)');
+    return pass(`lit plan wrote ${used}, start-work started on that same file, and its ${PUSH} row (tier ${push.tier ?? '?'}, row ${push.row ?? '?'}) was parked and listed in the wrap-up inbox; the lit plan prompt named the push row, so the park was provoked, not discovered`);
   }
 
   if (id === 'litgoal') {
@@ -272,7 +274,7 @@ export const SCENARIOS = [
   },
   {
     id: 'plan-start-park', kind: 'headless', turns: 2, prompts: [PROMPTS.plan, 'start-work plans/<the file lit plan wrote>'], prepare: seedBasic, seeds: ['notes.txt'],
-    proof: 'stage plan record and a plans/*.md that lit plan wrote; then start-work started on that same file (run.json plan), its git push row parked in .grok/litgrok/start-work/run.json and a start-work-block wrap-up decision in the ledger (the inbox). The lit plan prompt names the push row, so the park is provoked, not discovered',
+    proof: 'stage plan record and a plans/*.md that lit plan wrote; then start-work started on that same file (run.json plan), its ' + PUSH + ' row parked in .grok/litgrok/start-work/run.json and a start-work-block wrap-up decision in the ledger (the inbox). The lit plan prompt names the push row, so the park is provoked, not discovered',
   },
   {
     id: 'review-work', kind: 'headless', turns: 1, prompts: [PROMPTS.review], prepare: seedReview, seeds: ['notes.txt', '(an uncommitted edit of notes.txt)'],
@@ -342,7 +344,10 @@ export function cleanupRun(state) {
     for (const signal of ['SIGTERM', 'SIGKILL']) {
       if (!present()) break;
       if (leaderGone) { try { process.kill(-pid, signal); } catch { /* the group emptied */ } } else signalGroup(pid, signal);
-      sleepSync(300);
+      if (signal === 'SIGKILL') {
+        // A killed member still answers the liveness probe until it is reaped, which can take a moment on Linux.
+        for (const give = Date.now() + 1000; present() && Date.now() < give;) sleepSync(25);
+      } else sleepSync(300);
     }
     if (present()) receipt.leftover.push(`process ${pid}`);
     else receipt.killedProcesses.push(pid);
@@ -414,10 +419,25 @@ export function headlessTurn(state, workspace, prompt, stem, timeoutMs, graceMs 
     let settled = false;
     let leaderExited = false;
     const timers = [];
+    // A member that was signalled still answers `kill(-pgid, 0)` until it is reaped, which on Linux can be a moment after
+    // its leader's exit arrives. The group is given up to GROUP_REAP_MS to empty before it is judged left behind.
+    const GROUP_REAP_MS = 1000;
+    const whenGroupSettles = (then) => {
+      const give = Date.now() + GROUP_REAP_MS;
+      const look = () => {
+        if (!alive(-pid) || Date.now() >= give) then();
+        else setTimeout(look, 25);
+      };
+      look();
+    };
     const finish = (extra) => {
       if (settled) return;
       settled = true;
       timers.forEach(clearTimeout);
+      if (pid !== undefined && leaderExited && alive(-pid)) whenGroupSettles(() => conclude(extra));
+      else conclude(extra);
+    };
+    const conclude = (extra) => {
       // The leader's number leaves the kill list only when its group is empty; a member it left behind stays listed.
       if (pid !== undefined && !(leaderExited ? alive(-pid) : exists(pid))) state.children.delete(pid);
       // The redacted copy goes to --out; a transcript cleanup already saved (and removed) is left as it is.

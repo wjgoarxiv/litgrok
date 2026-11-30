@@ -422,6 +422,41 @@ test('a headless turn that ignores SIGTERM is killed, and its group leaves the k
   }
 });
 
+async function decoyTurn(script, graceMs = 300) {
+  const { headlessTurn, newState, cleanupRun } = await import(pathToFileURL(SCRIPT).href);
+  const root = scratch();
+  const bin = join(root, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'grok'), script);
+  chmodSync(join(bin, 'grok'), 0o755);
+  const before = process.env.PATH;
+  process.env.PATH = `${bin}:${before}`;
+  const state = newState(root);
+  try {
+    const started = Date.now();
+    const turn = await headlessTurn(state, root, 'lit hello', join(root, 'turn-1'), 5000, graceMs);
+    return { turn, listed: state.children.size, ms: Date.now() - started };
+  } finally {
+    process.env.PATH = before;
+    cleanupRun(state);
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('a turn whose leader exits while a member of its group is still dying does not leave the group on the kill list', async () => {
+  // The leader returns at once; its background child outlives it by a moment, as a SIGKILLed member does on Linux
+  // until it is reaped. The group is judged after that moment, not in the instant the leader's exit arrives.
+  const { listed, ms } = await decoyTurn('#!/bin/sh\nsleep 0.4 &\nexit 0\n');
+  assert.equal(listed, 0, 'a group that emptied just after its leader exited stayed on the kill list');
+  assert.ok(ms < 3000, `the turn waited ${ms} ms for a group that was already empty`);
+});
+
+test('a turn whose leader exits and leaves a member that stays alive keeps that group on the kill list, within a bounded wait', async () => {
+  const { listed, ms } = await decoyTurn('#!/bin/sh\nsleep 60 &\nexit 0\n');
+  assert.equal(listed, 1, 'a surviving member must stay listed so cleanup kills it');
+  assert.ok(ms < 4000, `the wait for the group is unbounded: ${ms} ms`);
+});
+
 const aliveNow = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
