@@ -357,7 +357,7 @@ For an existing installation, use the scoped `install --dry-run` command above i
 
 For local archive verification, substitute an absolute tarball path in `npm exec --yes --package /absolute/path/to/package.tgz -- litgrok install`. Install the preserved old-name tarball first, then the scoped tarball into the same disposable scope. A tarball probe establishes local migration behavior only. `CI`, `--no-color`, and `--dry-run` remain no-write previews even with `--yes`. Without `--yes`, non-interactive modes and `NO_COLOR` are also a no-write preview; with `--yes`, they proceed without a TTY as long as none of the above apply. Existing globally installed aliases are not automatically replaced by a one-off npm execution.
 
-See [privacy](./privacy.md), [support](../SUPPORT.md), and [contributing](../CONTRIBUTING.md). The README uses an Ignition SVG cover constructed from explicit geometry and outlined glyphs, with a WebP fallback rendered from the same vector master. Its interlocking symbol and orange/lime/ivory palette match the terminal mark. The current master does not use image generation. Installation commands remain in the documentation text.
+See [privacy](./privacy.md), [support](../SUPPORT.md), and [contributing](../CONTRIBUTING.md). Installation commands remain in the documentation text.
 
 ## Design and README production
 

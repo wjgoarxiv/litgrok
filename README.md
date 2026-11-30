@@ -249,56 +249,70 @@ before continuing. A new Git project keeps it at `.handoff/HANDOFF.md`.
 
 ## What you can make
 
-Every picture below is real output from LitGrok with its [extensions](#extensions) installed; all but the `lit adhd`
-brief come from extension skills. A prompt under a picture produced it in a Grok Build session; otherwise the skill's own
-engine made it from a bundled example that the caption names. None is a mock-up, so the same request gets you the same kind of result.
+LitGrok on its own makes no slides, reports or drawings. What it changes is what your Grok Build session shows while
+the work goes on, and what you find when you come back. Every picture below is a real output of LitGrok's own code (the
+installer, the status line, the hooks and the lit-adhd collector), captured from a throwaway project.
 
-### Draw it
+### Install, and see what it did
 
-Each drawing comes from the skill that knows its rules, and every one passed that skill's QA script before export.
-
-- **`lit-diagram-drawer`** draws concept and technical diagrams (architectures, flows, sequences, timelines); an
-  architecture gets a trust boundary and numbered flows.
-- **`lit-schematic`** draws real equipment as editable SVG with PDF and a 600 dpi PNG: a P&ID with ISA-5.1 tags, control
-  loops and a title block, an equipment layout, an isometric cutaway with material colours and leader labels, or a
-  journal figure of an experimental setup.
+`litgrok install` opens with the sunset mark and asks one question: whether to add a short ground-rules section to
+your user rule. When it is done, the steps fold to one row and a closing card lists what was written, which settings
+stay with Grok Build (the model, the effort, the output style), and what is left to you: trusting the project's hooks
+and restarting.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/pid.webp" width="400" alt="A3 P&amp;ID of a hypochlorite dosing skid: tank, duty and standby metering pumps, relief valve, instruments and control loop, title block at the bottom." /><br /><b>lit-schematic · P&amp;ID</b><br /><sub>Built from the skill&#39;s bundled worked example <code>pid-dosing-skid</code> by its own kit; the QA gate passed.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/schematic-iso-heat-exchanger.webp" width="400" alt="Isometric cutaway of a blue shell-and-tube heat exchanger on green saddle supports, the shell opened to show copper tubes and grey segmental baffles, with leader labels for the inlets, tube bundle, channel flange, shell, baffle and saddle support." /><br /><b>lit-schematic · isometric cutaway</b><br /><sub>From the bundled example <code>iso-heat-exchanger</code>; QA passed on the SVG and on the 600 dpi PNG and PDF exports.</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/schematic-journal-adsorption-rig.webp" width="400" alt="Two-panel journal figure: (a) a flow diagram of CO2/N2 and He cylinders feeding mass-flow controllers into an adsorption column in an oven, with a back-pressure valve, a pressure transmitter and a mass spectrometer; (b) an isometric glass column packed with adsorbent, with thermocouples, glass wool, a feed inlet and a line to the MS." /><br /><b>lit-schematic · journal apparatus figure</b><br /><sub>From the bundled example <code>journal-adsorption-rig</code>; QA passed.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/diagram-architecture.webp" width="400" alt="Light-theme Korean architecture diagram: a mobile app request enters a trust boundary through an API gateway and flows through auth, order, database, event queue, worker, inventory, audit log and payment adapter boxes out to an external payment provider." /><br /><b>lit-diagram-drawer · service architecture</b><br /><sub>From the bundled example <code>01-service-architecture</code>, exported by the skill&#39;s own script; the diagram, type and brief checks passed.</sub></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-banner.webp" width="820" alt="litgrok install in a terminal: the pixel LIT mark over a striped sunset, the line litgrok with the version and Grok Build skills, project rules, and hooks, the intro Installs into ~/.grok, user scope, and a card titled LIT 1/1 Ground rules with the buttons Yes and No (default), and the keys y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · the first question</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-done.webp" width="820" alt="The closing card: LitGrok is installed. Installed: scope ~/.grok, files 400 written, status line configured, ground rules in your user rule. Settings: model route host-owned, model picker and output styles left to Grok Build. Next: project hooks require trust from a Git project root; restart Grok Build." /><br /><b>litgrok install</b> · the receipt</td></tr>
 </table>
 
-### Present it
+### Watch the work
 
-`lit-pptx` picks one of thirteen tonalities for the audience, then compiles native, editable charts, KPI rows and
-tables with Pretendard embedded. Its deck QA checks the result before you get it.
+The status line is a framed card under the prompt. It shows the stage map (plan, work, review, done), the task gauge with
+the next task named, the skills and tests, how many agents run, the tool running now, and context, model and branch on
+the bottom edge. The sunset in the free space changes with the state: gold while it waits for you, dimmed when idle.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/deck-newsroom.webp" width="400" alt="Contact sheet of ten off-white Korean newsroom-style slides with rust-orange accents, briefing residents on district housing prices and moving plans: a headline KPI cover, an agenda, a line chart, a bar chart with stat cards, a horizontal bar chart, a neighbourhood table, a timeline and a sources page." /><br /><b>lit-pptx · newsroom, Korean public briefing</b><br /><sub>From the bundled example <code>17-public-data-briefing-newsroom-ko.md</code>; the deck QA passed.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/deck-night.webp" width="400" alt="Contact sheet of ten dark navy slides with amber accents from a Q3 mobile banking app data review: a KPI title slide, line and bar charts, a retention cohort table, a section divider, metric definitions, an Android and iOS comparison and a Q4 release timeline." /><br /><b>lit-pptx · night, data review</b><br /><sub>From the bundled example <code>05-data-review-night-en.md</code>; the deck QA passed.</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/deck.webp" width="400" alt="A lit-pptx slide: completed this week and planned for week 41, two columns of numbered items, and a sample-data footer." /><br /><b>lit-pptx · status deck</b><br /><sub>Built from the skill&#39;s bundled sample report by its own converter; the layout gate passed.</sub></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-working.webp" width="820" alt="The LitGrok status card in a Grok Build session: the LIT pill and litwork 1m40s on the top edge, 1 tool, 2 agents and WORK; the stage map with plan ticked and work 3/7 lit; task 3/7 with next, 4. Keep escaped quotes inside a field; skills litwork and tests passing 12; context 42%, 2m, Grok 4.5 [high], $0.43, git main; a half-sunk sun with stars at the right." /><br /><b>Status line</b> · a task in progress</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-your-turn.webp" width="820" alt="The same card with YOUR TURN and question on the top edge, Ask 0:03 as the running tool, and a gold sun." /><br /><b>Status line</b> · a question waits for you</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-handoff.webp" width="820" alt="The same card with a warning, context 54% at or above 50%, on the top edge and on the skills row, and handoff@50% on the bottom edge." /><br /><b>Status line</b> · context past the handoff point</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-done.webp" width="820" alt="The card for review-work at the end: plan, work, review and done all ticked, task 7/7, the review lanes behavior, test 12, safety, integration, documentation and regression, DONE with a star on the top edge, and a green frame." /><br /><b>Status line</b> · done</td></tr>
 </table>
 
-### Write it
+### Start with a goal, end with a list
 
-`lit-docx` writes a Word file you can keep editing, in one of six restrained tonalities: a cover or title block, key
-figures, ruled tables and numbered sections. It leaves the Markdown source beside the file, renders the pages and
-runs a layout gate before handing it over. The reply names the tonality, the reason and two alternatives you can switch
-to with one word.
+Type `lit loop` and a task. In a project with a test command, LitGrok records one goal question: the tests pass and
+the task is done. Grok Build drops what a prompt hook prints, so the question travels with the first tool call and
+Grok shows it to you; `yes` arms the goal.
+
+During a planned run (`lit plan`, then `yes`) Grok keeps going without you. Anything that cannot be undone or leaves
+your machine, such as a version bump, a tag, a publish or a push, is parked instead of run. When the run has done what
+it can, you get one list with each step in full and the few answers that settle it. When every row is ticked and the
+plan's own check passes, the run closes itself.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/docx-report.webp" width="400" alt="The first three pages of a Korean Word report on the first year of a rooftop solar installation: a bold title block, a key-figure strip, section headings and ruled data tables." /><br /><b>lit-docx · Korean report, Report tonality</b><br /><sub>From the bundled example <code>01-report-ko.md</code> by the skill&#39;s own converter; the layout gate passed.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/docx-proposal.webp" width="400" alt="The first three pages of a Korean Word proposal for a bicycle-commuting support pilot: a cover page, a summary with three key figures, body sections, a schedule table and a budget table." /><br /><b>lit-docx · Korean proposal, Proposal tonality</b><br /><sub>From the bundled example <code>04-proposal-ko.md</code>; the layout gate passed.</sub></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/goal-question.webp" width="820" alt="After typing lit loop make the CSV parser keep commas inside quoted fields: Set goal for this lit-loop: /goal npm test exits 0 and this is done: make the CSV parser keep commas inside quoted fields (yes / no); yes arms the goal and gives you the /goal line to paste, no keeps working without a goal." /><br /><b>lit loop</b> · the goal question<br /><code>lit loop make the CSV parser keep commas inside quoted fields</code></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="End-of-run list: the plan is waiting on you; waiting row 4, bump to 0.3.1, tag and publish; four parked steps npm version patch, git tag v0.3.1, npm publish --access public and git push origin main --tags; answers lit approve x, lit deny, lit skip-row and lit pause." /><br /><b>start-work</b> · the end-of-run list</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/done.webp" width="820" alt="The plan is complete: every row is ticked and node ok.mjs passed. The user's last answer, lit deny, dropped 4 parked steps; those exact commands stay refused for this run." /><br /><b>start-work</b> · the run closes itself</td></tr>
 </table>
 
-### Build it and keep track of it
+### Come back after a break
 
-`frontend-ui-ux` builds a page from a brief and then checks it at several widths. Beside it is the brief `lit adhd`
-prints when work has spread over several sessions.
+`lit adhd` reads your sessions, plans and Git and answers in a few lines: what changed since you last looked, the one
+thing to do now, what to type, and why. It answers in the language you write in.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/page.webp" width="400" alt="Landing page built by frontend-ui-ux: hero with install command, how-it-works steps, pricing tiers and FAQ, shown at phone width with no sideways scroll." /><br /><b>frontend-ui-ux · landing page</b><br /><sub>Built from a plain brief; the probe renders it at seven views and checks overflow, contrast and motion.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/brief.webp" width="400" alt="Terminal showing the lit-adhd brief: one headline session, one ended session in a table, a roadmap with checkmarks, and a boxed recommended next step." /><br /><b>lit-adhd · the brief</b><br /><code>lit adhd</code></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="820" alt="lit adhd: First look, nothing to compare with; Do now: in project, answer the question Should the reader pause when the consumer falls behind; Type: nothing, answer in project yourself; Why: that session waits for your answer; If not: that session keeps waiting; Read 2/2 sessions." /><br /><b>lit-adhd</b> · the verdict card<br /><code>lit adhd</code></td></tr>
 </table>
 
-Prompts like these reach the extension skills above:
+### Made with the extension pack
+
+LitGrok on its own does not make the four pictures below. They were made with the extension pack, [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills). To add it, follow [Extensions](#extensions).
+
+<table>
+<tr><td width="25%" valign="top"><img src="./docs/assets/showcase/pid.webp" width="190" alt="A3 P&amp;ID of a hypochlorite dosing skid: tank, duty and standby metering pumps, relief valve, instruments and control loop, title block at the bottom." /><br /><b>lit-schematic</b><br />a P&amp;ID</td><td width="25%" valign="top"><img src="./docs/assets/showcase/deck-night.webp" width="190" alt="Contact sheet of ten dark navy slides with amber accents from a Q3 mobile banking app data review: a KPI title slide, line and bar charts, a retention cohort table, a section divider, metric definitions, an Android and iOS comparison and a Q4 release timeline." /><br /><b>lit-pptx</b><br />a ten-slide deck</td><td width="25%" valign="top"><img src="./docs/assets/showcase/docx-report.webp" width="190" alt="The first three pages of a Korean Word report on the first year of a rooftop solar installation: a bold title block, a key-figure strip, section headings and ruled data tables." /><br /><b>lit-docx</b><br />a Korean Word report</td><td width="25%" valign="top"><img src="./docs/assets/showcase/page.webp" width="190" alt="Landing page built by frontend-ui-ux: hero with install command, how-it-works steps, pricing tiers and FAQ, shown at phone width with no sideways scroll." /><br /><b>frontend-ui-ux</b><br />a landing page</td></tr>
+</table>
+
+Prompts like these reach the extension skills in the last row:
 
 ```text
 /lit-pptx A six-slide update on this quarter's support tickets for Monday's team meeting.

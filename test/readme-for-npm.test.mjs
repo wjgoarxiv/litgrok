@@ -16,7 +16,7 @@ const read = (root, path) => readFileSync(join(root, path));
 function fixture(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'litgrok-readme-npm-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const paths = new Set(['package.json', SCRIPT, 'docs/assets/cover.svg', ...PAIRS.flat()]);
+  const paths = new Set(['package.json', SCRIPT, 'docs/assets/social-preview.png', ...PAIRS.flat()]);
   for (const [, source] of PAIRS) {
     for (const match of readFileSync(join(ROOT, source), 'utf8').matchAll(/https:\/\/cdn\.jsdelivr\.net\/npm\/@litfamily\/litgrok@[^/]+\/([^")#\s]+)/gu)) {
       paths.add(decodeURIComponent(match[1]));
@@ -85,7 +85,7 @@ test('check rejects relative targets, stale pins, unshipped files, dead anchors 
   const cases = [
     [clean.replace(`${CDN}docs/assets/cover-motion-still.webp`, './docs/assets/cover-motion-still.webp'), /relative target \.\/docs\/assets\/cover-motion-still\.webp/u],
     [clean.replace(`${CDN}LICENSE`, CDN.replace(PACKAGE.version, '0.0.1') + 'LICENSE'), /not pinned|stale pin/u],
-    [`${clean}\n![vector](${CDN}docs/assets/cover.svg)\n`, /docs\/assets\/cover\.svg is not in package files\[\]/u],
+    [`${clean}\n![preview](${CDN}docs/assets/social-preview.png)\n`, /docs\/assets\/social-preview\.png is not in package files\[\]/u],
     [`${clean}\n[gone](#no-such-heading)\n`, /no heading for #no-such-heading/u],
     [clean.replaceAll('https://github.com/wjgoarxiv/litgrok#readme', 'https://example.invalid/'), /missing the full-guide link/u],
   ];

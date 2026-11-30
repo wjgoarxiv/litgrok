@@ -161,20 +161,18 @@ test('npm README media and local file links use current-version URLs shipped in 
 test('README artwork retains approved bytes, notices and static release metadata in the package allowlist', () => {
   const approved = {
     'ascii-readme.svg': '045cf463570953c300e6c34ea89c674e0d0a47d8cf2a3b643fc887d9cc517f22',
-        'ignition-poster.png': '0fac2d0fc78d311710d1658968a45f8d9ff07ff73c6ca6f3ebc60bcb698d318f',
-    'ignition-film.mp4': 'b1579c89a677ab453765f77ae6361bd9730fabc4291a85071de7f373fc5ebfad',
-    'ignition-readme.gif': '0be7badaee33df26a5a200c4f664273a21e9f2513fc066571f579f235220ca81',
     'lucide-book-open.svg': '3ae327cc4bbff19933a3ed535978ff558985b1bcca950e5484f61aa78764ebd2',
     'lucide-play.svg': 'ab6e5f5c9e61ec2d8ddd6b93b5476b976c8a0086f5529142a7981284d85f8b83',
     'lucide-shield-check.svg': 'aefbe606a9d7cf919208bbd64dfd453b83364f020585be43f32ba162fda4115c',
     'Lucide-LICENSE.txt': 'b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57',
     'JetBrainsMono-OFL.txt': 'a76abf002c49097d146e86740a3105a5d00450b1592e820a1109a8c5680cd697',
   };
-  assert.equal(sha('docs/assets/cover.webp'), '7a1eaf59b2292f1b879ab82d53bd645e5c2cafc83189ced49a84f946d83d58c0');
   const motionCover = readFileSync(join(ROOT, 'docs/assets/cover-motion.webp'));
   assert.ok(motionCover.length <= 2_621_440, 'motion cover must stay under 2.5 MiB');
-  assert.equal(createHash('sha256').update(motionCover).digest('hex'), '4d53a98b9a6b2e611da4c7a7b5be235326e28673294be4f66eabe200cd0cae15');
-  assert.equal(sha('docs/assets/cover-motion-still.webp'), 'ffcc031c90b50e83449a8b76172c8f5bab97063d1d9821ccfa5729ec67f0044f');
+  assert.equal(createHash('sha256').update(motionCover).digest('hex'), '2c08f4527df036989c68be4fd86e30a8bffb84832b9e5ae0087c1e33aae9c216');
+  assert.equal(sha('docs/assets/cover-motion-still.webp'), '945576d2e0ad3174a9c4b83e967d5698bd2f3705d10637e24badae168ea81c55');
+  assert.ok(readFileSync(join(ROOT, 'docs/assets/social-preview.png')).length <= 2_621_440, 'the social preview stays under 2.5 MiB');
+  assert.equal(sha('docs/assets/social-preview.png'), 'bfb32f715e62508773aabdb7a3728b8cea91d13b3c694b058bb646e72c0d825c');
   for (const [name, hash] of Object.entries(approved)) assert.equal(sha(`${ASSETS}/${name}`), hash, name);
   assert.deepEqual(readdirSync(join(ROOT, ASSETS)).filter((name) => name.startsWith('lucide-')).sort(), ['lucide-book-open.svg', 'lucide-play.svg', 'lucide-shield-check.svg']);
   const svg = read(`${ASSETS}/ascii-readme.svg`);
@@ -189,13 +187,10 @@ test('README artwork retains approved bytes, notices and static release metadata
   assert.doesNotMatch(badge, /\bcandidate\b/iu);
   assert.match(read(`${ASSETS}/badge-license.svg`), /aria-label="license: MIT"/u);
   const landing = [
-    'docs/assets/cover.webp',
     'docs/assets/cover-motion.webp',
     'docs/assets/cover-motion-still.webp',
     'docs/assets/litgrok-wordmark.svg',
     'docs/assets/litgrok-clay-icon.png',
-    'docs/assets/litgrok-ignition-1600.webp',
-    'docs/assets/litgrok-continuity-1600.webp',
     'docs/assets/readme/badge-version.svg',
     'docs/assets/readme/badge-license.svg',
     'docs/assets/readme/ascii-readme.svg',
@@ -206,8 +201,55 @@ test('README artwork retains approved bytes, notices and static release metadata
     'docs/assets/skills',
   ];
   for (const path of landing) assert.equal(packageJson.files.includes(path), true, `${path} must ship for npmjs artwork`);
-  assert.ok(!packageJson.files.includes('docs/assets/cover.svg'), 'vector fallback stays outside the package allowlist');
   assert.ok(!packageJson.files.some((path) => !path.startsWith('!') && (path === 'docs' || path === 'docs/assets' || /[*?]/u.test(path))), 'broad docs globs stay out of the package allowlist');
+});
+
+const SHOWCASE = 'docs/assets/showcase';
+const SHOWCASE_SHOTS = ['install-banner', 'install-done', 'hud-working', 'hud-your-turn', 'hud-handoff', 'hud-done', 'goal-question', 'inbox', 'done', 'adhd-verdict-en', 'adhd-verdict-ko'];
+const SHOWCASE_EXTENSION_ROW = ['pid', 'deck-night', 'docx-report', 'page'];
+
+test('the old robot, Ignition and moved-skill art is gone and no page or package entry names it', () => {
+  const removed = [
+    'docs/assets/cover.webp', 'docs/assets/cover.svg', 'docs/assets/litfamily-machines.png',
+    'docs/assets/litgrok-ignition-1600.webp', 'docs/assets/litgrok-continuity-1600.webp',
+    `${ASSETS}/ignition-film.mp4`, `${ASSETS}/ignition-poster.png`, `${ASSETS}/ignition-readme.gif`,
+    ...['brief', 'deck', 'deck-newsroom', 'diagram-architecture', 'docx-proposal', 'schematic-iso-heat-exchanger', 'schematic-journal-adsorption-rig'].map((name) => `${SHOWCASE}/${name}.webp`),
+  ];
+  for (const path of removed) assert.equal(existsSync(join(ROOT, path)), false, `${path} was removed`);
+  const names = removed.map((path) => path.split('/').at(-1));
+  const files = JSON.parse(read('package.json')).files;
+  const pages = ['README.md', 'README_ko-KR.md', 'docs/npm/README.md', 'docs/npm/README_ko-KR.md', 'docs/guide.md', 'docs/guide_ko-KR.md', 'docs/skills.md', 'docs/skills_ko-KR.md', 'docs/reference.md', 'docs/reference_ko-KR.md', `${ASSETS}/README.md`];
+  for (const name of names) {
+    for (const page of pages) assert.ok(!read(page).includes(name), `${page} no longer names ${name}`);
+    assert.ok(!files.some((entry) => entry.endsWith(`/${name}`)), `package.json files no longer lists ${name}`);
+  }
+});
+
+test('the showcase folder holds exactly the shots and the extension row that both READMEs show, outside the package', () => {
+  const folder = readdirSync(join(ROOT, SHOWCASE)).sort();
+  assert.deepEqual(folder, [...SHOWCASE_SHOTS, ...SHOWCASE_EXTENSION_ROW].map((name) => `${name}.webp`).sort(), 'the folder holds what the READMEs show and nothing else');
+  for (const name of folder) {
+    const bytes = readFileSync(join(ROOT, SHOWCASE, name));
+    assert.equal(bytes.subarray(0, 4).toString('ascii'), 'RIFF', name);
+    assert.equal(bytes.subarray(8, 12).toString('ascii'), 'WEBP', name);
+    assert.ok(!bytes.includes(Buffer.from('ANIM')), `${name} is a still picture`);
+    assert.ok(bytes.length <= 245_760, `${name} stays under 240 KiB`);
+  }
+  const files = JSON.parse(read('package.json')).files;
+  assert.ok(!files.some((entry) => !entry.startsWith('!') && (entry === SHOWCASE || entry.startsWith(`${SHOWCASE}/`))), 'the showcase stays on GitHub');
+  const expected = {
+    'README.md': [...SHOWCASE_SHOTS.filter((name) => name !== 'adhd-verdict-ko'), ...SHOWCASE_EXTENSION_ROW],
+    'README_ko-KR.md': [...SHOWCASE_SHOTS.filter((name) => name !== 'adhd-verdict-en'), ...SHOWCASE_EXTENSION_ROW],
+  };
+  for (const [page, names] of Object.entries(expected)) {
+    const text = read(page);
+    const shown = [...text.matchAll(/<img src="\.\/docs\/assets\/showcase\/([\w-]+)\.webp" width="(\d+)" alt="([^"]{40,})"/gu)];
+    assert.deepEqual(shown.map((match) => match[1]), names, `${page}: the showcase pictures, in order`);
+    assert.doesNotMatch(text, /assets\/showcase\/[\w-]+\.webp"[^>]*alt=""/u, `${page}: every showcase picture has alt text`);
+    const extension = text.indexOf(SHOWCASE_EXTENSION_ROW[0] + '.webp');
+    assert.ok(extension > text.indexOf('install-banner.webp') && extension > text.indexOf(`${names.at(-5)}.webp`), `${page}: the extension row closes the showcase`);
+    assert.ok(text.includes('https://github.com/wjgoarxiv/wjgoarxiv-skills'), `${page}: the extension row names the pack`);
+  }
 });
 
 test('the skills pages give every packaged skill one shipped 240 px snapshot in both languages', () => {

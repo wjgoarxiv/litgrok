@@ -250,54 +250,69 @@ npx installer.` 줄로 시작합니다. `/litwork`는 모델에게 답을 🔥 *
 
 ## 만들 수 있는 것
 
-아래 그림은 모두 [확장 스킬](#확장-스킬)을 함께 설치한 LitGrok이 실제로 만든 결과이고, `lit adhd` 브리프를 뺀 나머지는
-확장 스킬에서 나왔습니다. 그림 아래에 프롬프트가 있으면 Grok Build 세션에서 그 요청으로 나온 것이고, 없으면 스킬에 든
-예제를 그 스킬의 엔진으로 만든 것이며 어떤 예제인지 설명에 적었습니다. 목업은 하나도 없으니, 같은 요청을 하면 같은 종류의 결과가 나옵니다.
+LitGrok만으로는 슬라이드, 보고서, 그림을 만들지 않습니다. LitGrok이 바꾸는 것은 작업이 이어지는 동안 Grok Build 세션이 보여 주는 화면과,
+쉬다가 돌아왔을 때 마주하는 것입니다. 아래 그림은 모두 LitGrok 자체 코드(설치 프로그램, 상태줄, 훅, lit-adhd 수집기)가 실제로 낸
+출력이며, 임시 프로젝트에서 캡처했습니다.
 
-### 그리기
+### 설치하고, 무엇을 했는지 보기
 
-그림마다 그 분야의 규칙을 아는 스킬이 그렸고, 모두 내보내기 전에 그 스킬의 QA 스크립트를 통과했습니다.
-
-- **`lit-diagram-drawer`**는 아키텍처, 흐름, 시퀀스, 타임라인 같은 개념도와 기술 다이어그램을 그립니다. 아키텍처에는
-  신뢰 경계와 번호 붙은 흐름이 들어갑니다.
-- **`lit-schematic`**은 실제 장치를 편집 가능한 SVG와 PDF, 600 dpi PNG로 그립니다. ISA-5.1 태그와 제어 루프, 타이틀
-  블록이 있는 P&ID, 장치 배치도, 재질 색과 지시선 라벨이 있는 등각 단면도, 논문용 실험 장치 그림입니다.
+`litgrok install`은 노을빛 마크로 시작해 질문 하나를 합니다. 사용자 규칙에 짧은 기본 약속 절을 넣을지 묻습니다. 끝나면
+단계가 한 줄로 접히고, 마무리 카드에 쓴 것, Grok Build가 맡는 설정(모델, 노력 수준, 출력 스타일), 사용자에게 남은 일(프로젝트 훅
+신뢰와 재시작)이 나옵니다.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/pid.webp" width="400" alt="차아염소산나트륨 도징 스키드 A3 P&amp;ID: 탱크, 상용·예비 정량 펌프, 안전 밸브, 계기와 제어 루프, 아래쪽 타이틀 블록." /><br /><b>lit-schematic · P&amp;ID</b><br /><sub>스킬에 들어 있는 동작 예제 <code>pid-dosing-skid</code>를 자체 키트로 만들었습니다. QA 게이트를 통과했습니다.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/schematic-iso-heat-exchanger.webp" width="400" alt="녹색 새들 받침 위에 놓인 파란 셸 앤 튜브 열교환기의 등각 단면도. 셸을 열어 구리 튜브와 회색 배플을 보여 주고, 입구, 튜브 묶음, 채널 플랜지, 셸, 배플, 새들 받침에 지시선 라벨이 붙어 있습니다." /><br /><b>lit-schematic · 등각 단면도</b><br /><sub>함께 든 예제 <code>iso-heat-exchanger</code>로 만들었습니다. SVG와 600 dpi PNG, PDF 모두 QA를 통과했습니다.</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/schematic-journal-adsorption-rig.webp" width="400" alt="두 패널짜리 논문 그림. (a) CO2/N2와 He 실린더가 질량 유량 제어기를 거쳐 오븐 속 흡착 컬럼으로 들어가고, 배압 밸브, 압력 전송기, 질량 분석기가 이어지는 흐름도. (b) 흡착제를 채운 유리 컬럼의 등각 그림과 열전대, 유리솜, 공급 입구, 질량 분석기로 가는 배관." /><br /><b>lit-schematic · 논문용 실험 장치 그림</b><br /><sub>함께 든 예제 <code>journal-adsorption-rig</code>로 만들었습니다. QA를 통과했습니다.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/diagram-architecture.webp" width="400" alt="밝은 테마의 한국어 아키텍처 다이어그램. 모바일 앱의 요청이 API 게이트웨이를 거쳐 신뢰 경계 안으로 들어가 인증, 주문, DB, 이벤트 큐, 워커, 재고, 감사 로그, 결제 어댑터를 지나 외부 결제사로 나갑니다." /><br /><b>lit-diagram-drawer · 서비스 아키텍처</b><br /><sub>함께 든 예제 <code>01-service-architecture</code>를 스킬의 내보내기 스크립트로 만들었습니다. 다이어그램, 유형, 의뢰 검사를 통과했습니다.</sub></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-banner.webp" width="820" alt="터미널에서 실행한 litgrok install: 줄무늬 노을 위의 픽셀 LIT 마크, 버전과 Grok Build skills, project rules, hooks가 적힌 litgrok 줄, Installs into ~/.grok와 user scope 안내, 그리고 LIT 1/1 Ground rules 카드에 Yes 버튼과 No (default) 버튼, 키 안내 y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · 첫 질문</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-done.webp" width="820" alt="마무리 카드: LitGrok is installed. Installed: scope ~/.grok, files 400 written, status line configured, ground rules in your user rule. Settings: model route host-owned, model picker and output styles left to Grok Build. Next: project hooks require trust from a Git project root; restart Grok Build." /><br /><b>litgrok install</b> · 설치 결과</td></tr>
 </table>
 
-### 발표하기
+### 일하는 모습 지켜보기
 
-`lit-pptx`는 청중에 맞춰 톤 열세 가지 가운데 하나를 고른 뒤, 편집할 수 있는 네이티브 차트와 KPI 행, 표를 Pretendard를
-넣어 만듭니다. 건네기 전에 덱 QA로 결과를 검사합니다.
+상태줄은 프롬프트 아래에 놓이는 테두리 카드입니다. 단계 지도(plan, work, review, done), 다음 작업 이름이 보이는 작업 게이지, 스킬과
+테스트, 돌고 있는 에이전트 수, 지금 실행 중인 도구가 나오고, 아래 테두리에는 컨텍스트, 모델, 브랜치가 있습니다. 빈자리의 노을은
+상태에 따라 바뀝니다. 사용자를 기다릴 때는 금색이고, 쉴 때는 어두워집니다.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/deck-newsroom.webp" width="400" alt="주민에게 구의 집값과 이사 계획을 설명하는 뉴스룸 스타일 한국어 슬라이드 열 장의 모음. 미색 바탕에 녹슨 주황 강조, 핵심 수치 표지, 순서, 선 그래프, 수치 카드가 붙은 막대 그래프, 가로 막대 그래프, 동별 표, 일정, 자료 출처." /><br /><b>lit-pptx · 뉴스룸, 주민 설명 자료</b><br /><sub>함께 든 예제 <code>17-public-data-briefing-newsroom-ko.md</code>로 만들었습니다. 덱 QA를 통과했습니다.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/deck-night.webp" width="400" alt="모바일 뱅킹 앱 3분기 데이터 리뷰 슬라이드 열 장의 모음. 짙은 남색 바탕에 호박색 강조, KPI 표지, 선과 막대 그래프, 리텐션 코호트 표, 구간 표지, 지표 정의, Android와 iOS 비교, 4분기 출시 일정." /><br /><b>lit-pptx · 나이트, 데이터 리뷰</b><br /><sub>함께 든 예제 <code>05-data-review-night-en.md</code>로 만들었습니다. 덱 QA를 통과했습니다.</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/deck.webp" width="400" alt="lit-pptx 슬라이드: 이번 주 완료와 41주차 계획, 두 단으로 나열된 번호 항목, 예제 데이터 바닥글." /><br /><b>lit-pptx · 현황 덱</b><br /><sub>스킬에 들어 있는 예제 보고서를 자체 변환기로 만들었습니다. 레이아웃 게이트를 통과했습니다.</sub></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-working.webp" width="820" alt="Grok Build 세션의 LitGrok 상태 카드: 윗변에 LIT 알약과 litwork 1m40s, 1 tool, 2 agents, WORK. 단계 지도에서 plan에 체크, work 3/7이 켜져 있고, task 3/7 옆에 next, 4. Keep escaped quotes inside a field. 스킬 litwork와 tests passing 12, context 42%, 2m, Grok 4.5 [high], $0.43, git main. 오른쪽에는 별과 함께 반쯤 잠긴 해." /><br /><b>상태줄</b> · 작업이 진행 중일 때</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-your-turn.webp" width="820" alt="같은 카드의 윗변에 YOUR TURN과 question, 실행 중인 도구로 Ask 0:03, 금색 해." /><br /><b>상태줄</b> · 질문이 사용자를 기다릴 때</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-handoff.webp" width="820" alt="같은 카드의 윗변과 스킬 줄에 경고 context 54% at or above 50%, 아랫변에 handoff@50%." /><br /><b>상태줄</b> · 컨텍스트가 핸드오프 지점을 넘었을 때</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-done.webp" width="820" alt="끝난 review-work의 카드: plan, work, review, done이 모두 체크, task 7/7, 리뷰 레인 behavior, test 12, safety, integration, documentation, regression, 윗변에 별이 있는 DONE, 초록 테두리." /><br /><b>상태줄</b> · 끝났을 때</td></tr>
 </table>
 
-### 문서 쓰기
+### 목표로 시작해 목록으로 끝내기
 
-`lit-docx`는 계속 고쳐 쓸 수 있는 Word 파일을 절제된 톤 여섯 가지 가운데 하나로 만듭니다. 표지나 제목 블록, 핵심 수치,
-괘선 표, 번호 붙은 절이 들어갑니다. 이 스킬은 Markdown 원본을 파일 옆에 남기고, 건네기 전에 페이지를 렌더링해
-레이아웃 검사를 거칩니다. 답에는 고른 톤과 이유, 한마디로 바꿔 볼 수 있는 다른 톤 두 가지가 적힙니다.
+`lit loop`와 할 일을 입력하세요. 테스트 명령이 있는 프로젝트라면 LitGrok이 목표 질문 하나를 기록합니다. 테스트가 통과하고 할 일이
+끝났다는 목표입니다. Grok Build는 프롬프트 훅이 출력한 글을 버리므로, 질문은 첫 도구 호출에 실려 가고 Grok이 사용자에게 보여 줍니다.
+`yes`라고 답하면 목표가 켜집니다.
+
+계획한 실행(`lit plan` 다음 `yes`) 동안 Grok은 사용자 없이 계속 일합니다. 되돌릴 수 없거나 내 컴퓨터 밖으로 나가는 일, 예컨대 버전
+올리기, 태그, 배포, 푸시는 실행하지 않고 보류합니다. 할 수 있는 만큼 끝나면 단계를 하나씩 풀어 쓴 목록과, 정리하는 데 필요한 몇 가지
+답이 한 번에 나옵니다. 모든 행에 체크가 들어가고 계획의 자체 확인이 통과하면 실행이 스스로 닫힙니다.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/docx-report.webp" width="400" alt="옥상 태양광 설치 첫해를 다룬 한국어 Word 보고서의 앞 세 쪽. 굵은 제목 블록, 핵심 수치 띠, 절 제목, 괘선 데이터 표." /><br /><b>lit-docx · 한국어 보고서, Report 톤</b><br /><sub>함께 든 예제 <code>01-report-ko.md</code>를 스킬의 변환기로 만들었습니다. 레이아웃 게이트를 통과했습니다.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/docx-proposal.webp" width="400" alt="자전거 출퇴근 지원 시범 사업을 다룬 한국어 Word 제안서의 앞 세 쪽. 표지, 핵심 수치 세 개가 있는 요약, 본문 절, 일정 표, 예산 표." /><br /><b>lit-docx · 한국어 제안서, Proposal 톤</b><br /><sub>함께 든 예제 <code>04-proposal-ko.md</code>로 만들었습니다. 레이아웃 게이트를 통과했습니다.</sub></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/goal-question.webp" width="820" alt="lit loop make the CSV parser keep commas inside quoted fields를 입력한 뒤: Set goal for this lit-loop: /goal npm test exits 0 and this is done: make the CSV parser keep commas inside quoted fields (yes / no). yes는 목표를 켜고 붙여 넣을 /goal 줄을 주며, no는 목표 없이 계속 일합니다." /><br /><b>lit loop</b> · 목표 질문<br /><code>lit loop make the CSV parser keep commas inside quoted fields</code></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="실행 끝 목록: 계획이 사용자를 기다립니다. 기다리는 행 4(bump to 0.3.1, tag and publish), 보류된 단계 네 개 npm version patch, git tag v0.3.1, npm publish --access public, git push origin main --tags, 그리고 답 lit approve x, lit deny, lit skip-row, lit pause." /><br /><b>start-work</b> · 실행 끝 목록</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/done.webp" width="820" alt="계획이 끝났습니다. 모든 행에 체크가 들어갔고 node ok.mjs가 통과했습니다. 사용자의 마지막 답 lit deny가 보류된 단계 4개를 버렸고, 그 명령들은 이 실행에서 계속 거부됩니다." /><br /><b>start-work</b> · 실행이 스스로 닫힘</td></tr>
 </table>
 
-### 화면 만들기와 흐름 챙기기
+### 쉬었다 돌아온 뒤
 
-`frontend-ui-ux`는 의뢰문으로 페이지를 만든 뒤 여러 너비에서 직접 확인합니다. 옆 그림은 일이 여러 세션에 흩어졌을 때
-`lit adhd`가 보여 주는 브리프입니다.
+`lit adhd`는 세션, 계획, Git을 읽고 몇 줄로 답합니다. 마지막으로 본 뒤 달라진 것, 지금 할 한 가지, 입력할 것, 그 이유입니다. 사용자가
+쓰는 언어로 답합니다.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/page.webp" width="400" alt="frontend-ui-ux가 만든 랜딩 페이지: 설치 명령이 있는 히어로, 순서 안내, 요금제와 자주 묻는 질문. 휴대폰 너비에서 가로 스크롤 없이 보입니다." /><br /><b>frontend-ui-ux · 랜딩 페이지</b><br /><sub>짧은 의뢰문으로 만들었습니다. 프로브가 일곱 화면으로 렌더링해 넘침, 대비, 모션을 검사합니다.</sub></td><td width="50%" valign="top"><img src="./docs/assets/showcase/brief.webp" width="400" alt="lit-adhd 브리프를 보여주는 터미널: 머릿말 세션 하나, 표로 정리된 끝난 세션 하나, 체크 표시가 있는 로드맵, 상자로 감싼 다음 할 일." /><br /><b>lit-adhd · 브리프</b><br /><code>lit adhd</code></td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="820" alt="lit adhd: 처음 봄 – 비교할 기준 없음. 지금 할 일: project에서 질문에 답하기, Should the reader pause when the consumer falls behind. 입력: 없음, project에서 직접 답하기. 이유: 그 세션이 네 답을 기다림. 안 하면: 그 세션이 계속 기다림. 읽음 2/2 세션." /><br /><b>lit-adhd</b> · 판정 카드<br /><code>lit adhd</code></td></tr>
 </table>
 
-이런 프롬프트가 위 확장 스킬에 닿습니다.
+### 확장 스킬로 만든 결과
+
+LitGrok만으로는 아래 그림 네 장을 만들지 않습니다. 확장 스킬 모음 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)로
+만든 것입니다. 추가하는 방법은 [확장 스킬](#확장-스킬)을 따르세요.
+
+<table>
+<tr><td width="25%" valign="top"><img src="./docs/assets/showcase/pid.webp" width="190" alt="차아염소산나트륨 도징 스키드 A3 P&amp;ID: 탱크, 상용·예비 정량 펌프, 안전 밸브, 계기와 제어 루프, 아래쪽 타이틀 블록." /><br /><b>lit-schematic</b><br />P&amp;ID</td><td width="25%" valign="top"><img src="./docs/assets/showcase/deck-night.webp" width="190" alt="모바일 뱅킹 앱 3분기 데이터 리뷰 슬라이드 열 장의 모음. 짙은 남색 바탕에 호박색 강조, KPI 표지, 선과 막대 그래프, 리텐션 코호트 표, 구간 표지, 지표 정의, Android와 iOS 비교, 4분기 출시 일정." /><br /><b>lit-pptx</b><br />슬라이드 열 장</td><td width="25%" valign="top"><img src="./docs/assets/showcase/docx-report.webp" width="190" alt="옥상 태양광 설치 첫해를 다룬 한국어 Word 보고서의 앞 세 쪽. 굵은 제목 블록, 핵심 수치 띠, 절 제목, 괘선 데이터 표." /><br /><b>lit-docx</b><br />한국어 Word 보고서</td><td width="25%" valign="top"><img src="./docs/assets/showcase/page.webp" width="190" alt="frontend-ui-ux가 만든 랜딩 페이지: 설치 명령이 있는 히어로, 순서 안내, 요금제와 자주 묻는 질문. 휴대폰 너비에서 가로 스크롤 없이 보입니다." /><br /><b>frontend-ui-ux</b><br />랜딩 페이지</td></tr>
+</table>
+
+이런 프롬프트가 마지막 줄의 확장 스킬에 닿습니다.
 
 ```text
 /lit-pptx 월요일 팀 회의용으로 이번 분기 고객 문의 현황을 6장짜리 발표자료로 만들어줘.

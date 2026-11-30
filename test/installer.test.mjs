@@ -826,13 +826,10 @@ test('dry-pack preserves runtime and bilingual references while excluding brand 
   assert.equal(paths.includes('generate_cover.py'), false, 'cover generator must stay out of the package');
   assert.equal(paths.includes('cover.png'), false, 'the legacy heavy cover must stay out of the package');
   const landing = [
-    'docs/assets/cover.webp',
     'docs/assets/cover-motion.webp',
     'docs/assets/cover-motion-still.webp',
     'docs/assets/litgrok-wordmark.svg',
     'docs/assets/litgrok-clay-icon.png',
-    'docs/assets/litgrok-ignition-1600.webp',
-    'docs/assets/litgrok-continuity-1600.webp',
     'docs/assets/readme/badge-version.svg',
     'docs/assets/readme/badge-license.svg',
     'docs/assets/readme/ascii-readme.svg',
@@ -842,7 +839,10 @@ test('dry-pack preserves runtime and bilingual references while excluding brand 
     'docs/assets/readme/Lucide-LICENSE.txt',
   ];
   for (const path of landing) assert.equal(paths.includes(path), true, `packed payload missing ${path}`);
-  assert.equal(paths.includes('docs/assets/cover.svg'), false, 'vector fallback must stay out of the package');
+  for (const gone of ['docs/assets/cover.webp', 'docs/assets/cover.svg', 'docs/assets/litgrok-ignition-1600.webp', 'docs/assets/litgrok-continuity-1600.webp']) {
+    assert.equal(paths.includes(gone), false, `${gone} is retired art and must not ship`);
+  }
+  assert.equal(paths.some((path) => path.startsWith('docs/assets/showcase/') || path === 'docs/assets/social-preview.png'), false, 'GitHub-only pictures stay out of the package');
   assert.deepEqual(
     paths.filter((path) => path.startsWith('docs/assets/readme/')).sort(),
     [
@@ -1007,21 +1007,16 @@ test('landing docs link the repository cover and retain the complete lifecycle i
   assert.doesNotMatch(guidance, /Do not add[\s\S]{0,80}installer code/i);
 });
 
-test('repository cover is a self-contained Ignition SVG with a WebP fallback outside the package allowlist', () => {
-  const vector = readFileSync(join(PRODUCT_ROOT, 'docs/assets/cover.svg'), 'utf8');
-  assert.match(vector, /<svg\b[^>]*viewBox="0 0 1920 960"/);
-  assert.match(vector, /<title id="title">LITGROK — Ignition vector cover<\/title>/);
-  assert.match(vector, /<path\b/);
-  assert.doesNotMatch(vector, /<(?:image|text|script|foreignObject)\b|\b(?:href|on[a-z]+)\s*=|url\s*\(|@import|<!DOCTYPE|<!ENTITY/i);
-  for (const color of ['#080D14', '#FF6337', '#D7F75B', '#F2EFDF']) {
-    assert.ok(vector.includes(color), `the cover must retain ${color}`);
+test('repository cover is the looping WebP with its still, and the old static and vector covers are gone', () => {
+  for (const gone of ['docs/assets/cover.svg', 'docs/assets/cover.webp', 'docs/assets/litfamily-machines.png']) {
+    assert.equal(existsSync(join(PRODUCT_ROOT, gone)), false, `${gone} is retired art`);
   }
-  const cover = readFileSync(join(PRODUCT_ROOT, 'docs/assets/cover.webp'));
-  assert.ok(cover.length > 12);
-  assert.equal(cover.subarray(0, 4).toString('ascii'), 'RIFF');
-  assert.equal(cover.subarray(8, 12).toString('ascii'), 'WEBP');
   const packageJson = JSON.parse(readFileSync(join(PRODUCT_ROOT, 'package.json'), 'utf8'));
-  assert.ok(packageJson.files.includes('docs/assets/cover.webp'));
+  assert.ok(!packageJson.files.includes('docs/assets/cover.webp'));
+  const stillCover = readFileSync(join(PRODUCT_ROOT, 'docs/assets/cover-motion-still.webp'));
+  assert.equal(stillCover.subarray(0, 4).toString('ascii'), 'RIFF');
+  assert.equal(stillCover.subarray(8, 12).toString('ascii'), 'WEBP');
+  assert.ok(packageJson.files.includes('docs/assets/cover-motion-still.webp'));
   const motionCover = readFileSync(join(PRODUCT_ROOT, 'docs/assets/cover-motion.webp'));
   assert.ok(motionCover.length <= 2_621_440, 'motion cover must stay under 2.5 MiB');
   assert.equal(motionCover.subarray(0, 4).toString('ascii'), 'RIFF');

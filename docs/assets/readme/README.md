@@ -19,23 +19,20 @@ The book-open, play and shield-check icons are Lucide artwork from revision
 `2bfb9bb1bae5d74f6a9f81640ddd8bccc2c71860`, with the stroke adapted to Signal
 Lime. The complete upstream notice is in `Lucide-LICENSE.txt`.
 
-`ignition-poster.png`, `ignition-film.mp4` and `ignition-readme.gif` are the
-approved Ignition motion exports. The poster links to the ten-second film;
-the GIF is an alternative link. Motion files, the outlined ASCII mark, and the Lucide notices stay outside the
-npm package. The version and license badges ship in the package so npmjs can
-render them.
+The outlined ASCII mark and the Lucide notices stay outside the npm package.
+The version and license badges ship in the package so npmjs can render them.
 
-The landing pages lead with `../cover-motion.webp`, the looping 960×640 cover:
-a terminal in the sunset look with a short conversation, a pixel LITFAMILY wordmark,
-a striped half-sunk sun and LitGrok's status lines
-(SHA-256 `4d53a98b9a6b2e611da4c7a7b5be235326e28673294be4f66eabe200cd0cae15`).
-Readers who prefer reduced motion get `../cover-motion-still.webp`, its first
-frame (SHA-256 `ffcc031c90b50e83449a8b76172c8f5bab97063d1d9821ccfa5729ec67f0044f`).
-`../cover.webp` is the static seven-robot export with LitGrok lit
-(SHA-256 `7a1eaf59b2292f1b879ab82d53bd645e5c2cafc83189ced49a84f946d83d58c0`);
-the landing pages no longer show it. The SVG cover remains the editable,
-low-bandwidth fallback. The WebP files ship in the package so the npmjs page can
-load them.
+The landing pages lead with `../cover-motion.webp`, the looping cover:
+a terminal in the sunset look with LitGrok's status lines
+(SHA-256 `2c08f4527df036989c68be4fd86e30a8bffb84832b9e5ae0087c1e33aae9c216`).
+Readers who prefer reduced motion get `../cover-motion-still.webp`, its still
+frame (SHA-256 `945576d2e0ad3174a9c4b83e967d5698bd2f3705d10637e24badae168ea81c55`).
+The WebP files ship in the package so the npmjs page can load them.
+
+`../showcase/` holds the pictures of the README's "What you can make" section:
+captures of LitGrok's own installer, status line, hooks and `lit adhd` collector,
+and four outputs of the extension pack. They are shown on GitHub only and stay
+outside the npm package.
 
 `diagrams/` holds the three Tokyo Night drawings on the GitHub landing pages
 (the install path, the `lit` route, and the core and extensions), each in
