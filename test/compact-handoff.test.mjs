@@ -4,7 +4,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 
 // The handoff written before a compaction, and its one reload afterwards. Grok Build 1.0.13 documents PreCompact and
@@ -110,6 +110,31 @@ test('a reload claimed by two simultaneous tool calls is delivered once', async 
   const results = await Promise.all([runHookAsync(sb, 'pre-tool-use', 'PreToolUse', extra), runHookAsync(sb, 'pre-tool-use', 'PreToolUse', extra), runHookAsync(sb, 'pre-tool-use', 'PreToolUse', extra)]);
   for (const result of results) assert.equal(result.status, 0, result.stderr);
   assert.equal(results.filter((result) => result.stdout.includes('additionalContext')).length, 1);
+});
+
+test('of several processes that start together, exactly one claims the reload, round after round', async (t) => {
+  // Deleting a file is not an exclusive claim on every file system (on macOS two processes can both delete the same
+  // name successfully, and both then deliver the packet), so the claim is checked with a real start barrier.
+  const sb = sandbox(t);
+  preCompact(sb);
+  postCompact(sb);
+  const ledgerFile = join(sb.workspace, '.grok', 'litgrok', 'session-ledger', `${sessionKey(SESSION)}.jsonl`);
+  const module = pathToFileURL(join(HOOKS, 'compact-handoff.mjs')).href;
+  const claimer = `const { takeCompactReload } = await import(${JSON.stringify(module)}); const [ledgerFile, start] = process.argv.slice(1); while (Date.now() < Number(start)) {} process.stdout.write(takeCompactReload({ ledgerFile }) === null ? '0' : '1');`;
+  const { armCompactReload } = await import(module);
+  const claims = async (start) => (await Promise.all([1, 2, 3].map(() => new Promise((resolve) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', claimer, ledgerFile, String(start)], { env: { ...process.env, HOME: sb.home } });
+    let text = '';
+    child.stdout.on('data', (chunk) => { text += chunk; });
+    child.on('close', () => resolve(Number(text)));
+  })))).reduce((sum, value) => sum + value, 0);
+  const wrong = [];
+  for (let round = 0; round < 25; round += 1) {
+    assert.equal(armCompactReload({ ledgerFile }), true);
+    const total = await claims(Date.now() + 150);
+    if (total !== 1) wrong.push(`round ${round}: ${total} claims`);
+  }
+  assert.deepEqual(wrong, [], 'the reload must be claimed by exactly one process');
 });
 
 test('another session never receives this session handoff', (t) => {

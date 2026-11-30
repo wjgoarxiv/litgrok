@@ -144,18 +144,26 @@ function fenced(text, key) {
 }
 
 /**
- * PreToolUse: the context to hand the model, or null. The claim is the unlink of the reload marker, so of several
+ * PreToolUse: the context to hand the model, or null. The claim is the rename of the reload marker, so of several
  * simultaneous calls exactly one wins and the reload is delivered once per compaction.
  */
 export function takeCompactReload({ ledgerFile, env = process.env }) {
   if (!compactHandoffEnabled(env)) return null;
   const place = locations(ledgerFile);
   if (!realDirectory(place.directory) || lstatSync(place.pending, { throwIfNoEntry: false }) === undefined) return null;
+  // The claim is a rename to a name only this call knows. Deleting the marker is not exclusive on every file system
+  // (on macOS two processes can both delete one name successfully), a rename is.
+  const claimed = join(place.directory, `.${place.key}-${randomUUID()}.claimed`);
   try {
-    unlinkSync(place.pending);
+    renameSync(place.pending, claimed);
   } catch (error) {
     if (error?.code === 'ENOENT') return null;
     throw error;
+  }
+  try {
+    unlinkSync(claimed);
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
   }
   const text = readPacket(place.file, place.key);
   if (text === null) return null;
