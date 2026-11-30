@@ -180,7 +180,7 @@ test('the HUD judge needs drawn text, the expected fields and the colour depth t
   const fixture = (name) => readFileSync(join(PRODUCT_ROOT, 'test', 'fixtures', 'qa-host', name), 'utf8');
   const truecolor = '\u001b[38;2;255;99;55m';
   const palette = '\u001b[38;5;203m';
-  const row = '[LIT v1.0.48] | Grok 4.5 [high] │ ctx [█▎░] 42%/2m │ $0.42 │ git main';
+  const row = '[LIT v9.9.9] | Grok 4.5 [high] │ ctx [█▎░] 42%/2m │ $0.42 │ git main';
   const judge = (mode, ansi, plain, surface = 'status-row') => judgeCapture({ surface, mode, ansi, plain });
   assert.equal(judge('truecolor', `${truecolor}${row}`, row).verdict, 'PASS');
   assert.match(judge('truecolor', '', '  \n').reason, /drew nothing/);
@@ -200,6 +200,8 @@ test('the HUD judge needs drawn text, the expected fields and the colour depth t
   assert.equal(doubledVerdict.verdict, 'FAIL');
   assert.match(doubledVerdict.reason, /badge .*twice|drawn 2 times/u);
   assert.equal(judge('narrow-30cols', `${truecolor}x`, '▎ 🔥LIT | 🔥 LIT · workf…', 'card').verdict, 'FAIL');
+  // Below the card width one row is the whole HUD; a clipped multi-row card is not.
+  assert.match(judge('narrow-30cols', `${truecolor}x`, '[LIT] | · workflow\nGrok 4.5 │ ctx 42%', 'card').reason, /one row/u);
   // The status row's documented ignition chip is the one second LIT that is not a defect; a plain second one is.
   const ignited = `${row} 🔥 LIT IGNITED · litwork 🔥`;
   assert.equal(judge('truecolor', truecolor + ignited, ignited).verdict, 'PASS');

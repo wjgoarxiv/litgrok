@@ -385,7 +385,14 @@ test('at whole cells the card gauge is drawn as before, and full and empty cells
 
 test('a narrow row, a light background, fewer colours and one-line mode stay without a frame and without caps', (t) => {
   const sb = sandbox(t, STATES.working);
-  for (const env of [{ COLORFGBG: '0;15' }, { LITGROK_HUD_COLOR: '256' }, { LITGROK_HUD_COLOR: '16' }, { NO_COLOR: '' }, { LITGROK_HUD_GLYPHS: 'ascii' }]) {
+  // 256 colours keep the frame (the same card, nearest 256-colour cells) and are always square.
+  for (const glyphs of [ROUND, { LITGROK_HUD_GLYPHS: 'nerd' }]) {
+    const indexed = run(sb, { env: { LITGROK_HUD_COLOR: '256', ...glyphs } });
+    assertFramed(indexed, 120, `256 colours ${JSON.stringify(glyphs)}`);
+    assert.doesNotMatch(indexed.plain.join('\n'), CAPS, '256 colours draw no round caps');
+    assert.doesNotMatch(indexed.lines.join('\n'), /[34]8;2;/u, '256 colours print no 24-bit escape');
+  }
+  for (const env of [{ COLORFGBG: '0;15' }, { LITGROK_HUD_COLOR: '16' }, { NO_COLOR: '' }, { LITGROK_HUD_GLYPHS: 'ascii' }]) {
     for (const glyphs of env.LITGROK_HUD_GLYPHS ? [{}] : [ROUND, { LITGROK_HUD_GLYPHS: 'nerd' }]) {
       const { plain } = run(sb, { env: { ...env, ...glyphs } });
       assert.doesNotMatch(plain.join('\n'), /[╭╮╰╯\ue0b4\ue0b6]/u, JSON.stringify(env));

@@ -182,10 +182,14 @@ test('a running turn moves the scene; a still clock, an idle session and reduced
 
 test('fewer colours, no colour, ASCII glyphs, and a light background have no scene', (t) => {
   const sb = sandbox(t, { ledger: TURN });
-  for (const env of [{ NO_COLOR: '' }, { LITGROK_HUD_COLOR: '0' }, { LITGROK_HUD_COLOR: '256' }, { LITGROK_HUD_COLOR: '16' }, { LITGROK_HUD_GLYPHS: 'ascii' }, LIGHT]) {
+  for (const env of [{ NO_COLOR: '' }, { LITGROK_HUD_COLOR: '0' }, { LITGROK_HUD_COLOR: '16' }, { LITGROK_HUD_GLYPHS: 'ascii' }, LIGHT]) {
     const text = stripVTControlCharacters(run(sb, { env }).join('\n'));
     assert.doesNotMatch(text, /[▁▂▃▄▅▆▇~]/u, JSON.stringify(env));
   }
+  // 256 colours draw the same scene as truecolor, mapped to the 256 palette.
+  const indexed = run(sb, { env: { LITGROK_HUD_COLOR: '256' } }).join('\n');
+  assert.match(stripVTControlCharacters(indexed), SUN, '256 colours keep the sun');
+  assert.doesNotMatch(indexed, /[34]8;2;/u, '256 colours print no 24-bit escape');
   const done = run(sandbox(t, { ledger: [...TURN, ['Stop', 5]] }), { running: false });
   assert.match(done.join('\n'), SUN, 'a finished turn keeps its sun, standing still');
 });

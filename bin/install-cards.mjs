@@ -83,8 +83,9 @@ export function wrapCells(text, cells) {
   return lines;
 }
 
-function colorDepth(env, stdout) {
-  const mode = terminalMode({ env, isTTY: stdout.isTTY });
+/** 'truecolor', '256', '16' or 'none', from what the terminal announces; `args` may hold --json or --no-color. */
+export function colorDepth(env, stdout, args = []) {
+  const mode = terminalMode({ env, isTTY: stdout.isTTY, args });
   if (mode === '256' && PLAIN_TERMS.test(env.TERM ?? '')) return '16';
   return mode;
 }
@@ -93,7 +94,8 @@ function cubeStep(value) {
   return value < 48 ? 0 : value < 115 ? 1 : Math.min(5, Math.floor((value - 35) / 40));
 }
 
-function colorCode([red, green, blue, basic], layer, depth) {
+/** The SGR parameters of a colour `[red, green, blue, basic16]` at a depth: 24-bit, the nearest 256-colour cell, or the basic code. */
+export function colorCode([red, green, blue, basic], layer, depth) {
   if (depth === '16') return String(basic + (layer === 'back' ? 10 : 0));
   const lead = layer === 'back' ? 48 : 38;
   if (depth === 'truecolor') return `${lead};2;${red};${green};${blue}`;

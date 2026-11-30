@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The installer's stage cards print 24-bit colour only on a terminal that announces truecolor (`COLORTERM`, or a programme known to draw it); on 256 colours their INSTALL, PAYLOAD, SAFETY and receipt lines use 256-colour or 16-colour values. The status command keeps its truecolor default; it draws 256 colours only when `LITGROK_HUD_COLOR=256` says so or when `install --user --status-line` recorded that in `~/.grok/litgrok-hud.json`. The install records only a positive observation: `truecolor` when the terminal announces it, `256` only when `TERM` names 256 colours, nothing announces more, the terminal is interactive and the shell is not SSH, tmux or screen; silence records nothing, a plain upgrade never records or overwrites, and the install prints a `HUD:` line whenever a depth was recorded or kept. On Apple Terminal a recorded 256 keeps the plain rows unless a depth is forced or `COLORFGBG` says dark, and the doctor `HUD:` line names that opt-in. Under 35 columns the one-row HUD keeps the running skill's name, clipped with an ellipsis. On 256 colours the status card keeps its frame, sun, badge and bars, drawn with the nearest 256-colour cells and square ends. A terminal that announces truecolor to the command always gets truecolor.
+- Under 35 columns the status command draws one compact row with one badge. The unframed rows (16 colours, no colour, `ascii` glyphs, a light background) no longer draw the `LIT` badge twice.
+- `litgrok doctor` ends with `STATUS_LINE:` (whether `~/.grok/config.toml` runs `lit-status-line.mjs`, which is the only way Grok Build draws the row and card) and `HUD:` (the depth and size the card gets in this shell); every install prints the `STATUS_LINE:` line too.
+
 ## 1.0.48 — 2026-11-29
 
 - The lit-plan approval question offers the goal as a second answer: `Approve plan and start work? (yes / yes goal / edit / no)`, with the `/goal` line under it. `yes` starts `start-work` on the plan with no goal, and `yes goal` starts it and arms the finish line. Before, every `yes` armed the goal, and the only way to start without one was to delete the plan's `## Done when` block.

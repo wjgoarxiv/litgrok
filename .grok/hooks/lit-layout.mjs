@@ -70,6 +70,22 @@ export function sgr(rgb, depth, background = false) {
   return `\u001b[${background ? 48 : 38};2;${rgb.join(';')}m`;
 }
 
+/** The same text with every 24-bit colour (38;2 and 48;2) replaced by the nearest 256-colour cell; nothing else changes. */
+export function toPalette256(text) {
+  return text.replace(/\u001b\[([0-9;]*)m/gu, (whole, params) => {
+    if (!params.includes(';2;')) return whole;
+    const parts = params.split(';');
+    const out = [];
+    for (let at = 0; at < parts.length; at += 1) {
+      if ((parts[at] === '38' || parts[at] === '48') && parts[at + 1] === '2' && at + 4 < parts.length) {
+        out.push(parts[at], '5', String(xterm256([Number(parts[at + 2]), Number(parts[at + 3]), Number(parts[at + 4])])));
+        at += 4;
+      } else out.push(parts[at]);
+    }
+    return `\u001b[${out.join(';')}m`;
+  });
+}
+
 // A painter for one colour depth; depth 0 returns the text untouched.
 export function painter(depth) {
   return {

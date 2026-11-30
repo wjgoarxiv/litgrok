@@ -28,6 +28,7 @@ function sandbox() {
 }
 
 function baseEnvironment(home) {
+  // A terminal that announces truecolor, as the status command needs to draw the 24-bit values.
   const env = { ...process.env, HOME: home };
   delete env.CI;
   delete env.NO_COLOR;
@@ -298,8 +299,8 @@ test('status line renders activation, idle fallback, plain text, NO_COLOR, and a
   const card = runStatus({ home, stateRoot, cwd: workspace, env: { LITGROK_HUD_COLOR: '0' } });
   const cardLines = stripVTControlCharacters(card.stdout).trimEnd().split('\n');
   assert.equal(cardLines.length, 2);
-  assert.match(cardLines[0], /^\[🔥LIT\] \| \(🔥 LIT\) · lit-plan {2,}idle$/u, 'the state sits at the right edge');
-  assert.equal([...cardLines[0]].length + 2, 79, 'without COLUMNS the card keeps to 79 cells (each of the two flames is two)');
+  assert.match(cardLines[0], /^\[🔥LIT\] \| · lit-plan {2,}idle$/u, 'one badge, and the state sits at the right edge');
+  assert.equal([...cardLines[0]].length + 1, 79, 'without COLUMNS the card keeps to 79 cells (the flame is two)');
   assert.equal(cardLines[1], 'grok-4 │ ctx [█▎░] 42%');
 
   const otherWorkspace = join(root, 'other-workspace');

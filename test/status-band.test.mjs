@@ -124,7 +124,7 @@ test('one-line mode keeps the family row within the 1024-character cut for the l
     assert.equal(lines.length, 1);
     assert.equal(plain[0], ' 🔥LIT  | Grok 4.5 [high] │ ctx [█▎░] 42%/2m │  🔥 LIT  IGNITED · lit-scientific-visualization 🔥');
     const card = runStatus(sb, { env: { COLUMNS: columns, ...LIGHT } });
-    assert.match(card.plain[0], /^▎ {2}🔥LIT {2}\| {2}🔥 LIT {2}· lit-scientific-visualization +idle$/u, 'the card title carries the whole skill name');
+    assert.match(card.plain[0], /^▎ {2}🔥LIT {2}\| · lit-scientific-visualization +idle$/u, 'the card title carries the whole skill name, after one badge');
   }
 });
 
@@ -136,7 +136,7 @@ test('no card without an active skill; a skill between turns shows an idle card;
   const sb = sandbox(t);
   seedLedger(sb.workspace, [...busyTurn(), ['Stop', 30, { signal: 'turn-ended' }]]);
   const between = runStatus(sb, { env: PLAIN });
-  assert.deepEqual([title(between), between.plain[1]], ['[🔥LIT] | (🔥 LIT) · litwork  1 agent idle', FIGURES], 'a skill between turns: the title says idle, beside the subagent still running');
+  assert.deepEqual([title(between), between.plain[1]], ['[🔥LIT] | · litwork  1 agent idle', FIGURES], 'a skill between turns: the title says idle, beside the subagent still running');
 
   const oneLine = runStatus(sb, { env: { ...PLAIN, LITGROK_HUD_LINES: '1' }, turnAgoMs: 100_000, promptId: 'p1' });
   assert.deepEqual(oneLine.plain, [LINE_ONE], 'LITGROK_HUD_LINES=1 keeps the compact row alone');
@@ -147,7 +147,7 @@ test('a running turn shows the turn timer, tool calls and running subagents from
   seedLedger(sb.workspace, busyTurn());
   const result = runStatus(sb, { env: PLAIN, turnAgoMs: 102_000, promptId: 'p1' });
   assert.equal(result.lines.length, 2, 'title and figures; no stage yet');
-  assert.match(title(result), /^\[🔥LIT\] \| \(🔥 LIT\) · litwork {2}3 tools · 1 agent ● 1m4\ds$/u);
+  assert.match(title(result), /^\[🔥LIT\] \| · litwork {2}3 tools · 1 agent ● 1m4\ds$/u);
   assert.equal(result.plain[1], FIGURES);
 
   // Without a prompt id the latest prompt in the ledger starts the turn.
@@ -177,13 +177,13 @@ test('without a turn field, an unended recent turn in the ledger runs, and a sto
 test('the card leaves out what LitGrok does not know instead of guessing', (t) => {
   const sb = sandbox(t);
   // No session id: Grok's timer is known, the ledger is not.
-  assert.match(title(runStatus(sb, { env: PLAIN, turnAgoMs: 7_000, sessionId: null })), /^\[🔥LIT\] \| \(🔥 LIT\) · litwork {2}● [7-9]s$/u);
+  assert.match(title(runStatus(sb, { env: PLAIN, turnAgoMs: 7_000, sessionId: null })), /^\[🔥LIT\] \| · litwork {2}● [7-9]s$/u);
   // A session with no ledger yet.
-  assert.match(title(runStatus(sb, { env: PLAIN, turnAgoMs: 7_000 })), /^\[🔥LIT\] \| \(🔥 LIT\) · litwork {2}● [7-9]s$/u);
+  assert.match(title(runStatus(sb, { env: PLAIN, turnAgoMs: 7_000 })), /^\[🔥LIT\] \| · litwork {2}● [7-9]s$/u);
   // A turn start Grok did not send, or one in the future, gives no timer.
   seedLedger(sb.workspace, busyTurn());
   assert.match(title(runStatus(sb, { env: PLAIN, extra: { turn: {} } })), / idle$/u);
-  assert.equal(title(runStatus(sb, { env: PLAIN, turnAgoMs: -600_000, promptId: 'p1' })), '[🔥LIT] | (🔥 LIT) · litwork  3 tools · 1 agent ● running');
+  assert.equal(title(runStatus(sb, { env: PLAIN, turnAgoMs: -600_000, promptId: 'p1' })), '[🔥LIT] | · litwork  3 tools · 1 agent ● running');
   // Torn lines and other sessions' records are skipped; a ledger reached through a symlink is not read.
   const file = seedLedger(sb.workspace, busyTurn());
   writeFileSync(file, `${JSON.stringify({ schema: 'litgrok.hook-event/v1', event: 'PostToolUse', sessionId: 'other', recordedAt: new Date().toISOString() })}\n{"torn`, { flag: 'a' });
@@ -192,13 +192,13 @@ test('the card leaves out what LitGrok does not know instead of guessing', (t) =
   const elsewhere = join(sb.root, 'elsewhere.jsonl');
   writeFileSync(elsewhere, `${JSON.stringify({ schema: 'litgrok.hook-event/v1', event: 'UserPromptSubmit', sessionId: SESSION, recordedAt: new Date().toISOString() })}\n`);
   symlinkSync(elsewhere, file);
-  assert.match(title(runStatus(sb, { env: PLAIN, turnAgoMs: 9_000 })), /^\[🔥LIT\] \| \(🔥 LIT\) · litwork {2}● (9|10)s$/u);
+  assert.match(title(runStatus(sb, { env: PLAIN, turnAgoMs: 9_000 })), /^\[🔥LIT\] \| · litwork {2}● (9|10)s$/u);
 });
 
 test('a turn that just ended shows a brief complete state, and only when the stop was not held', (t) => {
   const sb = sandbox(t);
   seedLedger(sb.workspace, [...busyTurn(125), ['Stop', 5, { signal: 'turn-ended' }]]);
-  assert.equal(title(runStatus(sb, { env: PLAIN })), '[🔥LIT] | (🔥 LIT) · litwork  3 tools · 1 agent ✓ complete 2m00s');
+  assert.equal(title(runStatus(sb, { env: PLAIN })), '[🔥LIT] | · litwork  3 tools · 1 agent ✓ complete 2m00s');
 
   seedLedger(sb.workspace, [...busyTurn(125), ['Stop', 40, { signal: 'turn-ended' }]]);
   assert.match(title(runStatus(sb, { env: PLAIN })), / idle$/u, 'the complete state fades after twenty seconds');
@@ -223,7 +223,7 @@ test('amber warnings: a plan-gate block this turn and a context nearing the auto
   const sb = sandbox(t, 'lit-plan');
   seedLedger(sb.workspace, [...busyTurn(), ['Stop', 30, { signal: 'turn-ended' }], ['Stop', 30, { signal: 'plan-gate-block' }]]);
   const gate = runStatus(sb, { env: PLAIN, turnAgoMs: 100_000, promptId: 'p1' });
-  assert.match(title(gate), /^\[🔥LIT\] \| \(🔥 LIT\) · lit-plan {2}3 tools · 1 agent YOUR TURN · plan gate ● 1m4\ds$/u);
+  assert.match(title(gate), /^\[🔥LIT\] \| · lit-plan {2}3 tools · 1 agent YOUR TURN · plan gate ● 1m4\ds$/u);
   assert.equal(gate.plain[1], '└ ⚠ plan gate: save plans/<slug>.md');
 
   seedLedger(sb.workspace, [...busyTurn(), ['Stop', 30, { signal: 'turn-ended' }], ['Stop', 30, { signal: 'auto-handoff-directive', percent: 80 }]]);
@@ -240,7 +240,7 @@ test('amber warnings: a plan-gate block this turn and a context nearing the auto
   // Between turns a context warning still shows, so the next turn's handoff is no surprise.
   seedLedger(sb.workspace, [...busyTurn(), ['Stop', 30, { signal: 'turn-ended' }]]);
   const between = runStatus(sb, { env: handoff, percent: 78 });
-  assert.equal(title(between), '[🔥LIT] | (🔥 LIT) · lit-plan  1 agent ⚠ ctx 78%→80%');
+  assert.equal(title(between), '[🔥LIT] | · lit-plan  1 agent ⚠ ctx 78%→80%');
   assert.equal(between.plain[1], '└ ⚠ ctx 78% → handoff at 80%');
 });
 
@@ -248,16 +248,17 @@ test('narrow rows give up the counts, then the timer, then the warning chip, and
   const sb = sandbox(t, 'lit-plan');
   seedLedger(sb.workspace, [...busyTurn(), ['Stop', 30, { signal: 'turn-ended' }], ['Stop', 30, { signal: 'plan-gate-block' }]]);
   const shown = (columns) => runStatus(sb, { env: { ...PLAIN, COLUMNS: String(columns) }, turnAgoMs: 100_000, promptId: 'p1' });
-  assert.match(title(shown(80)), /^\[🔥LIT\] \| \(🔥 LIT\) · lit-plan {2}3 tools · 1 agent YOUR TURN · plan gate ● 1m4\ds$/u);
-  assert.match(title(shown(56)), /^\[🔥LIT\] \| \(🔥 LIT\) · lit-plan {2}YOUR TURN ● 1m4\ds$/u);
-  assert.equal(title(shown(44)), '[🔥LIT] | (🔥 LIT) · lit-plan  YOUR TURN');
-  assert.equal(title(shown(31)), '[🔥LIT] | (🔥 LIT) · lit-plan', 'the chips go before the skill name is clipped');
-  assert.equal(title(shown(26)), '[🔥LIT] | (🔥 LIT) · lit…', 'and the skill name is clipped last');
-  for (const columns of [20, 22, 24, 30, 45, 64, 90, 120]) {
+  assert.match(title(shown(80)), /^\[🔥LIT\] \| · lit-plan {2}3 tools · 1 agent YOUR TURN · plan gate ● 1m4\ds$/u);
+  assert.match(title(shown(56)), /^\[🔥LIT\] \| · lit-plan {2}YOUR TURN · plan gate ● 1m4\ds$/u);
+  assert.match(title(shown(44)), /^\[🔥LIT\] \| · lit-plan {2}YOUR TURN ● 1m4\ds$/u);
+  assert.equal(title(shown(36)), '[🔥LIT] | · lit-plan  YOUR TURN', 'the counts and the timer go first; the warning chip stays while it fits');
+  for (const columns of [20, 22, 24, 26, 30, 31, 34, 36, 45, 64, 90, 120]) {
     const { plain } = shown(columns);
     for (const line of plain) assert.ok(cells(line) <= columns - 1, `${columns} columns: "${line}" is ${cells(line)} cells`);
-    assert.match(plain[0], /^\[🔥LIT\] \| \(🔥 LIT\)/u, `${columns} columns keep the brand`);
-    assert.match(plain.at(-1), /ctx/u, `${columns} columns keep the context gauge`);
+    // Under the card's 35 cells the status command draws its one-line row, which keeps the brand and gives up the rest by width.
+    if (columns < 35) assert.equal(plain.length, 1, `${columns} columns: one row`);
+    assert.match(plain[0], columns < 35 ? /^\[🔥LIT/u : /^\[🔥LIT\] \| ·/u, `${columns} columns keep the brand`);
+    if (columns >= 35) assert.match(plain.at(-1), /ctx/u, `${columns} columns keep the context gauge`);
   }
 });
 
@@ -268,14 +269,16 @@ test('colour: truecolor by default, 256 and 16 colour fallbacks, and none for NO
 
   const truecolor = run(LIGHT);
   assert.equal(truecolor.lines.length, 2);
-  assert.match(truecolor.lines[0], /\u001b\[48;2;255;45;149m/u, 'the brand chip is pink');
+  assert.match(truecolor.lines[0], /\u001b\[48;2;216;180;254m/u, 'the brand mark is the one pill');
+  assert.doesNotMatch(truecolor.lines[0], /\u001b\[48;2;255;45;149m/u, 'no second, pink brand chip');
   assert.match(truecolor.lines[0], /\u001b\[1m\u001b\[38;2;255;99;55m● 1m\d\ds\u001b\[0m$/u, 'the running state is the bold accent');
   assert.match(truecolor.lines[0], /^\u001b\[38;2;255;99;55m▎\u001b\[0m /u, 'an accent edge opens every card line');
   assert.match(truecolor.lines[1], /^\u001b\[38;2;\d+;\d+;\d+m▎\u001b\[0m /u);
   assert.equal(truecolor.plain[0].includes('\ue0b6'), false, 'basic glyphs by default');
 
   for (const [value, pattern] of [['256', /\u001b\[(?:38|48);5;\d{1,3}m/u], ['16', /\u001b\[(?:3[0-7]|4[0-7]|9[0-7]|10[0-7])m/u]]) {
-    const fallback = run({ LITGROK_HUD_COLOR: value });
+    // On a light background the 256-colour rows are unframed and use the 256 palette natively.
+    const fallback = run({ LITGROK_HUD_COLOR: value, ...(value === '256' ? LIGHT : {}) });
     const text = (result) => result.plain.map((line) => line.replace('[🔥LIT]', ' 🔥LIT ').replace(/ {2,}/gu, '  ').replace(/\d+s $/u, ''));
     assert.deepEqual(text(fallback), text(truecolor), `${value}: the same text`);
     for (const line of fallback.lines) {
@@ -284,11 +287,16 @@ test('colour: truecolor by default, 256 and 16 colour fallbacks, and none for NO
     }
     if (value === '16') assert.doesNotMatch(fallback.raw, /;5;/u);
   }
+  // On a dark background 256 colours draw the framed card, mapped to the 256 palette.
+  const framed256 = run({ LITGROK_HUD_COLOR: '256' });
+  assert.match(framed256.plain[0], /^╭/u, '256 colours keep the frame');
+  assert.doesNotMatch(framed256.raw, /\u001b\[(?:[\d;]*;)?(?:38|48);2;/u, '256 colours print no 24-bit escape');
+  assert.match(framed256.raw, /\u001b\[(?:[\d;]*;)?(?:38|48);5;\d{1,3}m/u);
 
   for (const env of [{ NO_COLOR: '' }, { LITGROK_HUD_COLOR: '0' }]) {
     const plain = run(env);
     assert.equal(plain.raw.includes('\u001b'), false, `${JSON.stringify(env)}: zero escape bytes`);
-    assert.match(title(plain), /^\[🔥LIT\] \| \(🔥 LIT\) · lit-scientific-visualization {2}3 tools · 1 agent ● 1m\d\ds$/u, 'chips fall back to brackets and the edge is left out');
+    assert.match(title(plain), /^\[🔥LIT\] \| · lit-scientific-visualization {2}3 tools · 1 agent ● 1m\d\ds$/u, 'chips fall back to brackets and the edge is left out');
     assert.equal(plain.lines[1], FIGURES);
   }
 });
@@ -322,10 +330,10 @@ test('Nerd glyphs are opt-in and need colour for the rounded caps; ascii glyphs 
   assert.doesNotMatch(nerd.raw, /[\ue0b4\ue0b6]/u, 'caps belong to the truecolor card on a dark background');
   const dark = runStatus(sb, { env: { LITGROK_HUD_GLYPHS: 'nerd' }, turnAgoMs: 100_000, promptId: 'p1' });
   assert.match(dark.plain[0], /^╭─ \ue0b6🔥 LIT\ue0b4 · litwork 1m4\ds ─+ \uf0ad 3 · \uf111 \uf0c0 1 · RUNNING \uf111 ─╮$/u);
-  assert.match(title(nerd), /^▎ {2}🔥LIT {2}\| {2}🔥 LIT {2}· litwork {2}\uf0ad 3 · \uf0c0 1 \uf111 \uf017 1m4\ds$/u);
+  assert.match(title(nerd), /^▎ {2}🔥LIT {2}\| · litwork {2}\uf0ad 3 · \uf0c0 1 \uf111 \uf017 1m4\ds$/u);
 
   const nerdPlain = runStatus(sb, { env: { LITGROK_HUD_GLYPHS: 'nerd', LITGROK_HUD_COLOR: '0' }, turnAgoMs: 100_000, promptId: 'p1' });
-  assert.match(title(nerdPlain), /^\[🔥LIT\] \| \(🔥 LIT\) · litwork {2}\uf0ad 3 · \uf0c0 1 \uf111 \uf017 1m4\ds$/u, 'without colour the chips fall back to brackets');
+  assert.match(title(nerdPlain), /^\[🔥LIT\] \| · litwork {2}\uf0ad 3 · \uf0c0 1 \uf111 \uf017 1m4\ds$/u, 'without colour the chips fall back to brackets');
   const other = runStatus(sb, { env: { ...PLAIN, LITGROK_HUD_GLYPHS: 'fancy' }, turnAgoMs: 100_000, promptId: 'p1' });
   assert.match(title(other), / 3 tools · 1 agent ● 1m4\ds$/u, 'an unknown value keeps basic glyphs');
 

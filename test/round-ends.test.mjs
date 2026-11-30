@@ -301,7 +301,7 @@ test('--glyphs saves a choice that plain installs keep, and the order is environ
   assert.equal(readHudSettings(env).glyphs, 'round');
   assert.equal((await install([...SURFACE], { env, home })).last, 'ROUND_ENDS: shown');
   assert.equal((await install(['install', '--user', '--yes', '--round'], { env, home })).last, 'ROUND_ENDS: shown');
-  assert.equal((await install(['doctor'], { env: { ...env, CI: '1', SSH_CONNECTION: 'x' }, home })).last, 'ROUND_ENDS: shown');
+  assert.deepEqual((await install(['doctor'], { env: { ...env, CI: '1', SSH_CONNECTION: 'x' }, home })).ends, ['ROUND_ENDS: shown']);
   assert.equal(drawsRoundCaps({ ...env, SSH_CONNECTION: 'x' }, () => false), true);
 
   for (const [setting, choice] of [['auto', 'auto'], ['round', 'round'], ['nerd', 'round'], ['square', 'square'], ['basic', 'square'], ['ascii', 'square']]) {

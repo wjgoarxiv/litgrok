@@ -13,7 +13,7 @@
                               ▀ ▀ ▀  ▀▀       ▀▀       ▀▀       ▀▀  ▀ ▀ ▀
                              ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
                                            LIT · grok build
-                    litgrok v1.0.48 · Grok Build skills, project rules, and hooks
+                    litgrok v9.9.9 · Grok Build skills, project rules, and hooks
 
  Installs into
  /tmp/qa/project/.grok,
@@ -21,7 +21,7 @@
 
  ✓ Install steps        4 of 4 checked
 
- ╭─  LIT  · LitGrok 1.0.48 is installed ────────────────────────────────────────────────────────────╮
+ ╭─  LIT  · LitGrok 9.9.9 is installed ────────────────────────────────────────────────────────────╮
  │                                                                                                  │
  │ Installed                                                                                        │
  │ ✓ Scope              /tmp/qa/project/.grok (project scope; use --user for user scope)            │

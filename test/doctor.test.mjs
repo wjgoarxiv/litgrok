@@ -13,7 +13,13 @@ const INSTALL_LINE = 'npm exec --yes --package @litfamily/litgrok@latest -- litg
 const OPT_OUTS = ['NO_UPDATE_NOTIFIER', 'CI', 'LITGROK_NO_UPDATE_CHECK'];
 // These runs carry no PATH, so grok is not found and the extensions line says so; test/extensions-manager.test.mjs
 // covers the line with a fake grok.
-const ROUND_LINE = 'ROUND_ENDS: square (no surface enabled; install --user --status-line adds the LIT status row)';
+// The last three lines of every doctor run: the row ends, whether the user config runs the status command, and the
+// depth and size the card is drawn in. These runs carry no COLORTERM and no recorded depth, so it is the released default.
+const ROUND_LINE = [
+  'ROUND_ENDS: square (no surface enabled; install --user --status-line adds the LIT status row)',
+  'STATUS_LINE: off (the LIT row and card appear only when [ui.status_line] in ~/.grok/config.toml runs lit-status-line.mjs; install --user --status-line adds it, and LitGrok never edits that file otherwise)',
+  'HUD: card in truecolor (default: nothing here says otherwise and no depth was recorded at install; LITGROK_HUD_COLOR=256 forces 256 colours); under 35 columns one row',
+].join('\n');
 const EXTENSIONS_LINE = 'EXTENSIONS: grok not checked · 1 to fix (run: litgrok extensions check)';
 
 function fakeRegistry(body) {

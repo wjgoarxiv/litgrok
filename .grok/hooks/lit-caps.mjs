@@ -25,9 +25,11 @@ export function hudSettingsPath(env = process.env) {
   return join(env.HOME || env.USERPROFILE || homedir(), '.grok', 'litgrok-hud.json');
 }
 
-/** What the installer saved for the status row. A missing or unreadable file reads as auto. */
+export const HUD_DEPTHS = Object.freeze(['truecolor', '256']);
+
+/** What the installer saved for the status row. A missing or unreadable file reads as auto and no recorded depth. */
 export function readHudSettings(env = process.env) {
-  const settings = { glyphs: 'auto', fontCheckedAt: null };
+  const settings = { glyphs: 'auto', fontCheckedAt: null, depth: null };
   try {
     const path = hudSettingsPath(env);
     const status = lstatSync(path);
@@ -36,8 +38,9 @@ export function readHudSettings(env = process.env) {
     if (saved?.schema !== HUD_SETTINGS_SCHEMA) return settings;
     if (GLYPH_CHOICES.includes(saved.glyphs)) settings.glyphs = saved.glyphs;
     if (Number.isFinite(Date.parse(saved.fontCheckedAt))) settings.fontCheckedAt = saved.fontCheckedAt;
+    if (HUD_DEPTHS.includes(saved.depth)) settings.depth = saved.depth;
   } catch {
-    return { glyphs: 'auto', fontCheckedAt: null };
+    return { glyphs: 'auto', fontCheckedAt: null, depth: null };
   }
   return settings;
 }
@@ -82,6 +85,48 @@ export function glyphChoice(env = process.env) {
   if (Object.hasOwn(SETTING_WORDS, setting ?? '')) return { choice: SETTING_WORDS[setting], from: 'environment' };
   const { glyphs } = readHudSettings(env);
   return { choice: glyphs, from: glyphs === 'auto' ? 'auto' : 'saved' };
+}
+
+/** The narrowest terminal that draws the card; below it the status command draws its one-line row. */
+export const MIN_CARD_CELLS = 35;
+
+// Terminal programmes that draw 24-bit colour; most set COLORTERM too, and a host may pass on only part of the environment.
+const TRUECOLOR_PROGRAMS = new Set(['iterm.app', 'wezterm', 'ghostty', 'vscode', 'hyper']);
+
+/** Whether the environment says the terminal draws 24-bit colour: COLORTERM, or a programme or TERM known to. */
+export function announcesTruecolor(env = process.env) {
+  return /truecolor|24bit/iu.test(env.COLORTERM ?? '') || Boolean(env.WT_SESSION) || Boolean(env.KITTY_WINDOW_ID)
+    || TRUECOLOR_PROGRAMS.has((env.TERM_PROGRAM ?? '').toLowerCase()) || /(?:^|-)(?:direct|truecolor|kitty|ghostty)$/u.test(env.TERM ?? '');
+}
+
+/**
+ * The colour depth of the status command: 0 for none, else 16, 256 or 24.
+ *   1. LITGROK_HUD_COLOR forces a depth (0, 16, 256, 24 or truecolor), and NO_COLOR means none.
+ *   2. A terminal that announces truecolor gets 24-bit colour.
+ *   3. `recorded` is what `install --user --status-line` saw in the user's real terminal ('256' or 'truecolor'). Grok
+ *      Build runs the status command and may pass on little of the environment, so the install is the one place that
+ *      can tell a 256-colour terminal from the others.
+ *   4. Otherwise the command cannot tell, and draws what it always drew: 24-bit colour. TERM saying 256 colours is not
+ *      proof, since truecolor terminals say that too.
+ */
+export function hudDepth(env = process.env, recorded = null) {
+  const setting = env.LITGROK_HUD_COLOR;
+  if (setting === '0' || Object.hasOwn(env, 'NO_COLOR')) return 0;
+  if (setting === '16') return 16;
+  if (setting === '256') return 256;
+  if (setting === '24' || setting === 'truecolor') return 24;
+  if (announcesTruecolor(env)) return 24;
+  return recorded === '256' ? 256 : 24;
+}
+
+/**
+ * Terminal.app's default profile is light and it is 256-only, yet it names no background. A 256-colour depth that was
+ * only recorded or defaulted there keeps the plain rows; LITGROK_HUD_COLOR=256 or a COLORFGBG that says dark (any
+ * COLORFGBG: a light one already gets the plain rows) is the user's opt-in to the card. A value the product does not
+ * know is no opt-in.
+ */
+export function plainOnAppleTerminal(env = process.env, depth = hudDepth(env)) {
+  return depth === 256 && env.LITGROK_HUD_COLOR !== '256' && env.TERM_PROGRAM === 'Apple_Terminal' && !env.COLORFGBG;
 }
 
 /** A terminal known to draw the round ends itself, whatever its font. */

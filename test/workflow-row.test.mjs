@@ -239,7 +239,7 @@ test('a finished call, an earlier stage path and a finished workflow read correc
   const done = sandbox(t, null);
   seedWorkflow(done.workspace, { stage: 'work', plan: { done: 7, total: 7 } }, { stage: 'review' }, { ended: true });
   const finished = runStatus(done, { env: PLAIN });
-  assert.match(finished.plain[0], /^\[🔥LIT\] \| \(🔥 LIT\) · workflow +idle$/u, 'a workflow without an active skill still opens the card');
+  assert.match(finished.plain[0], /^\[🔥LIT\] \| · workflow +idle$/u, 'a workflow without an active skill still opens the card, with one badge');
   assert.deepEqual(finished.plain.slice(1, 3), ['plan ━━━━ work ✓ ━━━━ review ✓ ━━━━ [done ✓]', '└ task 7/7 ▮▮▮▮▮▮▮'], 'a skipped stage has no tick');
 });
 
@@ -333,13 +333,14 @@ test('narrow rows shorten the rails, then drop the stage names, and always fit',
   assert.equal(shown(66)[1], 'interview ✓ ━━━━ plan ✓ ━━━━ [work 3/7] ━━━━ review · ──── done ·');
   assert.equal(shown(60)[1], 'interview ✓ ━━ plan ✓ ━━ [work 3/7] ━━ review · ── done ·');
   assert.equal(shown(54)[1], 'interview ✓ ━ plan ✓ ━ [work 3/7] ━ review · ─ done ·');
-  assert.equal(shown(30)[1], '✓━✓━[work 3/7]━·─·');
   assert.match(shown(79)[2], new RegExp(`^└ task 3/7 ▮▮▮▯▯▯▯ · next ▸ 4\\. a fairly long task… · tests ✓ 214 +${SPIN} Bash 0:3[1-4]$`, 'u'), 'the next task is clipped before anything goes');
   assert.match(shown(50)[2], new RegExp(`^└ task 3/7 ▮▮▮▯▯▯▯ · tests ✓ 214 +${SPIN} Bash 0:3[1-4]$`, 'u'), 'then it goes');
   for (const columns of [20, 24, 30, 40, 64, 79, 90, 120]) {
     const lines = shown(columns);
     for (const line of lines) assert.ok(cells(line) <= columns - 1, `${columns} columns: "${line}" is ${cells(line)} cells`);
-    assert.match(lines[1], /work/u, `${columns} columns keep the current stage`);
+    // Under the card's 35 cells the status command draws its one-line row; from 35 cells the map keeps the current stage.
+    if (columns < 35) assert.equal(lines.length, 1, `${columns} columns: one row`);
+    else assert.match(lines[1], /work/u, `${columns} columns keep the current stage`);
   }
 });
 

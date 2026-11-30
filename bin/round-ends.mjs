@@ -7,9 +7,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, linkSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
-import { HUD_SETTINGS_SCHEMA, drawsOwnCaps, glyphChoice, hasIconFont, hudSettingsPath, readHudSettings } from '../.grok/hooks/lit-caps.mjs';
+import { HUD_SETTINGS_SCHEMA, MIN_CARD_CELLS, announcesTruecolor, drawsOwnCaps, glyphChoice, hasIconFont, hudDepth, hudSettingsPath, plainOnAppleTerminal, readHudSettings } from '../.grok/hooks/lit-caps.mjs';
 import { forgetIconFont } from '../.grok/hooks/litgrok-hud-state.mjs';
-import { statusLineOn } from './status-line-config.mjs';
+import { statusLineOn, statusLineState } from './status-line-config.mjs';
 
 export const ICON_FONT = Object.freeze({
   release: 'v3.5.1',
@@ -64,8 +64,29 @@ function writeState(home, path, value) {
 }
 
 function saveSettings(env, home, change) {
-  const { glyphs, fontCheckedAt } = { ...readHudSettings({ ...env, HOME: home }), ...change };
-  writeState(home, hudSettingsPath({ ...env, HOME: home }), { schema: HUD_SETTINGS_SCHEMA, glyphs, ...(fontCheckedAt ? { fontCheckedAt } : {}) });
+  const { glyphs, fontCheckedAt, depth } = { ...readHudSettings({ ...env, HOME: home }), ...change };
+  writeState(home, hudSettingsPath({ ...env, HOME: home }), { schema: HUD_SETTINGS_SCHEMA, glyphs, ...(fontCheckedAt ? { fontCheckedAt } : {}), ...(depth ? { depth } : {}) });
+}
+
+/**
+ * What an interactive terminal positively says about its colours: 'truecolor' when it announces that, '256' only when
+ * TERM says 256 colours, nothing announces more, and the shell is not SSH, tmux or screen (SSH does not forward
+ * COLORTERM and a multiplexer may have started without it, so their silence is not evidence), and null otherwise.
+ */
+export function observeDepth(env, { interactive }) {
+  if (!interactive) return null;
+  if (announcesTruecolor(env)) return 'truecolor';
+  const term = env.TERM ?? '';
+  if (env.SSH_CONNECTION || env.SSH_TTY || env.SSH_CLIENT || env.TMUX || env.STY || /^(?:screen|tmux)/u.test(term)) return null;
+  return /256color/u.test(term) ? '256' : null;
+}
+
+/**
+ * Saves the depth `observeDepth` saw when the status row was installed: 'truecolor' or '256'. The status command runs
+ * under Grok Build, which may pass on little of the environment, so it reads this instead of guessing.
+ */
+export function saveDepth(env, home, depth) {
+  saveSettings(env, home, { depth });
 }
 
 /** Why the choice of ends cannot be saved, or null. Asked before an install writes its first file. */
@@ -284,6 +305,46 @@ export function roundEnds({ env, home, stdout, platform = process.platform, icon
   if (platform === 'win32') return square('Windows console', 'open Grok Build in Windows Terminal');
   if (font?.state === 'failed') return square(`font not installed (${font.why})`, 'rerun the install with --round');
   return square('no icon font', 'rerun the install with --round');
+}
+
+/**
+ * One line on whether Grok Build draws the LIT row and card at all. Grok takes `[ui.status_line]` only from the user's own
+ * config, so without LitGrok's command there the row and card never appear. Read-only; the config is never written here.
+ */
+export function statusLineNote({ home }) {
+  const state = statusLineState(join(home, '.grok'));
+  if (state === 'on') return 'STATUS_LINE: on (~/.grok/config.toml runs lit-status-line.mjs, so Grok Build draws the LIT row and card)';
+  if (state === 'other') return 'STATUS_LINE: other (~/.grok/config.toml sets its own [ui.status_line], left as it is; the LIT row and card appear only if that command is LitGrok\'s lit-status-line.mjs)';
+  return 'STATUS_LINE: off (the LIT row and card appear only when [ui.status_line] in ~/.grok/config.toml runs lit-status-line.mjs; install --user --status-line adds it, and LitGrok never edits that file otherwise)';
+}
+
+/**
+ * One line on the depth and size the card is drawn in, as the status command would pick them: from this shell's
+ * environment, the depth the install recorded in the user's real terminal, and the released default. `tty` is whether
+ * this shell is a real terminal, which is when its own silence about truecolor is worth a word.
+ */
+export function hudNote(env, { tty = false } = {}) {
+  const recorded = readHudSettings(env).depth;
+  const depth = hudDepth(env, recorded);
+  const tail = `under ${MIN_CARD_CELLS} columns one row`;
+  const forced = env.LITGROK_HUD_COLOR;
+  const name = depth === 0 ? 'no colour' : depth === 16 ? '16 colours' : depth === 256 ? '256 colours' : 'truecolor';
+  if (depth === 0) return `HUD: unframed rows, no colour (${Object.hasOwn(env, 'NO_COLOR') ? 'NO_COLOR is set' : 'LITGROK_HUD_COLOR=0'}); ${tail}`;
+  let source;
+  if (['16', '256', '24', 'truecolor'].includes(forced)) source = `LITGROK_HUD_COLOR=${forced}`;
+  else if (/truecolor|24bit/iu.test(env.COLORTERM ?? '')) source = `COLORTERM=${env.COLORTERM}`;
+  else if (announcesTruecolor(env)) source = 'this terminal announces truecolor';
+  else if (recorded === '256') source = 'recorded at install, when the terminal announced only 256 colours; LITGROK_HUD_COLOR=24 forces 24-bit';
+  else if (recorded === 'truecolor') source = 'recorded at install in a truecolor terminal';
+  else {
+    source = 'default: nothing here says otherwise and no depth was recorded at install; LITGROK_HUD_COLOR=256 forces 256 colours';
+    if (observeDepth(env, { interactive: tty }) === '256') source += '; this shell announces only 256 colours, so rerun install --user --status-line to record it';
+  }
+  if (depth === 16) return `HUD: unframed rows in 16 colours (${source}); ${tail}`;
+  if (env.LITGROK_HUD_GLYPHS === 'ascii') return `HUD: unframed rows in ${name} (LITGROK_HUD_GLYPHS=ascii draws no frame); ${tail}`;
+  if (/(?:^|;)(?:7|15)$/u.test(env.COLORFGBG ?? '')) return `HUD: unframed rows in ${name} (COLORFGBG names a light background); ${tail}`;
+  if (plainOnAppleTerminal(env, depth)) return `HUD: unframed rows in ${name} (Apple Terminal names no background; set COLORFGBG or LITGROK_HUD_COLOR=256); ${tail}`;
+  return `HUD: card in ${name} (${source}); ${tail}`;
 }
 
 /** Whether a `grok` command is on PATH. Nothing is started. */

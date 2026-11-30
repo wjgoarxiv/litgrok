@@ -5,10 +5,10 @@ import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, real
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveAutoHandoff } from './auto-handoff.mjs';
-import { drawsRoundCaps, hasIconFont, readHudSettings } from './lit-caps.mjs';
-import { cardLines, fillOf, gauge, shadeOf } from './lit-card.mjs';
+import { drawsRoundCaps, hasIconFont, hudDepth, plainOnAppleTerminal, readHudSettings } from './lit-caps.mjs';
+import { MIN_CARD_CELLS, cardLines, fillOf, gauge, shadeOf } from './lit-card.mjs';
 import { rewindCellRgb } from './lit-mark.mjs';
-import { MAX_LINE_CHARACTERS, ROLES, bandOf, cellWidth, clipCells, clock, duration, layoutLine, painter, plainText, segment, sgr, width } from './lit-layout.mjs';
+import { MAX_LINE_CHARACTERS, ROLES, bandOf, cellWidth, clipCells, clock, duration, layoutLine, painter, plainText, segment, sgr, toPalette256, width } from './lit-layout.mjs';
 import { blend, paintSunset } from './lit-sunset.mjs';
 import { CHROME } from './lit-synthwave.mjs';
 import { readHudRecordForCwd, rememberedIconFont, writeContextRecord } from './litgrok-hud-state.mjs';
@@ -301,7 +301,7 @@ function figuresOf(status, glyphs, handoff) {
 
 // The figures in the family order: model [effort] │ ctx [█▎░] n%/size, then the automatic handoff percent,
 // the session's cost and the Git branch, each left out when Grok did not send it.
-function figureSegments(status, { glyphs, paint, handoff, round = false }) {
+function figureSegments(status, { glyphs, paint, handoff, round = false, bare = false }) {
   const model = plainText(status?.model?.display_name, plainText(status?.model?.id, 'grok'));
   const effort = effortLevel(status?.effort?.level);
   const percent = finitePercent(status?.context_window?.used_percentage);
@@ -318,7 +318,8 @@ function figureSegments(status, { glyphs, paint, handoff, round = false }) {
     const band = bandOf(percent);
     const bar = blockBar(percent, 3, glyphs);
     const figure = `${percent}%${size ? `/${size}` : ''}`;
-    if (round) segments.push(segment(`ctx ${' '.repeat(5)} ${figure}`, () => `${accent('ctx ')}${gauge(percent, 5, ROLES[band], true)} ${paint.fg(figure, band)}`));
+    if (bare) segments.push(segment(`ctx ${figure}`, (text) => paint.fg(text, band)));
+    else if (round) segments.push(segment(`ctx ${' '.repeat(5)} ${figure}`, () => `${accent('ctx ')}${gauge(percent, 5, ROLES[band], true)} ${paint.fg(figure, band)}`));
     else segments.push(segment(`ctx [${bar.filled}${bar.partial}${bar.empty}] ${figure}`, () => (
       `${accent('ctx [')}${paint.fg(bar.filled, band)}${paint.hue(bar.partial, shadeOf(ROLES[band], bar.shade))}${paint.fg(bar.empty, 'empty')}${accent(']')} ${paint.fg(figure, band)}`)));
   }
@@ -444,10 +445,17 @@ function figureLeads(figures, glyphs, paint, afterMark) {
 // handoff percent, cost and branch. It is the whole HUD between workflows and in LITGROK_HUD_LINES=1
 // mode. A narrow row gives up the branch, the handoff percent, the cost and the version, then clips the
 // model name and last the discipline.
-function compactRow({ status, discipline, version, glyphs, paint, round, handoff, maxCells, looks = null, phase = null }) {
-  const [model, context, ...extras] = figureSegments(status, { glyphs, paint, handoff, round });
+function compactRow({ status, discipline, version, glyphs, paint, round, handoff, maxCells, looks = null, phase = null, narrow = false }) {
+  const [model, context, ...extras] = figureSegments(status, { glyphs, paint, handoff, round, bare: narrow && Boolean(discipline) });
   const figures = [model, context];
-  if (discipline) {
+  if (discipline && narrow) {
+    // Under the card's width the ignition mark does not fit; the skill that is running stays as its bare name, clipped
+    // with an ellipsis, and is shortened only after the model has been given up (its clip number is below the model's drop).
+    figures.push(segment(`${glyphs.dot} ${disciplineName(discipline, glyphs)}`, (text) => `${paint.fg(text.slice(0, glyphs.dot.length), 'dim')}${paint.fg(text.slice(glyphs.dot.length), 'accent', true)}`, {
+      clip: 0.3, minCells: width(glyphs.dot) + 2,
+      shrink: (cells) => `${glyphs.dot} ${disciplineName(discipline, glyphs, Math.max(1, cells - width(glyphs.dot) - 1))}`,
+    }));
+  } else if (discipline) {
     figures.push(looks?.look === 'lanes'
       ? ignitionSegment(discipline, glyphs, paint, round, { clip: 1, lanes: looks.lanes, look: looks.look })
       : ignitionSegment(discipline, glyphs, paint, round, { clip: 1 }));
@@ -543,7 +551,6 @@ function railFor(paint, glyphs) {
 // tool calls and subagents beside its state, as the family card's corner reads (● 1m42s running,
 // ✓ complete, ⚠ a warning, idle).
 function titleLine({ discipline, version, glyphs, paint, round, phase, warning, activity, maxCells, rail, now, looks = null }) {
-  const brand = chip(glyphs.fire ? `${glyphs.fire} LIT` : 'LIT', 'pink', paint, round);
   const name = discipline ?? 'workflow';
   const look = looks?.look ?? lookOf(discipline);
   const lanes = look === 'lanes' ? (looks?.lanes ?? laneStates(null)) : null;
@@ -581,11 +588,12 @@ function titleLine({ discipline, version, glyphs, paint, round, phase, warning, 
       return cells < width(nameText) ? clipCells(short, Math.max(1, cells), glyphs.ellipsis) : nameText;
     }
     : (cells) => `${glyphs.dot} ${disciplineName(name, glyphs, Math.max(1, cells - width(glyphs.dot) - 1))}`;
+  // The bracket mark is the one badge of the unframed rows; the name follows it after the `|`.
   const left = [
     brandSegment(version, glyphs, paint, { clip: 3, round }),
-    { ...segment(brand.plain, () => brand.painted), lead: ' | ', leadPainted: paint.fg(' | ', 'accent') },
     segment(nameText, namePaint, {
       clip: 0.5, minCells: lanes ? width(`REVIEW ${reported}/${lanes.length}`) : width(glyphs.dot) + 2, shrink: shrinkName,
+      lead: ' | ', leadPainted: paint.fg(' | ', 'accent'),
     }),
   ];
   const right = [];
@@ -778,7 +786,16 @@ function dressed(lines, { glyphs, running, now, maxCells, scene, notice, waiting
   return [...shown, ...out.slice(under)];
 }
 
+// The framed card is composed in 24-bit values; on a 256-colour terminal the finished lines are mapped to the
+// nearest 256-colour cells, so the card, frame, sun, badge and bars are the same, only the colour values differ.
+let quantize = false;
 function render(input) {
+  quantize = false;
+  const lines = renderCard(input);
+  return quantize ? lines.map(toPalette256) : lines;
+}
+
+function renderCard(input) {
   try {
     recordContextForHandoff(input);
   } catch {
@@ -792,14 +809,19 @@ function render(input) {
     record = null;
   }
   const discipline = record?.discipline ?? null;
-  const colorSetting = process.env.LITGROK_HUD_COLOR;
-  const depth = colorSetting === '0' || Object.hasOwn(process.env, 'NO_COLOR') ? 0 : colorSetting === '256' ? 256 : colorSetting === '16' ? 16 : 24;
-  const paint = painter(depth);
+  const depth = hudDepth(process.env, readHudSettings().depth);
   const glyphSetting = process.env.LITGROK_HUD_GLYPHS;
   const glyphs = Object.hasOwn(GLYPHS, glyphSetting ?? '') ? GLYPHS[glyphSetting] : GLYPHS.basic;
+  // The frame is drawn in truecolor and in 256 colours on a dark background; 16 colours, no colour, the ascii glyphs and a
+  // light background keep the unframed rows.
+  // Terminal.app's default profile is light and 256-only, and it names no background: a recorded 256 keeps the plain rows
+  // there unless the user forced a depth (an opt-in) or a COLORFGBG says the background is dark.
+  const plainTerminal = plainOnAppleTerminal(process.env, depth);
+  const framed = (depth === 24 || depth === 256) && glyphs !== GLYPHS.ascii && !lightBackground() && !plainTerminal;
+  quantize = framed && depth === 256;
+  const paint = painter(quantize ? 24 : depth);
   // Round caps belong to truecolor on a dark background; everything else keeps one square form.
-  const framed = depth === 24 && glyphs !== GLYPHS.ascii && !lightBackground();
-  const round = framed && drawsRoundCaps(process.env, () => rememberedIconFont(() => hasIconFont(), process.env, Date.now(), readHudSettings().fontCheckedAt));
+  const round = framed && depth === 24 && drawsRoundCaps(process.env, () => rememberedIconFont(() => hasIconFont(), process.env, Date.now(), readHudSettings().fontCheckedAt));
   // Grok sets COLUMNS to the width of the row; without it the row keeps to 79 cells.
   const columns = Number.parseInt(process.env.COLUMNS ?? '', 10);
   const maxCells = Number.isFinite(columns) && columns >= 20 ? Math.min(columns, 1000) - 1 : 79;
@@ -867,8 +889,10 @@ function render(input) {
     if (card) return card;
   }
   // The card shows while a discipline is active or the session has a workflow stage; otherwise the
-  // HUD is the single row, with the other sessions' rows under it.
-  if (!discipline && !workflow?.stage) return finish([compactRow({ ...shared, looks, phase }), ...otherLines], notice);
+  // HUD is the single row, with the other sessions' rows under it. Below the card's width (35 cells) the row is
+  // the whole HUD: one badge, clipped with an ellipsis, never wider than the terminal.
+  const narrow = maxCells + 1 < MIN_CARD_CELLS;
+  if ((!discipline && !workflow?.stage) || narrow) return finish([compactRow({ ...shared, looks, phase, narrow }), ...otherLines], notice);
   const warning = warningText(input, activity, handoff);
   const live = turn.running ? activity?.live ?? null : null;
   const lines = [titleLine({ ...shared, phase, warning, activity, rail, looks })];

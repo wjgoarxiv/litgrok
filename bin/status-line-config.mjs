@@ -249,6 +249,17 @@ export function statusLineOn(root) {
   }
 }
 
+// 'on' when the user config runs LitGrok's status line, 'other' when it sets a status_line of its own, else 'off'.
+export function statusLineState(root) {
+  try {
+    const { text } = readConfig(join(root, 'config.toml'));
+    if (splitLines(text).some((line) => lineText(line).includes('lit-status-line.mjs'))) return 'on';
+    return hasSetting(text, 'status_line') ? 'other' : 'off';
+  } catch {
+    return 'off';
+  }
+}
+
 // The opt-in finish alert. Any notification setting of the user's own is left as it is.
 export function installNotifications(root, options = {}) {
   const path = join(root, 'config.toml');

@@ -7,12 +7,12 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 import { terminalMode, unicodeTerminal } from '../.grok/hooks/lit-mark.mjs';
 import { synthwaveRows } from '../.grok/hooks/lit-synthwave.mjs';
-import { GLYPH_CHOICES, hasIconFont, hudSettingsPath } from '../.grok/hooks/lit-caps.mjs';
+import { GLYPH_CHOICES, announcesTruecolor, hasIconFont, hudSettingsPath, readHudSettings } from '../.grok/hooks/lit-caps.mjs';
 import { AGENT_COMMAND, AGENT_HINTS, AGENT_POINTER, agentGuide } from './agent-guide.mjs';
 import { applyStoredGround, backupIfSectionAbsent, decideGround, groundReport, ruleSourceForInstall, runGround } from './ground-rule.mjs';
-import { cardTerminal, createCards } from './install-cards.mjs';
+import { cardTerminal, colorCode, colorDepth, createCards } from './install-cards.mjs';
 import { competingSummary, extensionsDoctorLine, runExtensions } from './extensions.mjs';
-import { ARCHIVE_VARIABLE, ICON_FONT, addIconFont, grokOnPath, planIconFont, removableFont, removeHudSettings, removeIconFont, roundEnds, saveGlyphs, unsafeSettings } from './round-ends.mjs';
+import { ARCHIVE_VARIABLE, ICON_FONT, addIconFont, grokOnPath, hudNote, observeDepth, planIconFont, removableFont, removeHudSettings, removeIconFont, roundEnds, saveDepth, saveGlyphs, statusLineNote, unsafeSettings } from './round-ends.mjs';
 import { installNotifications, installStatusLine, removeNotifications, removeStatusLine, statusLineOn } from './status-line-config.mjs';
 
 const PACKAGE_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -485,6 +485,21 @@ function settingRows(statusLine, notification, glyphs = null) {
   }));
 }
 
+// The status command runs under Grok Build, which may pass on little of the environment. `install --user --status-line`
+// records what the user's real terminal positively says about its colours (see observeDepth) and the command reads it.
+// A plain upgrade never records and never overwrites, an agent's shell or a CI log says nothing, and silence (SSH,
+// tmux, a terminal that does not say 256) records nothing and keeps whatever is there, the released default included.
+function recordDepth({ options, env, home, stdin, stdout }) {
+  if (options.command !== 'install' || options.scope !== 'user' || options.dryRun || !options.statusLine) return;
+  const depth = observeDepth(env, { interactive: Boolean(stdin?.isTTY && stdout.isTTY) });
+  if (depth === null) return;
+  try {
+    saveDepth(env, home, depth);
+  } catch {
+    // An unsafe state folder is the settings checks' to report; the install itself goes on.
+  }
+}
+
 function glyphsResult(env, home, glyphs) {
   if (!glyphs) return null;
   saveGlyphs(env, home, glyphs);
@@ -507,8 +522,26 @@ function packageVersion() {
   }
 }
 
-function paint(value, code, enabled) {
-  return enabled ? `\u001b[${code}m${value}\u001b[0m` : value;
+// The stage cards' colours, as [red, green, blue, basic 16-colour code]. Each is printed at the depth the terminal
+// announces (24-bit only for truecolor, else the nearest 256-colour cell or the basic code), never as a fixed 24-bit escape.
+const STAGE_COLORS = { ok: [80, 200, 80, 32], failed: [230, 60, 60, 31], skip: [148, 163, 184, 37], warn: [250, 204, 21, 33], title: [255, 99, 55, 33] };
+
+// `depth` is what colourDepth said ('truecolor', '256', '16') or false for no colour.
+function paintOpen(key, depth) {
+  return `\u001b[${colorCode(STAGE_COLORS[key], 'front', depth)}m`;
+}
+
+function paint(value, key, depth) {
+  return depth ? `${paintOpen(key, depth)}${value}\u001b[0m` : value;
+}
+
+// The colour depth of an installer run, or false: --no-color, a dry run (which is a plain preview) and a terminal with no colour draw none.
+function stageDepth(env, stdout, { noColor = false, dryRun = false, args = [] } = {}) {
+  if (noColor || dryRun) return false;
+  const depth = colorDepth(env, stdout, args);
+  if (depth === 'none') return false;
+  // The installer runs in the real terminal, so what it announces is direct; a programme known to draw 24-bit counts as announcing it.
+  return announcesTruecolor(env) ? 'truecolor' : depth;
 }
 
 function elapsedSince(start) {
@@ -533,7 +566,8 @@ function terminalColumns(stdout, env) {
 // terminal anyone looks at, so it gets only the plain line. Only the installer frame and --help print it.
 function markRows(stdout, env, colors, columns = terminalColumns(stdout, env)) {
   if (!stdout.isTTY) return synthwaveRows({ mode: 'plain' });
-  const mode = colors ? terminalMode({ env, isTTY: stdout.isTTY }) : unicodeTerminal(env) ? 'mono' : 'plain';
+  // The mark has a truecolor and a 256-colour form; the 16-colour terminals get its plain glyph scene.
+  const mode = colors && colors !== '16' ? terminalMode({ env, isTTY: stdout.isTTY }) : unicodeTerminal(env) ? 'mono' : 'plain';
   return synthwaveRows({ columns, mode });
 }
 
@@ -554,8 +588,8 @@ function alternateScope(options) {
 }
 
 function printInstallFrame(stdout, options, env, fileCount, root, cards, pointer) {
-  const colors = !options.noColor && !options.dryRun && terminalMode({ env, isTTY: stdout.isTTY }) !== 'none';
-  const yellow = colors ? '\u001b[38;2;250;204;21m' : '';
+  const colors = stageDepth(env, stdout, options);
+  const yellow = colors ? paintOpen('warn', colors) : '';
   const reset = colors ? '\u001b[0m' : '';
   const rule = `  ${'━'.repeat(Math.max(1, Math.min(46, terminalColumns(stdout, env) - 2)))}`;
   const payloadLabel = Number.isInteger(fileCount) ? `${fileCount} files · byte-identical copies only` : 'packaged .grok tree · byte-identical copies only';
@@ -582,9 +616,9 @@ function printInstallFrame(stdout, options, env, fileCount, root, cards, pointer
 }
 
 function statusMark(status, colors) {
-  if (status === 'ok') return paint('✓', '38;2;80;200;80', colors);
-  if (status === 'failed') return paint('✗', '38;2;230;60;60', colors);
-  return colors ? paint('○', '38;2;148;163;184', true) : '[skip]';
+  if (status === 'ok') return paint('✓', 'ok', colors);
+  if (status === 'failed') return paint('✗', 'failed', colors);
+  return colors ? paint('○', 'skip', colors) : '[skip]';
 }
 
 // The same steps for a person at a terminal: one card, then one row. Warnings wait until the card is folded.
@@ -671,7 +705,7 @@ class InstallProgress {
   }
 
   render() {
-    const frame = paint(BRAILLE_FRAMES[this.frameIndex] ?? BRAILLE_FRAMES[0], '38;2;250;204;21', this.colors);
+    const frame = paint(BRAILLE_FRAMES[this.frameIndex] ?? BRAILLE_FRAMES[0], 'warn', this.colors);
     this.stdout.write(`${CLEAR_LINE}  │ ${frame} ${this.label}`);
   }
 
@@ -701,8 +735,8 @@ function skipStep(progress, label, detail) {
 }
 
 function receiptCard(options, root, colors, { status, written, current, host }) {
-  const statusColor = status === 'Ready' || status === 'Already current' || status === 'Removed' ? '38;2;80;200;80' : '38;2;230;60;60';
-  const titleColor = status === 'Failed' ? '38;2;230;60;60' : '38;2;255;99;55';
+  const statusColor = status === 'Ready' || status === 'Already current' || status === 'Removed' ? 'ok' : 'failed';
+  const titleColor = status === 'Failed' ? 'failed' : 'title';
   return [
     '',
     `  ${paint('╭─ INSTALL RECEIPT', titleColor, colors)}`,
@@ -763,8 +797,8 @@ function closingCard(cards, options, root, env, { files, settings, ground, host 
 function failureCard(options, root, colors, step, message, { showHookTrust = true } = {}) {
   return [
     '',
-    `  ${paint('╭─ INSTALL FAILED', '38;2;230;60;60', colors)}`,
-    `  │ Status: ${paint('Failed', '38;2;230;60;60', colors)}`,
+    `  ${paint('╭─ INSTALL FAILED', 'failed', colors)}`,
+    `  │ Status: ${paint('Failed', 'failed', colors)}`,
     `  │ Scope: ${scopeDescription(options, root)}`,
     `  │ Step: ${step}`,
     `  │ Reason: ${message}`,
@@ -774,7 +808,7 @@ function failureCard(options, root, colors, step, message, { showHookTrust = tru
       '  │ Installer never runs git init or changes trust',
     ] : []),
     '  │ Next: resolve the issue and rerun the install',
-    `  ${paint('╰─', '38;2;230;60;60', colors)}`,
+    `  ${paint('╰─', 'failed', colors)}`,
     '',
   ].join('\n');
 }
@@ -1146,7 +1180,7 @@ function commandsApart(line) {
 }
 
 function extensionsCard(colors, caches, competing = []) {
-  const titleColor = '38;2;255;99;55';
+  const titleColor = 'title';
   return [
     `  ${paint('╭─ LITFAMILY EXTENSIONS', titleColor, colors)}`,
     ...extensionLines(caches, competing).map((line) => `  │ ${line}`),
@@ -1380,7 +1414,7 @@ async function runDoctor(args, { env, cwd, stdout, stderr, fetchFn, platform, ic
     }
   }
   const home = env.HOME || env.USERPROFILE || homedir();
-  stdout.write(`${roundEnds({ env, home, stdout, platform, iconFont })}\n`);
+  stdout.write(`${roundEnds({ env, home, stdout, platform, iconFont })}\n${statusLineNote({ home })}\n${hudNote(env, { tty: Boolean(stdout.isTTY) })}\n`);
   return 0;
 }
 
@@ -1422,7 +1456,7 @@ export async function run(args, context = {}) {
   const stderr = context.stderr ?? process.stderr;
   const cwd = context.cwd ?? process.cwd();
   if (args.some((arg) => arg === '--help' || arg === '-h') && args.every((arg) => ['--help', '-h', '--no-color'].includes(arg))) {
-    const colors = terminalMode({ env, isTTY: stdout.isTTY, args }) !== 'none';
+    const colors = stageDepth(env, stdout, { args });
     stdout.write(`${markRows(stdout, env, colors).join('\n')}\nlitgrok v${packageVersion()}\n\n${USAGE}\nAre you an agent? Run ${AGENT_COMMAND} and follow it.\n`);
     return 0;
   }
@@ -1559,9 +1593,16 @@ export async function run(args, context = {}) {
 
   function closeInstall(result, caches) {
     const ends = options.command === 'install' ? roundEnds({ env, home, stdout, platform, iconFont, font: result.font }) : result.removal;
+    // Whether Grok Build draws the LIT row and card depends on the user's own config, so every install says so.
+    const statusNote = options.command === 'install' ? statusLineNote({ home }) : null;
+    // A depth that was recorded or is kept, or a --status-line run that left the default, says which card the user gets.
+    const hudLine = options.command === 'install' && options.scope === 'user' && (options.statusLine || readHudSettings({ ...env, HOME: home }).depth)
+      ? hudNote({ ...env, HOME: home }, { tty: Boolean(stdout.isTTY) }) : null;
     if (!cards) {
       stdout.write(receiptCard(options, displayRoot, colors, { ...result, host }));
       if (caches) stdout.write(extensionsCard(colors, caches, competingSummary({ env, cwd })));
+      if (statusNote) stdout.write(`${statusNote}\n`);
+      if (hudLine) stdout.write(`${hudLine}\n`);
       if (ends) stdout.write(`${ends}\n`);
       return;
     }
@@ -1571,12 +1612,16 @@ export async function run(args, context = {}) {
     const font = result.font ? [{ status: result.font.state === 'failed' ? 'warning' : 'ok', label: 'Icon font', value: iconFontText(result.font) }] : [];
     closingCard(cards, options, displayRoot, env, { ...result, settings: [...result.settings, ...font], ground, host });
     if (!caches) {
+      if (statusNote) cards.line(statusNote);
+      if (hudLine) cards.line(hudLine);
       if (ends) cards.line(ends);
       return;
     }
     const lines = extensionLines(caches, competingSummary({ env, cwd }));
     // The first five lines are one paragraph.
     cards.text([lines.slice(0, 5).join(' '), ...lines.slice(5).flatMap(commandsApart)], 'LitFamily extensions');
+    if (statusNote) cards.line(statusNote);
+    if (hudLine) cards.line(hudLine);
     cards.line(ends);
   }
 
@@ -1704,6 +1749,7 @@ export async function run(args, context = {}) {
         if (options.statusLine) statusLineResult = installStatusLine(root);
         if (options.notify) notifyResult = installNotifications(root);
         endsResult = glyphsResult(env, home, options.glyphs);
+        recordDepth({ options, env, home, stdin, stdout });
       } catch (error) {
         if (error && typeof error === 'object') error.step = 'WRITE';
         throw error;
@@ -1744,6 +1790,7 @@ export async function run(args, context = {}) {
       const statusLineResult = options.statusLine ? installStatusLine(root) : null;
       const notifyResult = options.notify ? installNotifications(root) : null;
       const endsResult = glyphsResult(env, home, options.glyphs);
+      recordDepth({ options, env, home, stdin, stdout });
       const legacyDetail = removedLegacy === 0 ? '' : ` · ${removedLegacy} legacy removed`;
       const statusDetail = configDetail(statusLineResult, notifyResult, endsResult);
       if (groundAfter) applyStoredGround(home, groundAfter);

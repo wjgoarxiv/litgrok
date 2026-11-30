@@ -33,7 +33,9 @@ const oneLine = (text) => String(text).replace(/\s+/gu, ' ').trim().slice(0, 400
 // own switches); `cli` is what the installer-side marks follow (the terminal's colours and locale).
 const MODES = {
   truecolor: { depth: 'truecolor', colorterm: 'truecolor', status: { LITGROK_HUD_GLYPHS: 'nerd' }, cli: {} },
-  '256color': { depth: '256', colorterm: null, status: { LITGROK_HUD_COLOR: '256' }, cli: {} },
+  // A host that passes on no COLORTERM, after an install in a 256-colour terminal: the status command reads the depth the
+  // install recorded (`record`), as `litgrok install --user --status-line` leaves it. The installer's own cards see the terminal directly.
+  '256color': { depth: '256', colorterm: null, status: {}, cli: {}, record: '256' },
   'no-icon-font': { depth: 'basic', colorterm: 'truecolor', status: { LITGROK_HUD_GLYPHS: 'basic' }, cli: { LANG: 'C', LC_ALL: 'C' } },
   'narrow-30cols': { depth: 'truecolor', colorterm: 'truecolor', status: { LITGROK_HUD_GLYPHS: 'nerd' }, cli: {}, columns: 30 },
 };
@@ -96,6 +98,9 @@ export function judgeCapture({ surface, mode, ansi, plain }) {
   const badges = (plain.match(/\bLIT\b/gu) ?? []).length;
   const ignition = badges === 2 && entry.allowSecond?.test(plain);
   if (entry.single && badges > 1 && !ignition) return { verdict: 'FAIL', reason: `the LIT badge is drawn ${badges} times in one capture (twice on one line is a doubled badge)` };
+  // Below the card's 35 cells the status command draws its one compact row, never a clipped multi-row card.
+  const rows = plain.split('\n').filter((line) => line.trim()).length;
+  if (mode === 'narrow-30cols' && entry.surface === 'card' && rows > 1) return { verdict: 'FAIL', reason: `below the card width the status command must draw one row, the capture has ${rows}` };
   const forbidden = (entry.forbid ?? []).filter(([, pattern]) => pattern.test(plain)).map(([label]) => label);
   if (forbidden.length > 0) return { verdict: 'FAIL', reason: `not the card flow: the capture shows ${forbidden.join(', ')}` };
   const wanted = mode === 'narrow-30cols' && entry.narrowExpect ? entry.narrowExpect : entry.expect;
@@ -177,6 +182,13 @@ async function draw(state, paths, entry, modeName, index) {
   const env = { ...baseEnv(paths, mode, columns), ...(entry.kind === 'status' ? { ...mode.status, ...entry.env } : mode.cli) };
   const argv = entry.kind === 'status' ? [STATUS_HOOK] : [CLI, ...entry.args];
   const stdinFile = entry.kind === 'status' ? join(paths.base, 'status-input.json') : null;
+  if (entry.kind === 'status') {
+    const settings = join(paths.home, '.grok', 'litgrok-hud.json');
+    if (mode.record) {
+      mkdirSync(dirname(settings), { recursive: true });
+      writeFileSync(settings, `${JSON.stringify({ schema: 'litgrok.hud/v1', glyphs: 'auto', depth: mode.record })}\n`);
+    } else rmSync(settings, { force: true });
+  }
   if (stdinFile) writeFileSync(stdinFile, statusSample(paths));
   // An installer run gets a project of its own, so a second run never sees the files of the first.
   let cwd = paths.ws;

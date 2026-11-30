@@ -71,7 +71,7 @@
     {
       "path": "test/hud-style.test.mjs",
       "kind": "pinned",
-      "occurrences": 10,
+      "occurrences": 9,
       "why": "The status-line style contract pins the release shown in the badge and in the fake install manifest."
     },
     {

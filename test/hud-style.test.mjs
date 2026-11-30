@@ -73,7 +73,12 @@ test('the mark is the bold [🔥LIT v…] pill on the synthwave chrome in trueco
   assert.doesNotMatch(run(sb, { env: { LITGROK_HUD_GLYPHS: 'ascii' } }).plain[0], /🔥/u, 'the ascii glyph set keeps its fire-free mark');
   assert.ok(run(sb, { env: { LITGROK_HUD_GLYPHS: 'ascii' } }).lines[0].startsWith(pill('[LIT v1.0.48]')), 'the ascii glyph set still gets the pill in truecolor');
   assert.equal(run(sb, { env: LIGHT }).plain[0], ' 🔥LIT v1.0.48  | Grok 4.5 [high] │ ctx [█▎░] 42%/2m │ $1.87 │ git main');
-  assert.ok(run(sb, { env: { LITGROK_HUD_COLOR: '256' } }).lines[0].startsWith('\u001b[0m\u001b[1m\u001b[38;5;201m[🔥LIT v1.0.48]\u001b[0m'));
+  // 256 colours draw the same framed row as truecolor with the nearest 256-colour cells, never a plainer stand-in.
+  const indexed = run(sb, { env: { LITGROK_HUD_COLOR: '256', LITGROK_HUD_GLYPHS: 'basic' } });
+  const full = run(sb, { env: { LITGROK_HUD_COLOR: '24', LITGROK_HUD_GLYPHS: 'basic' } });
+  assert.deepEqual(indexed.plain, full.plain, 'the same cells in 256 colours');
+  assert.doesNotMatch(indexed.lines.join('\n'), /[34]8;2;/u, 'no 24-bit escape at depth 256');
+  assert.match(indexed.lines[0], /48;5;/u, 'the mark is still a filled pill');
   assert.ok(run(sb, { env: { LITGROK_HUD_COLOR: '16' } }).lines[0].startsWith('\u001b[0m\u001b[1m\u001b[36m[🔥LIT v1.0.48]\u001b[0m'));
 });
 
@@ -111,10 +116,10 @@ test('the card: the mark, the pink 🔥 LIT chip and the discipline in the accen
   assert.match(lines[0], /\u001b\[1;38;2;11;15;20;48;2;255;154;60m 🔥(?:\u001b\[48;2;[\d;]+m[ LIT]+){2,3}\u001b\[0m/u, 'the one brand pill runs from orange to pink with dark text');
   assert.equal(new Set(lines.map((line) => /^\u001b\[38;2;([\d;]+)m[╭│╰]/u.exec(line)?.[1])).size, 1, 'the frame has one left colour');
   const light = run(sb, { env: LIGHT });
-  assert.match(light.plain[0], /^▎ {2}🔥LIT v1\.0\.48 {2}\| {2}🔥 LIT {2}· litwork +idle$/u, 'a light background keeps the rows without a frame');
+  assert.match(light.plain[0], /^▎ {2}🔥LIT v1\.0\.48 {2}\| · litwork +idle$/u, 'a light background keeps the rows without a frame, with one badge');
   assert.match(light.lines[0], new RegExp(`\\u001b\\[1m\\u001b\\[${ACCENT}mlitwork`, 'u'), 'the discipline is the bold accent');
   assert.match(light.lines[0], new RegExp(`^\\u001b\\[${ACCENT}m▎`, 'u'), 'on a light background the card edge is the accent');
-  assert.match(light.lines[0], /\u001b\[48;2;255;45;149m\u001b\[38;2;11;15;20m\u001b\[1m 🔥 LIT \u001b\[0m/u, 'and the brand chip plain pink');
+  assert.equal((light.plain[0].match(/LIT/gu) ?? []).length, 1, 'the bracket mark is the only badge on the title row');
   assert.equal(light.plain.at(-1), '▎ Grok 4.5 [high] │ ctx [█▎░] 42%/2m │ $1.87 │ git main', 'the figures keep the family order');
 });
 

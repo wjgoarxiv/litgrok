@@ -3,6 +3,7 @@
 // Grok shows five lines. The title stands on the top edge, the stage map, the task and the skills inside, and the
 // context and the session's figures on the bottom edge. A part without data is left out; nothing is invented.
 
+import { MIN_CARD_CELLS } from './lit-caps.mjs';
 import { rewindCellRgb } from './lit-mark.mjs';
 import { MAX_LINE_CHARACTERS, ROLES, bandOf, cellWidth, clipCells, clock, layoutLine, segment, sgr, width } from './lit-layout.mjs';
 import { blend, paintSunset } from './lit-sunset.mjs';
@@ -17,7 +18,7 @@ const TRACK = [42, 36, 64];
 const PILL_STEPS = 4;
 const EDGE_STEPS = 12;
 const GAUGE_CELLS = 7;
-export const MIN_CARD_CELLS = 35;
+export { MIN_CARD_CELLS };
 // A wider card would spend Grok's 1024 characters on empty cells.
 const MAX_CARD_CELLS = 200;
 const MAX_LINES = 5;

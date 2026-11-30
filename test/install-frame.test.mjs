@@ -127,7 +127,8 @@ test('interactive TTY install colors the frame with 24-bit brand codes', async (
   const home = mkdtempSync(join(tmpdir(), 'litgrok-frame-color-'));
   const io = captureIo();
   try {
-    const code = await run(['install', '--user'], { cwd: home, env: { HOME: home, LANG: 'en_US.UTF-8' }, ...io });
+    // A terminal that announces truecolor gets the 24-bit values; test/hud-depth.test.mjs holds the 256-colour form.
+    const code = await run(['install', '--user'], { cwd: home, env: { HOME: home, LANG: 'en_US.UTF-8', COLORTERM: 'truecolor' }, ...io });
     assert.equal(code, 0, io.read().stderr);
     assert.match(io.read().stdout, /\[38;2;255;99;55m/u, 'Ignition Orange #FF6337 colors the receipt title');
   } finally {
