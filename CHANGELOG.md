@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `litgrok doctor` and `litgrok ground status` now say why the section is missing. `GROUND: off <path>` and `GROUND: absent <path>` are followed by a short reason in brackets: you left it out, or it was never added. The start of the line is the same as before.
+
 ## 1.0.49 — 2026-12-01
 
 - The status card now draws in 256 colours on a terminal that only does 256 colours. It is the same card, with the same frame, sun, `LIT` badge and bars, in the nearest 256-colour values. Before, 256 colours (chosen with `LITGROK_HUD_COLOR=256`) drew plain rows without the frame. A terminal that announces truecolor still gets truecolor, and a terminal LitGrok cannot read keeps the truecolor card as before.

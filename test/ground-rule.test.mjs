@@ -102,7 +102,7 @@ test('ground off removes the section and stays off until ground on or install --
       stdout: { isTTY: false, write(value) { status.out += String(value); return true; } },
       stderr: { isTTY: false, write() { return true; } },
     }), 0);
-    assert.match(status.out, new RegExp(`^GROUND: off ${rule}$`, 'm'));
+    assert.ok(status.out.split('\n').includes(`GROUND: off ${rule} (left out on your choice; litgrok ground on adds the LitGrok section)`), status.out);
     assert.equal(await run(['install', '--user', '--yes', '--no-ground'], { ...io(), cwd: root, env }), 0);
     assert.equal(inspectGround(readFileSync(rule, 'utf8')).state, 'absent');
     assert.equal(await run(['install', '--user', '--yes'], { ...io(), cwd: root, env }), 0);

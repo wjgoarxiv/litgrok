@@ -313,7 +313,7 @@ export function describeGround({ home }) {
   } catch (error) {
     if (error?.code !== 'ENOENT') return { status: 'malformed', path: rule, version: null };
   }
-  if (kind === 'missing') return { status: mode === 'off' ? 'off' : 'absent', path: rule, version: null };
+  if (kind === 'missing') return { status: mode === 'off' ? 'off' : 'absent', path: rule, version: null, scope: 'user' };
   const text = readUtf8(rule);
   if (text === null) return { status: 'malformed', path: rule, version: null };
   const found = inspectGround(text);
@@ -321,12 +321,18 @@ export function describeGround({ home }) {
   if (found.state === 'present') {
     return { status: found.version === packageVersion() ? 'present' : 'stale', path: rule, version: found.version };
   }
-  return { status: mode === 'off' ? 'off' : 'absent', path: rule, version: null };
+  return { status: mode === 'off' ? 'off' : 'absent', path: rule, version: null, scope: 'user' };
 }
+
+const GROUND_HINTS = {
+  off: 'left out on your choice; litgrok ground on adds the LitGrok section',
+  absent: 'no LitGrok section here and no choice stored',
+};
 
 export function formatGround(result) {
   if (result.status === 'present' || result.status === 'stale') return `GROUND: ${result.status} v=${result.version} ${result.path}`;
-  return `GROUND: ${result.status} ${result.path}`;
+  const hint = result.scope === 'user' ? GROUND_HINTS[result.status] : undefined;
+  return `GROUND: ${result.status} ${result.path}${hint ? ` (${hint})` : ''}`;
 }
 
 export function groundReport(env) {
