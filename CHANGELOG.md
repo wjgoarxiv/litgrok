@@ -2,7 +2,12 @@
 
 ## Unreleased
 
+## 1.0.50 — 2026-12-01
+
 - `litgrok doctor` and `litgrok ground status` now say why the section is missing. `GROUND: off <path>` and `GROUND: absent <path>` are followed by a short reason in brackets: you left it out, or it was never added. The start of the line is the same as before.
+- After a context compaction, the saved handoff is now handed to the model exactly once even when two tool calls start at the same moment. Before, both could claim it on macOS and the reload could arrive twice.
+- `lit-humanizer` no longer skips a project just because it lives under a folder named `plans` or a dot folder (such as a scratch folder). The check for internal paths now starts at the project root, found by its `.git`, and looks only below it. Files inside the project's own `plans`, `evidence` and similar folders are still skipped.
+- For maintainers: the release-command scan in CI fails when a folder it scans is missing or empty. The QA driver waits for a killed process group to be reaped before it judges it. Neither is packed.
 
 ## 1.0.49 — 2026-12-01
 
