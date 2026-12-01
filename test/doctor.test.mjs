@@ -13,12 +13,14 @@ const INSTALL_LINE = 'npm exec --yes --package @litfamily/litgrok@latest -- litg
 const OPT_OUTS = ['NO_UPDATE_NOTIFIER', 'CI', 'LITGROK_NO_UPDATE_CHECK'];
 // These runs carry no PATH, so grok is not found and the extensions line says so; test/extensions-manager.test.mjs
 // covers the line with a fake grok.
-// The last three lines of every doctor run: the row ends, whether the user config runs the status command, and the
-// depth and size the card is drawn in. These runs carry no COLORTERM and no recorded depth, so it is the released default.
+// The last four lines of every doctor run: the row ends, whether the user config runs the status command, the
+// depth and size the card is drawn in, and the hook-trust note. These runs carry no COLORTERM and no recorded depth,
+// so it is the released default.
 const ROUND_LINE = [
   'ROUND_ENDS: square (no surface enabled; install --user --status-line adds the LIT status row)',
   'STATUS_LINE: off (the LIT row and card appear only when [ui.status_line] in ~/.grok/config.toml runs lit-status-line.mjs; install --user --status-line adds it, and LitGrok never edits that file otherwise)',
   'HUD: card in truecolor (default: nothing here says otherwise and no depth was recorded at install; LITGROK_HUD_COLOR=256 forces 256 colours); under 35 columns one row',
+  'HOOKS: project hooks run only in a trusted Git project root (use /hooks-trust or, on Grok Build 1.0.13, grok --trust inspect --json); LitGrok cannot read Grok Build\'s trust record, so this cannot tell whether they are active, and a release that changes a hook needs a new review.',
 ].join('\n');
 const EXTENSIONS_LINE = 'EXTENSIONS: grok not checked · 1 to fix (run: litgrok extensions check)';
 
@@ -112,4 +114,16 @@ test('doctor accepts --no-color and rejects any other argument with the usage te
   assert.equal(rejected.code, 1);
   assert.match(rejected.stderr, /litgrok doctor \[--no-color\]/u);
   assert.equal(registry.calls.length, 0);
+});
+
+test('D-CX1 doctor prints the hook-trust requirement the install prints, and says a changed hook needs a new review', async () => {
+  const result = await doctor({ fetch: fakeRegistry({ version: VERSION }).fetch });
+  const line = result.stdout.split('\n').find((row) => row.startsWith('HOOKS:'));
+  assert.ok(line, `no HOOKS line in:\n${result.stdout}`);
+  assert.match(line, /\/hooks-trust/u, 'names the trust command the install names');
+  assert.match(line, /grok --trust inspect --json/u);
+  assert.match(line, /cannot read/iu, 'says LitGrok cannot read Grok Build\'s trust record');
+  assert.match(line, /release that changes a hook needs a new review/u);
+  assert.equal(result.stdout.split('\n').filter((row) => row.startsWith('HOOKS:')).length, 1);
+  assert.deepEqual(result.written, [], 'doctor writes nothing, in the fixture home or anywhere else');
 });

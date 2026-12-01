@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -296,4 +296,101 @@ test('the plan gate keeps its turn end, and the goal check still comes after the
   assert.match(stop(goal).json?.reason ?? '', /lit-pptx/u, 'the skill check blocks once');
   assert.match(stop(goal, { stopHookActive: true }).json?.reason ?? '', /LitGrok goal question/u, 'the goal question still comes');
   assert.equal(stop(goal, { stopHookActive: true }).json, null);
+});
+
+// ---- Plan 2B group 6 (D-O): the suggestion tier for a prompt without `lit` -------------------------------
+
+const ledgerRecords = (fx) => {
+  const directory = join(fx.root, '.grok', 'litgrok', 'session-ledger');
+  return existsSync(directory)
+    ? readdirSync(directory).filter((name) => name.endsWith('.jsonl')).flatMap((name) => readFileSync(join(directory, name), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)))
+    : [];
+};
+
+test('D-O a prompt without lit that matches a rule gets one suggestion on the first tool call, with none, and one ledger record', (t) => {
+  const fx = project(t);
+  const sent = prompt(fx, 'draw a flowchart of the login steps and save it as login.mmd');
+  assert.equal(sent.stdout, '', 'the prompt hook prints nothing, the host would drop it');
+  const first = pre(fx);
+  const context = first.json?.hookSpecificOutput?.additionalContext ?? '';
+  assert.match(context, /skill suggestion/iu);
+  assert.match(context, /lit-diagram-drawer/u);
+  assert.match(context, /\bnone\b/u, 'the model may decline');
+  assert.match(context, /lit-diagram-drawer:lit-diagram-drawer/u, 'a moved skill is named as its extension skill');
+  assert.doesNotMatch(pre(fx).stdout, /skill suggestion/iu, 'the offer comes once a turn');
+  const records = ledgerRecords(fx).filter((record) => record.signal === 'skill-suggest');
+  assert.equal(records.length, 1, 'one record of the offer');
+  assert.deepEqual(records[0].skills, ['lit-diagram-drawer']);
+  assert.equal(stop(fx).stdout, '', 'a suggestion is never a Stop block');
+  prompt(fx, 'thanks');
+  assert.doesNotMatch(pre(fx).stdout, /skill suggestion/iu, 'the next turn without a match offers nothing');
+  assert.equal(ledgerRecords(fx).filter((record) => record.signal === 'skill-suggest').length, 1);
+});
+
+test('D-O a prompt that no rule matches, a lit prompt and a prompt in a start-work run get no suggestion', (t) => {
+  const fx = project(t);
+  prompt(fx, 'rename the helper in notes.md');
+  assert.doesNotMatch(pre(fx).stdout, /skill suggestion/iu);
+  prompt(fx, 'lit draw a flowchart of the login steps');
+  const planned = pre(fx).json?.hookSpecificOutput?.additionalContext ?? '';
+  assert.match(planned, /Skill plan:/u, 'a lit prompt keeps its plan');
+  assert.doesNotMatch(planned, /skill suggestion/iu);
+  assert.equal(ledgerRecords(fx).filter((record) => record.signal === 'skill-suggest').length, 0);
+  // During this session's start-work run the offer is never written, whatever the prompt says.
+  const run = project(t);
+  spawnSync('git', ['init', '-q', '-b', 'feat/qa'], { cwd: run.root });
+  writeFileSync(join(run.root, 'check.mjs'), 'process.exit(0);\n');
+  writeFileSync(join(run.root, 'plans', 'p.md'), '# p\n\n## Todos\n\n- [ ] 1. First row\n\n## Done when\n\n- check: `node check.mjs`\n');
+  prompt(run, 'start-work plans/p.md');
+  assert.ok(existsSync(join(run.root, '.grok', 'litgrok', 'start-work', 'run.json')), 'the run started');
+  prompt(run, 'draw a flowchart of the login steps and save it as login.mmd');
+  assert.equal(existsSync(planFile(run)), false, 'no suggestion is written during a run');
+  assert.doesNotMatch(pre(run).stdout, /skill suggestion/iu);
+  assert.equal(ledgerRecords(run).filter((record) => record.signal === 'skill-suggest').length, 0);
+});
+
+test('D-O the skill-suggest record is not a tool call: the status line still shows the tool in flight', (t) => {
+  const status = (fx) => {
+    const input = { session_id: 'session-a', cwd: fx.root, workspace: { current_dir: fx.root }, model: { display_name: 'Grok 4.5' }, turn: { started_at_ms: Date.now() - 5000 }, context_window: { used_percentage: 10, context_window_size: 2000000 } };
+    const env = { ...process.env, HOME: fx.home, LITGROK_HUD_STATE_ROOT: fx.hud, LITGROK_HUD_COLOR: '0', COLUMNS: '160', TERM: 'xterm-256color' };
+    for (const key of ['NO_COLOR', 'LITGROK_HUD_LINES', 'CI']) delete env[key];
+    return spawnSync(process.execPath, [join(HOOKS, 'lit-status-line.mjs')], { cwd: fx.root, encoding: 'utf8', env, input: `${JSON.stringify(input)}\n` }).stdout;
+  };
+  // The live step is drawn while a workflow stage is set, so a lit prompt first opens one; the next prompt has no lit.
+  const control = project(t);
+  prompt(control, 'lit rename the helper in notes.md');
+  prompt(control, 'rename the helper in notes.md too');
+  pre(control, 'inspect_widget', {});
+  assert.match(status(control), /inspect_widget/u, 'the harness shows a tool in flight');
+  const fx = project(t);
+  prompt(fx, 'lit rename the helper in notes.md');
+  prompt(fx, 'draw a flowchart of the login steps and save it as login.mmd');
+  pre(fx, 'inspect_widget', {});
+  assert.equal(ledgerRecords(fx).filter((record) => record.signal === 'skill-suggest').length, 1);
+  assert.match(status(fx), /inspect_widget/u, 'the suggestion record did not replace the call in flight');
+  assert.equal(ledgerRecords(fx).filter((record) => record.event === 'PreToolUse' && !record.tool).length, 0, 'no PreToolUse record without a tool');
+});
+
+test('D-O the suggestion rules keep recall at 0.85 or more and near-miss false positives at 0.10 or less', async () => {
+  const { suggestSkills } = await import('../.grok/hooks/skill-plan.mjs');
+  const offered = (text) => suggestSkills(text).map(({ id }) => id);
+  const positives = [
+    ['draw a flowchart of the login steps', 'lit-diagram-drawer'], ['make an architecture diagram of the services', 'lit-diagram-drawer'],
+    ['서비스 구성도를 그려줘', 'lit-diagram-drawer'], ['create a sequence diagram for the checkout flow', 'lit-diagram-drawer'],
+    ['plot the isotherm data from results.csv as a figure', 'lit-scientific-visualization'], ['이 측정 데이터로 그래프 그려줘', 'lit-scientific-visualization'],
+    ['make a scatter plot of the experiment results in data.csv', 'lit-scientific-visualization'], ['draw a P&ID for the reactor feed loop', 'lit-schematic'],
+    ['반응기 공정도를 그려줘', 'lit-schematic'], ['make an isometric cutaway of the heat exchanger', 'lit-schematic'],
+    ['가사 영상 만들어줘', 'lit-typographic-motion'], ['make a kinetic typography video for the intro', 'lit-typographic-motion'],
+  ];
+  const nearMisses = [
+    'what is a flowchart', 'explain how the dependency graph is built', '이 그래프 DB 쿼리가 뭐야', 'fix the chart tooltip bug', 'add a chart component to the dashboard',
+    'build the graph database layer', 'write the report on the experiment results', 'plot twist: rename the helper', 'edit the video and trim the first ten seconds',
+    'fix the P&ID tag parser', 'document the diagram module', 'clean up the data loader',
+  ];
+  const hit = positives.filter(([text, id]) => offered(text).includes(id)).length;
+  const falsePositives = nearMisses.filter((text) => offered(text).length > 0);
+  assert.ok(hit / positives.length >= 0.85, `recall ${hit}/${positives.length}`);
+  assert.ok(falsePositives.length / nearMisses.length <= 0.10, `near misses offered: ${falsePositives.join(' | ')}`);
+  assert.deepEqual(offered('lit draw a flowchart of the login steps'), [], 'a lit prompt is planned, never offered');
+  assert.deepEqual(offered('lit-plan draw a flowchart of the login steps'), []);
 });

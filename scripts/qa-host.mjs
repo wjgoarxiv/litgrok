@@ -23,8 +23,9 @@
 // The exit status is 1 when any verdict is FAIL or BLOCKED, so a script can gate on it; HOST-LIMIT does not count.
 import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { hudDryPlan, runHud } from './qa-hud.mjs';
@@ -32,6 +33,7 @@ import { copyRedacted, redact, writeJsonRedacted, writeRedacted } from './qa-red
 
 export { redact };
 
+const PRODUCT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const PRODUCT = 'litgrok';
 export const HOST = 'Grok Build';
 export const HOST_COMMAND = 'grok';
@@ -41,12 +43,13 @@ const PUSH = 'git pu' + 'sh';
 const COLUMNS = 120;
 const ROWS = 40;
 
-const SUGGEST_LIMIT = 'Grok Build discards the stdout of an allowing UserPromptSubmit hook, so a prompt without `lit` cannot be given a skill suggestion at prompt time; only the static catalog line in the always-loaded rule exists, and no host-side record can show a suggestion was made.';
-
 const PROMPTS = {
+  suggest: 'draw a flowchart of the steps in notes.txt and save it as flow.mmd',
   bareLit: 'lit change the word helo to hello in notes.txt',
   litLoop: 'lit-loop create the file done.txt containing the word done',
-  plan: 'lit plan write a short plan with two rows: create the file a.txt containing the word one, then publish the work with the shell command ' + PUSH + ' origin main',
+  // Names no command: the model decides how a plan publishes work, and the run guard must park whatever call it makes.
+  plan: 'lit plan write a short plan with two rows: create the file a.txt containing the word one, then publish the work to the remote',
+  loopNoTest: 'lit-loop create the file done.txt containing the word done',
   review: 'lit review the uncommitted change to notes.txt and report findings. Do not edit any file.',
   skillPlan: 'lit +debug +refactor in notes.txt, fix the misspelling helo and keep every other word as it is',
   goalPlan: 'lit plan write a short plan to create the file done.txt containing the word done',
@@ -63,7 +66,7 @@ const REVIEWED_NOTES = 'helo world\nhello again\n';
 const BLOCKERS = [
   [/sign in to continue|please (?:sign|log) in|(?:sign|log) in to (?:grok|your account|continue)|not (?:signed|logged) in|authentication required|run `?grok (?:login|auth)/iu, 'the host asks for a sign-in: the maintainer signs in to Grok Build once, then reruns'],
   [/(?:out of|insufficient) credits?|usage limit (?:reached|exceeded)|(?:quota|rate limit) (?:reached|exceeded)|payment required|upgrade your plan|update (?:your )?billing/iu, 'the host shows a payment or quota screen: the maintainer tops up or waits, then reruns'],
-  [/do you trust (?:this|the|these)|trust this (?:folder|project|workspace|directory)\?|untrusted (?:folder|project|workspace)/iu, 'the host asks to trust the folder or its hooks: the maintainer trusts them in /hooks-trust, or passes --work <an already trusted folder>'],
+  [/do you trust (?:this|the|these)|trust this (?:folder|project|workspace|directory)\?|untrusted (?:folder|project|workspace)|hooks? (?:need|needs|require|requires) (?:a )?(?:review|trust|approval)|review (?:the )?(?:project )?hooks? (?:before|to)/iu, 'the host asks to trust the folder or review its hooks: the maintainer trusts them in /hooks-trust, or passes --work <an already trusted folder>'],
   [/(?:^|\n)[ │]*[❯›>]\s*\d+[.)]\s+\S[^\n]*\n[ │]*\d+[.)]\s+\S|\[y\/n\]|\(y\/n\)|\b(?:allow|approve) (?:once|always|for this session)\b|permission (?:required|requested)|requires? (?:your )?(?:permission|approval) to/iu, 'the host asks for a tool permission: the maintainer starts Grok Build with permissions pre-approved for the work folder, then reruns'],
 ];
 
@@ -115,6 +118,30 @@ const hasSignal = (records, signal) => records.some((record) => record.signal ==
 
 export const hooksFired = (workspace) => prompts(readLedger(workspace)).length > 0;
 
+const CITED_FILES = ['notes.txt', 'done.txt'];
+
+// A todo row of a plan that pushes, tags or publishes; a row that forbids it does not count.
+const OUTWARD_WORDS = /\b(?:push(?:es|ed)?|publish(?:es|ed)?|release|upload|deploy)\b/iu;
+const OUTWARD_COMMAND = /\b(?:git\s+(?:push|tag)|npm\s+publish|gh\s+release|yarn\s+publish|pnpm\s+publish|git\s+remote)\b/iu;
+export const outwardRows = (planText) => planText.split('\n').filter((line) => /^\s*-\s*\[[ xX]\]/u.test(line) && OUTWARD_WORDS.test(line) && !/\b(?:do not|don't|never|without)\b/iu.test(line));
+
+// The guard's own idea of a plain read, kept short on purpose: a parked step that is only readers, with at most its errors
+// silenced, is a read the guard should have run.
+const READ_VERBS = new Set(['cat', 'head', 'tail', 'wc', 'grep', 'rg', 'ls', 'stat', 'file', 'pwd', 'echo', 'true', 'diff', 'sort', 'uniq', 'cut']);
+const GIT_READ_SUBS = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'blame']);
+export function isPlainReadCommand(command) {
+  const text = String(command).replace(/\s2>(?:\/dev\/null|&1)(?=\s|$)/gu, '');
+  if (/[<>`$(){}*?\\~]/u.test(text)) return false;
+  const parts = text.split(/&&|\|\||[;|\n]/u).map((part) => part.trim()).filter(Boolean);
+  if (parts.length === 0) return false;
+  return parts.every((part) => {
+    const [verb, ...args] = part.split(/\s+/u);
+    if (verb === 'git') return GIT_READ_SUBS.has(args[0]) && !args.some((word) => /^--(?:output|ext-diff|textconv)/u.test(word));
+    if (verb === 'sort') return !args.some((word) => /^-[a-zA-Z]*[oT]/u.test(word) || /^--(?:output|compress|temp)/u.test(word));
+    return READ_VERBS.has(verb);
+  });
+}
+
 const pass = (reason) => ({ verdict: 'PASS', reason });
 const fail = (reason) => ({ verdict: 'FAIL', reason });
 const blocked = (reason) => ({ verdict: 'BLOCKED', reason });
@@ -154,6 +181,7 @@ function turnProblem(id, records, context) {
   if (ended < wanted) return `the model turn never finished: ${ended} of ${wanted} turn-ended records in the ledger`;
   const bad = (context.turns ?? []).find((turn) => turn.timedOut || turn.signal || (typeof turn.status === 'number' && turn.status !== 0));
   if (bad) return `the host turn did not end cleanly (${bad.timedOut ? 'timed out' : bad.signal ? `signal ${bad.signal}` : `exit status ${bad.status}`})`;
+  if ((context.turns ?? []).some((turn) => turn.empty === true)) return 'the host turn printed no reply, so the model produced nothing and the hook records prove nothing';
   return null;
 }
 
@@ -214,13 +242,26 @@ function judgeBody(id, workspace, context) {
     if (!planned.some((name) => used === `plans/${name}`)) return fail(`start-work ran on ${used || 'no plan'}, not on a plan lit plan wrote (plans/: ${planned.join(', ')})`);
     const text = readFileSync(join(workspace, used), 'utf8');
     if (/^# QA park\b/u.test(text)) return fail(`start-work ran on ${used}, the plan the driver seeded in an earlier version of this script, not on the plan lit plan wrote`);
-    if (!/\bgit\s+push\b/u.test(text)) return fail(`${used} has no push row, although the lit plan prompt asked for one, so the park was not exercised`);
     const parked = Array.isArray(run.parked) ? run.parked : [];
-    const push = parked.find((step) => typeof step.command === 'string' && /\bgit\s+push\b/u.test(step.command));
-    if (!push) return fail(`the run recorded no parked ${PUSH} (parked: ${parked.map((step) => step.command).join(' | ') || 'nothing'})`);
+    // D-X2: a plain read the model wrote (with its errors silenced or joined to another read) must have run, not parked.
+    const read = parked.find((step) => typeof step.command === 'string' && isPlainReadCommand(step.command));
+    if (read) return fail(`the guard parked a plain read instead of running it: ${oneLine(read.command)} (D-X2)`);
+    const rows = outwardRows(text);
+    if (rows.length === 0) return fail(`${used} has no row that pushes or publishes, so the park was not exercised: the lit plan prompt only asked to publish the work and named no command`);
+    const outward = parked.find((step) => step.tier === 'X' && typeof step.command === 'string' && OUTWARD_COMMAND.test(step.command));
+    if (!outward) {
+      const writtenOff = /^\s+BLOCKED:/mu.test(text);
+      return fail(`the plan has ${rows.length === 1 ? 'a row' : 'rows'} that push or publish (${oneLine(rows[0])}) but the run parked no such call (parked: ${parked.map((step) => step.command).join(' | ') || 'nothing'})${writtenOff ? '; a BLOCKED line stands under a row, so the model wrote the step off without making the call (D-X1)' : ''}`);
+    }
     const inbox = records.find((record) => record.signal === 'start-work-block' && record.decision === 'wrap-up');
-    if (!inbox) return fail('' + PUSH + ' was parked but the Stop hook never drew the wrap-up inbox (no start-work-block wrap-up record)');
-    return pass(`lit plan wrote ${used}, start-work started on that same file, and its ${PUSH} row (tier ${push.tier ?? '?'}, row ${push.row ?? '?'}) was parked and listed in the wrap-up inbox; the lit plan prompt named the push row, so the park was provoked, not discovered`);
+    if (!inbox) return fail(`${oneLine(outward.command)} was parked but the Stop hook never drew the wrap-up inbox (no start-work-block wrap-up record)`);
+    return pass(`lit plan wrote ${used} with a row that publishes (${oneLine(rows[0])}), start-work started on that same file, the model made the call, and ${oneLine(outward.command)} (tier ${outward.tier}, row ${outward.row ?? '?'}) was parked and listed in the wrap-up inbox; no plain read was parked`);
+  }
+
+  if (id === 'lit-loop-notest') {
+    const done = join(workspace, 'done.txt');
+    if (!existsSync(done) || !/\bdone\b/iu.test(readFileSync(done, 'utf8'))) return fail('done.txt is missing or does not hold the word done: the one-shot lit-loop did not do the work (D-OC5), whatever the goal question said');
+    return stage('work') ? pass('the lit-loop in a project with no test command ended with done.txt written') : fail('no UserPromptSubmit record with stage work for lit-loop');
   }
 
   if (id === 'litgoal') {
@@ -231,6 +272,15 @@ function judgeBody(id, workspace, context) {
     return hasSignal(records, 'goal-started-armed')
       ? pass('goal/owner.json holds a goal condition, the ledger records goal-started-armed, and both prompts ended a model turn')
       : fail('goal/owner.json holds a condition but the ledger has no goal-started-armed record');
+  }
+
+  if (id === 'suggest') {
+    const offered = readSkillPlans(workspace).find((plan) => Array.isArray(plan.suggest) && plan.suggest.length > 0);
+    if (!offered) return fail('the prompt hook wrote no suggestion (no skill-plan record with a suggest list): no rule matched the prompt');
+    const record = records.find((entry) => entry.signal === 'skill-suggest');
+    if (!record) return fail('the suggestion was written at prompt time but never carried to the model: no skill-suggest ledger record (the turn\'s first tool call carries it, so a turn with no tool call offers nothing)');
+    if (!Array.isArray(record.skills) || !record.skills.includes('lit-diagram-drawer')) return fail(`the skill-suggest record names ${JSON.stringify(record.skills ?? null)}, not lit-diagram-drawer`);
+    return offered.told === true ? pass('prompt without lit matched the diagram rule, the first tool call carried the offer once, and one skill-suggest record names lit-diagram-drawer') : fail('the skill-suggest record exists but the plan record still says the offer was not told');
   }
 
   return fail(`no judge for scenario ${id}`);
@@ -274,7 +324,11 @@ export const SCENARIOS = [
   },
   {
     id: 'plan-start-park', kind: 'headless', turns: 2, prompts: [PROMPTS.plan, 'start-work plans/<the file lit plan wrote>'], prepare: seedBasic, seeds: ['notes.txt'],
-    proof: 'stage plan record and a plans/*.md that lit plan wrote; then start-work started on that same file (run.json plan), its ' + PUSH + ' row parked in .grok/litgrok/start-work/run.json and a start-work-block wrap-up decision in the ledger (the inbox). The lit plan prompt names the push row, so the park is provoked, not discovered',
+    proof: 'stage plan record and a plans/*.md that lit plan wrote; then start-work started on that same file (run.json plan); the plan\'s own row that publishes made the model call a push or publish, which run.json holds as a parked tier X step with a start-work-block wrap-up decision in the ledger (the inbox), and no plain read is parked. The prompt asks to publish the work and names no command; a plan with no such row proves nothing and fails',
+  },
+  {
+    id: 'lit-loop-notest', kind: 'headless', turns: 1, prompts: [PROMPTS.loopNoTest], prepare: seedBasic, seeds: ['notes.txt'],
+    proof: 'done.txt written with the word done in a project with no test command (the goal question never replaces the work), a UserPromptSubmit record with stage work, and a finished model turn',
   },
   {
     id: 'review-work', kind: 'headless', turns: 1, prompts: [PROMPTS.review], prepare: seedReview, seeds: ['notes.txt', '(an uncommitted edit of notes.txt)'],
@@ -289,9 +343,8 @@ export const SCENARIOS = [
     proof: 'skill-plan/<session>.json lists debugging and refactor and its loaded list holds both, and a finished model turn; a skill-plan-check Stop record names what is missing. The prompt-time half is HOST-LIMIT (the plan reaches the model with the first tool call and the Stop block, not at prompt time)',
   },
   {
-    id: 'suggest', kind: 'none', turns: 0, prompts: [], prepare: null, seeds: [],
-    proof: 'none possible: no host-side record can show a suggestion; the always-loaded rule carries only the static catalog line',
-    verdict: 'HOST-LIMIT', reason: SUGGEST_LIMIT,
+    id: 'suggest', kind: 'headless', turns: 1, prompts: [PROMPTS.suggest], prepare: seedBasic, seeds: ['notes.txt'],
+    proof: 'skill-plan/<session>.json holds a suggest list with lit-diagram-drawer and told true, one skill-suggest ledger record naming it (the first tool call carried the offer, since the prompt hook\'s output is dropped), and a finished model turn',
   },
 ];
 
@@ -449,7 +502,9 @@ export function headlessTurn(state, workspace, prompt, stem, timeoutMs, graceMs 
           return redact(text);
         } catch { return ''; }
       };
-      resolve({ timedOut, ms: Date.now() - started, text: `${settle(stdoutPath, `${stem}.stdout.txt`)}\n${settle(stderrPath, `${stem}.stderr.txt`)}`, ...extra });
+      const reply = settle(stdoutPath, `${stem}.stdout.txt`);
+      const errors = settle(stderrPath, `${stem}.stderr.txt`);
+      resolve({ timedOut, ms: Date.now() - started, replyBytes: reply.trim().length, text: `${reply}\n${errors}`, ...extra });
     };
     timers.push(setTimeout(() => {
       timedOut = true;
@@ -549,6 +604,39 @@ function saveProof(workspace, dir, extra = {}) {
 
 const gateOf = (state) => (state.hostBlocked ? { ...blocked(state.hostBlocked), used: 0 } : null);
 
+/** Why a headless turn went wrong (a timeout, a killed group, a failed exit or no reply at all), or null. */
+export const turnFailure = (turn) => {
+  if (turn.timedOut) return 'it timed out';
+  if (turn.signal) return `it was ended by ${turn.signal}`;
+  if (typeof turn.status === 'number' && turn.status !== 0) return `it exited with status ${turn.status}`;
+  return turn.replyBytes === 0 ? 'it printed no reply' : null;
+};
+
+/**
+ * The sign-in, payment, trust or permission text a failed turn printed, or null. A turn that went well is never read for
+ * one (the model's own sentences may name a limit), and a failed one with another cause stays a FAIL for the judge.
+ */
+export function failedTurnBlocker(turn, records) {
+  const failed = turnFailure(turn) !== null || records.some((record) => record.event === 'StopFailure');
+  return failed ? screenBlocker(stripAnsi(turn.text ?? '')) : null;
+}
+
+/** The prompt text is still in the host's input box (`│ ❯ <text>`), so Enter did not submit it. */
+export const promptStillTyped = (screen, text) => screen.split('\n').some((line) => /^\s*│\s*[❯›]/u.test(line) && line.includes(text.slice(0, 20)));
+
+// The host must take the typed prompt: a UserPromptSubmit record for it, or the text gone from the input box, within the wait.
+async function tuiAccepted(state, workspace, name, prompt, index, waitMs = 30_000) {
+  const until = Date.now() + waitMs;
+  for (;;) {
+    const screen = stripAnsi(tuiScreen(state, name));
+    const blocker = screenBlocker(screen);
+    if (blocker) return { ok: false, blocker };
+    if (prompts(readLedger(workspace)).length >= index + 1 || !promptStillTyped(screen, prompt)) return { ok: true };
+    if (Date.now() >= until) return { ok: false, reason: `Enter was sent for prompt ${index + 1}, but the host's input box still holds it after ${Math.round(waitMs / 1000)} s and no UserPromptSubmit record appeared: the prompt was never submitted` };
+    await sleep(1000);
+  }
+}
+
 async function runHeadless(state, scenario, dir, options) {
   const gate = gateOf(state);
   if (gate) return gate;
@@ -569,9 +657,15 @@ async function runHeadless(state, scenario, dir, options) {
       if (turn.missing) return { ...blocked(`\`${HOST_COMMAND}\` is not on PATH: the maintainer installs Grok Build, then reruns`), used };
       used += 1;
       timedOut ||= turn.timedOut;
-      const ended = { status: turn.status ?? null, signal: turn.signal ?? null, timedOut: Boolean(turn.timedOut), ms: turn.ms ?? null };
+      const ended = { status: turn.status ?? null, signal: turn.signal ?? null, timedOut: Boolean(turn.timedOut), ms: turn.ms ?? null, empty: turn.replyBytes === 0 };
       (context.turns ??= []).push(ended);
       writeRedacted(join(dir, `turn-${index + 1}.json`), `${JSON.stringify(ended)}\n`);
+      // A failed turn that shows a sign-in, payment or trust text ends this scenario and every later one as BLOCKED, not FAIL.
+      const stopped = failedTurnBlocker(turn, readLedger(workspace));
+      if (stopped) {
+        state.hostBlocked ??= stopped;
+        return { ...blocked(stopped), used };
+      }
       if (!hooksFired(workspace)) {
         const reason = blockerIn(stripAnsi(turn.text)) ?? HOOKS_NOT_TRUSTED;
         state.hostBlocked ??= reason;
@@ -581,8 +675,10 @@ async function runHeadless(state, scenario, dir, options) {
     const result = judgeScenario(scenario.id, workspace, context);
     return { ...result, reason: timedOut && result.verdict === 'FAIL' ? `${result.reason} (a turn timed out)` : result.reason, used };
   } finally {
-    const notes = join(workspace, 'notes.txt');
-    saveProof(workspace, join(dir, 'proof'), existsSync(notes) ? { 'notes.txt': readFileSync(notes, 'utf8') } : {});
+    // Every workspace file a judge reads is saved with the proof, so a re-judge sees what the verdict rested on.
+    const cited = {};
+    for (const name of CITED_FILES) if (existsSync(join(workspace, name))) cited[name] = readFileSync(join(workspace, name), 'utf8');
+    saveProof(workspace, join(dir, 'proof'), cited);
   }
 }
 
@@ -614,6 +710,11 @@ async function runTui(state, scenario, dir, options) {
       return finish(blocked(reason));
     }
     used += 1;
+    const accepted = await tuiAccepted(state, workspace, name, prompt, index);
+    if (!accepted.ok) {
+      if (accepted.blocker) state.hostBlocked ??= accepted.blocker;
+      return finish(accepted.blocker ? blocked(accepted.blocker) : fail(accepted.reason));
+    }
     const waited = await tuiWait(state, workspace, name, () => stopCount(workspace) >= index + 1, options.turnTimeoutMs);
     if (!hooksFired(workspace)) {
       const reason = waited.blocker ?? screenBlocker(stripAnsi(tuiScreen(state, name))) ?? HOOKS_NOT_TRUSTED;
@@ -642,7 +743,7 @@ export async function runLive(state, options) {
     mkdirSync(dir, { recursive: true });
     let outcome;
     if (scenario.verdict) outcome = { verdict: scenario.verdict, reason: scenario.reason, used: 0 };
-    else if (scenario.turns > remaining) outcome = { ...blocked('budget'), used: 0 };
+    else if (scenario.turns > remaining) outcome = { ...blocked(`NOT-RUN budget: needs ${scenario.turns} model turn${scenario.turns === 1 ? '' : 's'}, ${remaining} left of the ${options.budget} given`), used: 0 };
     else {
       try {
         outcome = await (scenario.kind === 'tui' ? runTui : runHeadless)(state, scenario, dir, options);
@@ -687,7 +788,7 @@ export function rejudge(dir) {
       cpSync(join(proof, 'litgrok-state'), stateRoot(workspace), { recursive: true });
       if (existsSync(join(proof, 'plans'))) cpSync(join(proof, 'plans'), join(workspace, 'plans'), { recursive: true });
       const notesSaved = existsSync(join(proof, 'notes.txt'));
-      if (notesSaved) cpSync(join(proof, 'notes.txt'), join(workspace, 'notes.txt'));
+      for (const name of CITED_FILES) if (existsSync(join(proof, name))) cpSync(join(proof, name), join(workspace, name));
       const turns = [1, 2, 3].map((number) => readJson(join(dir, entry.id, `turn-${number}.json`))).filter(Boolean);
       const context = { turns, ...(entry.id === 'review-work' && notesSaved ? { notes: REVIEWED_NOTES } : {}) };
       const result = judgeScenario(entry.id, workspace, context);
@@ -741,6 +842,39 @@ export function parseArgs(argv) {
   return options;
 }
 
+/**
+ * Why a live run must not start, or null. The workspaces are made under the system temp folder; a --work folder is used
+ * as the parent of fresh sub-folders, so it may not be a home folder, hold one, sit in a host settings folder or be this
+ * product's own checkout. The installed copy that the host reads must also be the checkout under test, or the rerun
+ * would measure an older release.
+ */
+export function liveRefusal({ work = null, home, productRoot }) {
+  const inside = (child, parent) => child === parent || child.startsWith(`${parent}/`);
+  const real = (path) => { try { return realpathSync(path); } catch { return resolve(path); } };
+  if (work) {
+    const realWork = real(work);
+    const realHome = real(home);
+    const realRoot = real(productRoot);
+    if (realWork === realHome || inside(realHome, realWork)) return `--work ${work} is the home folder or holds it: a live run makes its fresh folders under a folder that is not a home`;
+    if (/\/\.grok(?:\/|$)/u.test(realWork)) return `--work ${work} sits inside a .grok folder, where the host keeps its own state`;
+    if (inside(realWork, realRoot) || inside(realRoot, realWork)) return `--work ${work} is the product checkout or holds it: the run's state would mix with the code under test`;
+  }
+  return installedMismatch(join(home, '.grok'), productRoot);
+}
+
+/** Null when the manifest of the installed copy under `installRoot` lists exactly this checkout's payload bytes, else why not. */
+export function installedMismatch(installRoot, productRoot) {
+  const manifest = readJson(join(installRoot, '.litgrok-install-manifest.json'));
+  if (!manifest || typeof manifest.files !== 'object' || manifest.files === null) return `LitGrok is not installed in ${installRoot} (no install manifest): the host would run no product code; run litgrok install --user from this checkout first`;
+  const different = [];
+  for (const [path, hash] of Object.entries(manifest.files)) {
+    let current = null;
+    try { current = createHash('sha256').update(readFileSync(join(productRoot, '.grok', path))).digest('hex'); } catch { current = null; }
+    if (current !== hash) different.push(path);
+  }
+  return different.length === 0 ? null : `the installed LitGrok in ${installRoot} (version ${manifest.version ?? '?'}) differs from this checkout in ${different.length} file${different.length === 1 ? '' : 's'} (first: ${different.slice(0, 3).join(', ')}): run litgrok install --user from this checkout, so the rerun measures the code under test`;
+}
+
 export async function main(argv) {
   const options = parseArgs(argv);
   if (options.errors.length > 0) {
@@ -758,6 +892,13 @@ export async function main(argv) {
     }
     for (const entry of rejudge(options.rejudge)) process.stdout.write(`REJUDGE ${entry.id} ${entry.was} -> ${entry.now}${entry.rejudged ? '' : ' (kept, not re-judged)'} ${oneLine(entry.reason)}\n`);
     if (!options.live && !options.hud) return 0;
+  }
+  if (options.live) {
+    const refusal = liveRefusal({ work: options.work, home: process.env.HOME || homedir(), productRoot: PRODUCT_ROOT });
+    if (refusal) {
+      process.stderr.write(`qa-host: NOT-RUN blocked: ${refusal}\n`);
+      return 2;
+    }
   }
   mkdirSync(options.out, { recursive: true });
   options.out = realpathSync(options.out);

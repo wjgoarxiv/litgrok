@@ -20,7 +20,7 @@ const READERS = new Set(['cat', 'head', 'tail', 'wc', 'grep', 'rg', 'ls', 'stat'
 const READER_WRITE_FLAGS = {
   any: /^(?:--output(?:=.*)?|--files0-from(?:=.*)?|--in-place(?:=.*)?)$/u,
   sort: /^(?:-o.*|-[a-zA-Z]*o.*|--compress-program(?:=.*)?|-T.*|--temporary-directory(?:=.*)?)$/u,
-  find: /^(?:-exec|-execdir|-ok|-okdir|-delete|-fprint\w*|-fls)$/u,
+  find: /^(?:-exec|-execdir|-ok|-okdir|-delete|-fprint\w*|-fls|-files0-from)$/u,
   rg: /^(?:--pre(?:-glob)?(?:=.*)?|-z|--search-zip|--hostname-bin(?:=.*)?)$/u,
   file: /^(?:-C|--compile|-m.*|--magic-file(?:=.*)?)$/u,
 };
@@ -32,10 +32,10 @@ const WRITE_LONG = {
   any: ['output', 'files0-from', 'in-place'],
   sort: ['compress-program', 'temporary-directory'],
   rg: ['pre', 'pre-glob', 'search-zip', 'hostname-bin'],
-  file: ['compile', 'magic-file'],
+  file: ['compile', 'magic-file', 'files-from'],
   git: ['output', 'ext-diff', 'textconv', 'open-files-in-pager'],
 };
-const WRITE_SHORT = { sort: 'oT', rg: 'z', file: 'Cm', git: 'oO' };
+const WRITE_SHORT = { sort: 'oT', rg: 'z', file: 'Cmf', git: 'oO' };
 export function writingFlag(verb, word) {
   if (word.startsWith('--')) {
     const name = word.slice(2).split('=')[0];
@@ -806,6 +806,43 @@ function segmentKind(list, cwd, ctx) {
   return { kind: 'x', reason: `\`${verb}\` is not on the local allowlist` };
 }
 
+// `2>/dev/null` and `2>&1` only throw away or merge a read's error output, so they are read as part of a plain read
+// and never as a redirect to a file. The text without them, or null when the step has none outside quotes.
+function withoutDiscards(part) {
+  let out = '';
+  let quote = null;
+  let found = false;
+  for (let index = 0; index < part.length; index += 1) {
+    const char = part[index];
+    if (quote) {
+      out += char;
+      if (char === quote) quote = null;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      out += char;
+      continue;
+    }
+    const before = part[index - 1];
+    if (char === '2' && (before === undefined || before === ' ' || before === '\t')) {
+      const token = ['2>/dev/null', '2>&1'].find((candidate) => part.startsWith(candidate, index));
+      const after = token ? part[index + token.length] : null;
+      if (token && (after === undefined || after === ' ' || after === '\t')) {
+        found = true;
+        index += token.length - 1;
+        out += ' ';
+        continue;
+      }
+    }
+    out += char;
+  }
+  return found ? out : null;
+}
+
+// Joined with these, a call still runs now when every step is a plain read.
+const READ_JOINS = new Set(['&&', '||', ';', '|']);
+
 /**
  * Decides one shell call: { decision: 'allow' } | { decision: 'park', tier: 'B'|'X', reason }
  * | { decision: 'hold', reason } | { decision: 'refuse', reason } | { decision: 'split', parts }.
@@ -838,9 +875,24 @@ export function classifyCommand(command, input) {
   let held = null;
   for (const part of parts) {
     try {
-      const list = words(part);
-      if (list.length === 0) throw new Unreadable('it has an empty step');
-      const kind = segmentKind(list, cwd, ctx);
+      let kind = null;
+      const discarded = withoutDiscards(part);
+      if (discarded !== null) {
+        try {
+          const plain = words(discarded);
+          if (plain.length > 0) {
+            const attempt = segmentKind(plain, cwd, ctx);
+            if (attempt.kind === 'read') kind = attempt;
+          }
+        } catch (error) {
+          if (error instanceof RefusedError) throw error;
+        }
+      }
+      if (kind === null) {
+        const list = words(part);
+        if (list.length === 0) throw new Unreadable('it has an empty step');
+        kind = segmentKind(list, cwd, ctx);
+      }
       if (kind.cwd) cwd = kind.cwd;
       kinds.push({ ...kind, text: part.trim() });
     } catch (error) {
@@ -851,6 +903,7 @@ export function classifyCommand(command, input) {
       kinds.push({ kind: 'held', text: part.trim(), reason });
     }
   }
+  if (shaped && !held && operators.every((operator) => READ_JOINS.has(operator)) && kinds.every(({ kind }) => kind === 'read')) return { decision: 'allow' };
   if (shaped) {
     const hint = splitHint(parts, kinds, ctx);
     if (hint) return { decision: 'split', parts: hint };

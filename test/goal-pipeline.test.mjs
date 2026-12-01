@@ -631,6 +631,16 @@ describe('lit run: one yes arms a goal without a plan', () => {
     assert.match(litwork, /advisory/u);
     assert.match(litwork, /starts no start-work/u);
   });
+
+  it('D-OC5 the goal question after RED never replaces the work of a one-shot run', () => {
+    const litwork = readFileSync(join(skills, 'litwork', 'SKILL.md'), 'utf8');
+    const fallback = litwork.slice(litwork.indexOf('Without a test command the hook asks nothing.'), litwork.indexOf('LitGrok does not ship:'));
+    assert.ok(fallback.length > 100, 'the no-test-command paragraph is found');
+    assert.doesNotMatch(fallback, /end the reply with the line/u, 'the reply no longer ends on the question');
+    assert.match(fallback, /never replaces the work/u);
+    assert.match(fallback, /one-shot run/u);
+    assert.match(fallback, /go on with the work/u);
+  });
 });
 
 describe('answer guide under each goal question', () => {

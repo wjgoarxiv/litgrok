@@ -6,7 +6,8 @@
 // as a decision: the handoff PreCompact saved (carried by the first call after a compaction), a lit run's goal
 // question (the first call after the prompt hook recorded it carries the exact line for the model to show the user,
 // once), the outcome of a start-work answer the user typed (`lit approve` and the rest), and the turn's skill plan
-// line (skill-plan.mjs, once). When several are due,
+// line (skill-plan.mjs, once) or, for a prompt without `lit` that matched a suggestion rule, the skill suggestion
+// (once, with one `skill-suggest` ledger record). When several are due,
 // they travel in one output.
 //
 // During this session's active start-work run it is also the run guard (start-work-run.mjs): a shell call it will
@@ -17,8 +18,8 @@ import { realpathSync } from 'node:fs';
 
 import { takeCompactReload } from './compact-handoff.mjs';
 import { loopGoalNotice } from './lit-goal.mjs';
-import { lastReadEvent, recordPassiveEvent } from './record-passive-event.mjs';
-import { takeSkillPlanLine } from './skill-plan.mjs';
+import { appendSessionRecord, lastReadEvent, recordPassiveEvent } from './record-passive-event.mjs';
+import { SKILL_SUGGEST_SIGNAL, takeSkillPlanLine, takeSkillSuggestion } from './skill-plan.mjs';
 import { GUARD_STOPPED, capContext, guardEditCall, guardShellCall, runMayBeActive, takeAnswerNotice } from './start-work-run.mjs';
 import { SHELL_TOOL } from './start-work-shell.mjs';
 
@@ -70,11 +71,30 @@ if (observed?.ledgerFile && !denied) {
   } catch (error) {
     process.stderr.write(`LitGrok start-work answer: ${error instanceof Error ? error.message : 'ANSWER_FAILED'}\n`);
   }
+  let offered = null;
   try {
     const plan = takeSkillPlanLine({ ledgerFile: observed.ledgerFile, sessionId: observed.environment.sessionId });
-    if (plan !== null) contexts.push(plan);
+    if (plan !== null) {
+      contexts.push(plan);
+    } else {
+      const offer = takeSkillSuggestion({ ledgerFile: observed.ledgerFile, sessionId: observed.environment.sessionId });
+      if (offer !== null) {
+        contexts.push(offer.text);
+        offered = offer.ids;
+      }
+    }
   } catch (error) {
     process.stderr.write(`LitGrok skill plan: ${error instanceof Error ? error.message : 'PLAN_LINE_FAILED'}\n`);
   }
   if (contexts.length > 0) process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: capContext(contexts.join('\n\n')) } })}\n`);
+  if (offered !== null) {
+    // One ledger record of the offer, written once it is handed to the host. It has its own event and none of the call's
+    // tool fields, so the status line and the question check never read it as the newest tool call.
+    try {
+      const { tool, test, ...base } = observed.record;
+      appendSessionRecord(observed.ledgerFile, base, { event: 'SkillSuggest', signal: SKILL_SUGGEST_SIGNAL, skills: offered });
+    } catch (error) {
+      process.stderr.write(`LitGrok skill suggestion: ${error?.code ?? 'RECORD_FAILED'}\n`);
+    }
+  }
 }

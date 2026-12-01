@@ -292,7 +292,7 @@ test('S-A2-07 a refused call is denied and never stored', (t) => {
 test('S-A2-08 a self-check refused only for its shape gets a split hint and parks nothing', (t) => {
   const fx = project(t);
   start(fx);
-  for (const [command, parts] of [['node check.mjs; echo "exit=$?"', '`node check.mjs`'], ['node ok.mjs 2>&1; echo $?', '`node ok.mjs`'], ['cat src/a.mjs || true', '`cat src/a.mjs`']]) {
+  for (const [command, parts] of [['node check.mjs; echo "exit=$?"', '`node check.mjs`'], ['node ok.mjs 2>&1; echo $?', '`node ok.mjs`'], ['cat src/a.mjs || echo "$?"', '`cat src/a.mjs`']]) {
     const result = shell(fx, command);
     assert.equal(result.status, 2);
     assert.ok(result.json.reason.includes(`Run each part as its own call: ${parts}; the tool reports each exit code. Nothing was parked.`), command);
@@ -1699,4 +1699,42 @@ test('B8 a guard error during a run opens with the on-purpose line, not "could n
   opensOnPurpose(result, 'guard error');
   assert.doesNotMatch(result.json.reason, /^LitGrok start-work could not check this call/u);
   assert.match(result.json.reason, /\nIt could not check this call \(.+\), so the call did not run\. Continue without it\.$/u);
+});
+
+// ---- Plan 2B group 1 (D-X1): the texts say one thing about a push row ------------------------------------
+
+test('D-X1 the skill and the rule tell the model to make a push row\'s call so the guard parks it, never to write it off', () => {
+  const skill = readFileSync(join(PRODUCT_ROOT, '.grok', 'skills', 'start-work', 'SKILL.md'), 'utf8');
+  const rule = readFileSync(join(PRODUCT_ROOT, '.grok', 'rules', '00-litgrok.md'), 'utf8');
+  const unattended = skill.slice(skill.indexOf('## Unattended run'), skill.indexOf('## RED checkpoint'));
+  assert.match(unattended, /plan row[^.]*(?:push|publish)[^.]*\bmake the call\b/u, 'the run section says to make the call');
+  assert.match(unattended, /not (?:skipped|written off)[^.]*BLOCKED|BLOCKED[^.]*only after (?:the|its) (?:denial|park)/u, 'BLOCKED comes after the denial, not instead of the call');
+  assert.match(skill.slice(skill.indexOf('## Mission boundary'), skill.indexOf('## Load the handoff contract')), /make\s+the call/u, 'the mission boundary points at the call');
+  assert.match(skill, /A local commit does not\s+authorize push[^.]*\bguard parks\b/u, 'the commit note agrees');
+  assert.doesNotMatch(unattended, /never push\)/u, 'the charter line no longer says never push');
+  const start = rule.slice(rule.indexOf('## Start-work run'), rule.indexOf('## Skill plans'));
+  assert.match(start, /\bmake the call\b/u, 'the rule section says to make the call');
+  assert.match(rule.slice(rule.indexOf('## LitGrok ground rules')), /Never push, publish, tag or bump a version unless the user explicitly says yes to that action[^\n]*start-work run[^\n]*\bcall\b/u, 'the ground rule names the run exception');
+});
+
+// ---- Plan 2B group 2 (D-X2): plain reads pass the run guard, joined or with stderr discarded -------------
+
+test('D-X2 a plain read written with 2>/dev/null, 2>&1 or joined by ; || | runs now; nothing that writes does', (t) => {
+  const fx = project(t);
+  start(fx);
+  // The first call real Grok Build sent in wave 2A: reads joined with && || ; and stderr thrown away.
+  const observed = 'git rev-parse --abbrev-ref HEAD && git rev-parse HEAD && git status --porcelain && ls -la src 2>/dev/null || true; ls ok.mjs check.mjs 2>/dev/null || true';
+  for (const command of [observed, 'ls src 2>/dev/null', 'cat src/a.mjs 2>&1', 'git rev-parse --show-toplevel 2>/dev/null; git status --porcelain 2>/dev/null', 'cat src/a.mjs | head -1', 'ls nothing-here 2>/dev/null || true']) {
+    const result = shell(fx, command);
+    assert.equal(result.status, 0, `${command}: ${result.stdout}`);
+    assert.equal(result.stdout, '', command);
+  }
+  assert.equal(run(fx).parked.length, 0, 'nothing was parked');
+  // A write, a program or a redirect to a file is not a plain read, however it is joined.
+  for (const command of ['cat src/a.mjs > out.txt', 'cat src/a.mjs 2>out.txt', 'cat src/a.mjs; touch later.txt', 'cat src/a.mjs | sh', 'ls src 2>/dev/null; rm -rf src', 'sort -o out.txt src/a.mjs 2>/dev/null', `ls src 2>/dev/null; ${GIT_PUSH} origin main`, 'ls src & touch later.txt', 'cat src/a.mjs | tee out.txt',
+    // A path list from stdin or a file the guard cannot see: the review's piped case, and the same list through find.
+    'echo "x" | jq -r \'"/home/user/.s" + "sh/id_rsa"\' | file -f -', 'file -f list.txt', 'file --files-from list.txt', 'find . -files0-from list.txt -maxdepth 1', 'cat src/a.mjs | find . -files0-from - -maxdepth 1']) {
+    assert.notEqual(classifyCommand(command, ctx(fx)).decision, 'allow', command);
+  }
+  assert.equal(classifyCommand(`cat src/a.mjs 2>/dev/null; cat ${join(fx.home, '.aws', 'credentials')}`, ctx(fx)).decision, 'refuse');
 });

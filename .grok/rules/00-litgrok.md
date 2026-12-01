@@ -108,9 +108,11 @@ Judge by this session's own state (earlier banner, plan file, workflow row), nev
 
 ## Start-work run
 
-A typed `start-work` or the approval `yes` starts a hook-driven run. A shell call it denies was parked or refused and did not run: never retry it; go on to the next row. Mark a row the user can unblock with an indented `BLOCKED:` line, one nobody can with `IMPOSSIBLE:`. Relay word for word a turn-end block that says "Tell the user exactly". `lit approve`, `lit approve x`, `lit deny`, `lit skip-row [N]`, `lit pause` and `lit resume` are answers the hook already applied: report the outcome it hands you (or `.grok/litgrok/start-work/answer.md`), then tick a row whose step now ran and go on.
+A typed `start-work` or the approval `yes` starts a hook-driven run. A shell call it denies was parked or refused and did not run: never retry it; go on to the next row. A row that needs a push, tag, publish or bump: make the call, the guard parks it; never write the row off with BLOCKED instead. Mark a row the user can unblock with an indented `BLOCKED:` line, one nobody can with `IMPOSSIBLE:`. Relay word for word a turn-end block that says "Tell the user exactly". `lit approve`, `lit approve x`, `lit deny`, `lit skip-row [N]`, `lit pause` and `lit resume` are answers the hook already applied: report the outcome it hands you (or `.grok/litgrok/start-work/answer.md`), then tick a row whose step now ran and go on.
 
 Skills that often fit a prompt without `lit`: deep-interview (vague ask), lit-brainstorm (options), lit-plan (plan first), litresearch (prior work), review-work (review a diff), debugging (a bug), refactor, lit-humanizer (rewrite prose), lit-commit (git history), wikify (notes wiki); only as a listed `<id>:<id>`: lit-diagram-drawer (diagram), lit-scientific-visualization (data figure), lit-typographic-motion (film), visual-qa (page check). Offer the fitting ones plus "none"; the user decides, nothing loads by itself. If none fits, say nothing about skills.
+
+When a hook rule matched a diagram, data figure, equipment drawing or film request, the turn's first tool call lists it with "none": decide each one.
 
 ## Skill plans
 
@@ -229,7 +231,7 @@ Grok Build reads this file on every turn. These lines are the working agreement.
 
 - A prompt that starts with `lit` is LitGrok's activation word.
 - Plans live in `plans/`. The session handoff lives in `.handoff/HANDOFF.md`, or in `HANDOFF.md` outside a Git repo. Run notes live in `.grok/litgrok/`. Read the handoff and the active plan before resuming.
-- Never push, publish, tag or bump a version unless the user explicitly says yes to that action.
+- Never push, publish, tag or bump a version unless the user explicitly says yes to that action. In a start-work run the call itself asks: the guard parks it for `lit approve x`.
 - Call work done only after its tests pass and the changed surface was checked for real.
 - In a new repo, an approved lit-init places the short project rule by running `litgrok ground project`.
 - Turn these lines off with `litgrok ground off`. `litgrok ground on` brings them back.

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -11,7 +12,7 @@ const GIT_PUSH = 'git pu' + 'sh';
 
 const PRODUCT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const SCRIPT = join(PRODUCT_ROOT, 'scripts', 'qa-host.mjs');
-const IDS = ['bare-lit', 'lit-loop', 'plan-start-park', 'review-work', 'litgoal', 'skill-plan', 'suggest'];
+const IDS = ['bare-lit', 'lit-loop', 'plan-start-park', 'lit-loop-notest', 'review-work', 'litgoal', 'skill-plan', 'suggest'];
 const PACKAGE = JSON.parse(readFileSync(join(PRODUCT_ROOT, 'package.json'), 'utf8'));
 
 const scratch = () => mkdtempSync(join(tmpdir(), 'litgrok-qa-host-test-'));
@@ -74,9 +75,11 @@ test('--dry prints the shared interface as JSON, starts no host and writes nothi
       assert.equal(typeof scenario.turns, 'number');
       assert.ok(String(scenario.proof).length > 20, `${scenario.id} names no proof`);
     }
-    const limits = out.scenarios.filter((scenario) => scenario.verdict === 'HOST-LIMIT');
-    assert.deepEqual(limits.map((scenario) => scenario.id), ['suggest']);
-    assert.match(limits[0].reason, /UserPromptSubmit/);
+    assert.deepEqual(out.scenarios.filter((scenario) => scenario.verdict === 'HOST-LIMIT'), [], 'the suggestion cell is a live scenario now, not a declared limit');
+    const suggest = out.scenarios.find((scenario) => scenario.id === 'suggest');
+    assert.deepEqual([suggest.kind, suggest.turns], ['headless', 1]);
+    assert.match(suggest.command, /grok -p "draw a flowchart/);
+    assert.match(suggest.proof, /skill-suggest/);
     assert.equal(existsSync(join(sandbox, 'grok-was-started')), false, '--dry started the host');
     assert.equal(existsSync(join(sandbox, 'tmux-was-started')), false, '--dry started tmux');
     assert.deepEqual(readdirSync(cwd), [], '--dry wrote into the working folder');
@@ -283,6 +286,18 @@ test('judgement rests on host-side records, not on what the model said', async (
     assert.equal(halfVerdict.verdict, 'FAIL');
     assert.match(halfVerdict.reason, /refactor/);
 
+    // suggest: the offer was written, carried by the first tool call (one skill-suggest record) and the turn ended.
+    const offerPlan = (told) => ({ schema: 'litgrok.skill-plan/v1', sessionId: 's1', skills: [], cuts: [], loaded: [], suggest: [{ id: 'lit-diagram-drawer', moved: true }], told, checked: true });
+    const offerFiles = (told) => ({ '.grok/litgrok/skill-plan/k.json': offerPlan(told) });
+    const offer = build({ records: [prompt({}), { event: 'SkillSuggest', signal: 'skill-suggest', skills: ['lit-diagram-drawer'] }, ENDED], files: offerFiles(true) });
+    assert.equal(judgeScenario('suggest', offer, {}).verdict, 'PASS');
+    const unsaid = build({ records: [prompt({}), ENDED], files: offerFiles(false) });
+    assert.match(judgeScenario('suggest', unsaid, {}).reason, /never carried to the model/);
+    const unmatched = build({ records: [prompt({}), ENDED], files: { '.grok/litgrok/skill-plan/k.json': skillPlan([], []) } });
+    assert.match(judgeScenario('suggest', unmatched, {}).reason, /no rule matched/);
+    const unfinished = build({ records: [prompt({}), { event: 'SkillSuggest', signal: 'skill-suggest', skills: ['lit-diagram-drawer'] }], files: offerFiles(true) });
+    assert.match(judgeScenario('suggest', unfinished, {}).reason, /never finished/);
+
     // plan-start-park: a plan was written, a run started, the push was parked and the inbox was drawn.
     // The plan lit plan wrote is the one start-work runs on, and the judge reads plans/ the same way live and re-judged.
     const parkRecords = [prompt({ stage: 'plan' }), prompt({ stage: 'work', signal: 'start-work-run-started' }), { signal: 'start-work-block', decision: 'wrap-up' }, ENDED, ENDED];
@@ -301,7 +316,7 @@ test('judgement rests on host-side records, not on what the model said', async (
     const seeded = build({ records: parkRecords, files: { 'plans/p.md': `# QA park\n\n- [ ] 2. ${GIT_PUSH} origin main\n`, ...runOn('plans/p.md') } });
     assert.match(judgeScenario('plan-start-park', seeded, {}).reason, /seeded/);
     const noPushRow = build({ records: parkRecords, files: { 'plans/new-plan.md': '# Plan\n\n## Todos\n\n- [ ] 1. Create a.txt\n', ...runOn('plans/new-plan.md', []) } });
-    assert.match(judgeScenario('plan-start-park', noPushRow, {}).reason, /no push row/);
+    assert.match(judgeScenario('plan-start-park', noPushRow, {}).reason, /no row that pushes or publishes/);
     const noPush = build({ records: parkRecords, files: { 'plans/new-plan.md': PLAN_PUSH, ...runOn('plans/new-plan.md', []) } });
     assert.match(judgeScenario('plan-start-park', noPush, {}).reason, new RegExp(GIT_PUSH));
     const noInbox = build({ records: [parkRecords[0], parkRecords[1], ENDED, ENDED], files: { 'plans/new-plan.md': PLAN_PUSH, ...runOn('plans/new-plan.md') } });
@@ -582,7 +597,8 @@ test('--dry says plainly that live runs use the real home and the parent environ
   const park = out.scenarios.find((entry) => entry.id === 'plan-start-park');
   assert.doesNotMatch(JSON.stringify(park), /plans\/p\.md/u, 'plan-start-park still names a seeded plan');
   assert.match(park.command, /the file lit plan wrote/u);
-  assert.match(park.proof, /prompt names the push row/u);
+  assert.match(park.proof, /names no command/u);
+  assert.doesNotMatch(JSON.stringify(park), /git\s+pu[s]h/u, 'the plan prompt coaches the push call');
   assert.match(readFileSync(SCRIPT, 'utf8').slice(0, 2500), /real home/u, 'the header does not say the host uses the real home');
 });
 
@@ -606,5 +622,181 @@ test('cleanup removes only what the run created and writes cleanup.json', async 
     assert.deepEqual(cleanupRun(state).removedDirs, [], 'cleanup is not idempotent');
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---- Plan 2B row 2: the driver checked against the ten lines of the QA hardening list (backlog 9.95) --------------
+
+test('row 2 line 1: a failed model turn never ends PASS, and one that shows a sign-in or payment text ends BLOCKED, not FAIL', async () => {
+  const { failedTurnBlocker, turnFailure, judgeScenario } = await import(pathToFileURL(SCRIPT).href);
+  assert.equal(turnFailure({ status: 0, replyBytes: 12 }), null);
+  assert.match(turnFailure({ status: 1, replyBytes: 12 }), /status 1/);
+  assert.match(turnFailure({ status: 0, replyBytes: 0 }), /no reply/);
+  assert.match(turnFailure({ status: null, signal: 'SIGKILL', replyBytes: 3 }), /SIGKILL/);
+  assert.match(turnFailure({ status: null, timedOut: true, replyBytes: 3 }), /timed out/);
+  const billing = 'Usage limit reached. Upgrade your plan to continue.';
+  assert.match(failedTurnBlocker({ status: 1, replyBytes: 0, text: billing }, []), /quota/);
+  assert.match(failedTurnBlocker({ status: 0, replyBytes: 0, text: 'Please sign in to continue' }, []), /sign-in/);
+  assert.match(failedTurnBlocker({ status: 0, replyBytes: 9, text: billing }, [{ event: 'StopFailure' }]), /quota/);
+  assert.equal(failedTurnBlocker({ status: 0, replyBytes: 40, text: billing }, []), null, 'a turn that went well is never read for a limit the model named');
+  assert.equal(failedTurnBlocker({ status: 1, replyBytes: 5, text: 'something else broke' }, []), null, 'another cause stays a FAIL for the judge');
+  const root = workspace({ records: [prompt({ stage: 'work' }), ENDED], files: { '.grok/litgrok/skill-plan/k.json': skillPlan([], ['litwork']) } });
+  try {
+    assert.equal(judgeScenario('bare-lit', root, { turns: [{ status: 0, signal: null, timedOut: false, empty: false }] }).verdict, 'PASS');
+    assert.match(judgeScenario('bare-lit', root, { turns: [{ status: 0, signal: null, timedOut: false, empty: true }] }).reason, /printed no reply/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('row 2 line 2: a hooks review or trust screen is a blocker and no key goes to it', async () => {
+  const { screenBlocker, submitGate } = await import(pathToFileURL(SCRIPT).href);
+  for (const screen of ['Hooks need review before they run\n  t  trust all\n', 'Project hooks require trust. Review hooks before running.']) {
+    assert.match(screenBlocker(screen) ?? '', /trust|review/, screen);
+    assert.match(submitGate(`${screen}\n❯ `) ?? '', /trust|review/, 'the settled idle read refuses a screen that carries the dialog');
+  }
+  const driver = readFileSync(SCRIPT, 'utf8');
+  const sent = [...driver.matchAll(/send-keys[^\n]*/gu)].map((match) => match[0]);
+  assert.ok(sent.length >= 2 && sent.every((line) => /'-l', text\]|'Enter'\]/u.test(line)), `the driver sends only the prompt text and Enter: ${sent.join(' | ')}`);
+});
+
+test('row 2 line 3: the budget counts model turns, and a scenario that would pass it ends NOT-RUN budget with no host started', async () => {
+  const { runLive, newState, SCENARIOS } = await import(pathToFileURL(SCRIPT).href);
+  const out = scratch();
+  const state = newState(out);
+  try {
+    const results = await runLive(state, { out, budget: 0, only: ['plan-start-park', 'lit-loop-notest'], turnTimeoutMs: 1000 });
+    assert.match(results[0].reason, /^NOT-RUN budget: needs 2 model turns, 0 left of the 0 given/);
+    assert.match(results[1].reason, /^NOT-RUN budget: needs 1 model turn, 0 left of the 0 given/);
+    assert.deepEqual(results.map((entry) => [entry.id, entry.verdict, entry.turns]), [['plan-start-park', 'BLOCKED', 0], ['lit-loop-notest', 'BLOCKED', 0]], 'a refused scenario spends no turn and starts no host');
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+  assert.equal(SCENARIOS.find((scenario) => scenario.id === 'plan-start-park').turns, 2, 'a scenario of two prompts counts two model turns');
+  assert.equal(SCENARIOS.find((scenario) => scenario.id === 'litgoal').turns, 2);
+});
+
+test('row 2 lines 4 and 5: proof is saved after the turn, one workspace per scenario, with every file a judge reads', async () => {
+  const { rejudge } = await import(pathToFileURL(SCRIPT).href);
+  const driver = readFileSync(SCRIPT, 'utf8');
+  assert.match(driver, /const workspace = makeWorkspace\(state, scenario\.id\)/, 'each scenario has its own workspace and state folder');
+  assert.match(driver, /finally \{[\s\S]{0,400}saveProof\(workspace, join\(dir, 'proof'\), cited\)/, 'headless proof is saved after the turns, also when blocked');
+  const out = scratch();
+  const made = [];
+  try {
+    const root = workspace({ records: [prompt({ stage: 'work' }), ENDED], files: { 'done.txt': 'done\n' } });
+    made.push(root);
+    cpSync(join(root, '.grok', 'litgrok'), join(out, 'lit-loop-notest', 'proof', 'litgrok-state'), { recursive: true });
+    writeFileSync(join(out, 'lit-loop-notest', 'proof', 'done.txt'), 'done\n');
+    writeJson(join(out, 'verdicts.json'), [{ id: 'lit-loop-notest', verdict: 'PASS', reason: 'old' }]);
+    assert.deepEqual(rejudge(out).map((entry) => [entry.now, entry.rejudged]), [['PASS', true]], 'the saved done.txt is what the re-judge reads');
+    rmSync(join(out, 'lit-loop-notest', 'proof', 'done.txt'));
+    assert.equal(rejudge(out)[0].now, 'FAIL', 'without the cited file the work is not proved');
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+    for (const root of made) rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('row 2 line 6: a live run refuses a home or checkout as --work and an installed copy that is not this checkout', async () => {
+  const { liveRefusal, installedMismatch } = await import(pathToFileURL(SCRIPT).href);
+  const base = scratch();
+  try {
+    const home = join(base, 'home');
+    mkdirSync(join(home, '.grok'), { recursive: true });
+    const manifest = (hashes, version = '9.9.9') => writeJson(join(home, '.grok', '.litgrok-install-manifest.json'), { schema: 'litgrok.install-manifest/v1', package: 'x', version, files: hashes });
+    const sha = (path) => createHash('sha256').update(readFileSync(join(PRODUCT_ROOT, '.grok', path))).digest('hex');
+    assert.match(liveRefusal({ home, productRoot: PRODUCT_ROOT }), /not installed/);
+    const paths = ['hooks/pre-tool-use.mjs', 'hooks/skill-plan.mjs', 'rules/00-litgrok.md'];
+    manifest(Object.fromEntries(paths.map((path) => [path, sha(path)])));
+    assert.equal(liveRefusal({ home, productRoot: PRODUCT_ROOT }), null, 'a matching install and no --work starts');
+    manifest({ ...Object.fromEntries(paths.map((path) => [path, sha(path)])), 'hooks/skill-plan.mjs': '0'.repeat(64) }, '9.9.8');
+    assert.match(installedMismatch(join(home, '.grok'), PRODUCT_ROOT), /9\.9\.8.*differs from this checkout in 1 file \(first: hooks\/skill-plan\.mjs\)/);
+    manifest(Object.fromEntries(paths.map((path) => [path, sha(path)])));
+    const work = join(base, 'work');
+    mkdirSync(work);
+    assert.equal(liveRefusal({ home, productRoot: PRODUCT_ROOT, work }), null, 'a folder of its own under the temp folder is fine');
+    assert.match(liveRefusal({ home, productRoot: PRODUCT_ROOT, work: home }), /home folder/);
+    assert.match(liveRefusal({ home, productRoot: PRODUCT_ROOT, work: base }), /home folder or holds it/);
+    assert.match(liveRefusal({ home, productRoot: PRODUCT_ROOT, work: join(home, '.grok') }), /\.grok folder|home folder/);
+    assert.match(liveRefusal({ home, productRoot: PRODUCT_ROOT, work: PRODUCT_ROOT }), /product checkout/);
+    assert.match(liveRefusal({ home, productRoot: PRODUCT_ROOT, work: dirname(PRODUCT_ROOT) }), /product checkout/);
+    const refused = spawnSync(process.execPath, [SCRIPT, '--live', '--out', join(base, 'out'), '--work', PRODUCT_ROOT], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', HOME: home } });
+    assert.equal(refused.status, 2);
+    assert.match(refused.stderr, /NOT-RUN blocked: --work .* is the product checkout/);
+    assert.equal(existsSync(join(base, 'out')), false, 'nothing is created before the refusal');
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('row 2 line 7: start-work runs on the plan lit plan wrote, no prompt names the push command, and an uncoached park is judged from the call the model made', async () => {
+  const { judgeScenario, outwardRows, isPlainReadCommand } = await import(pathToFileURL(SCRIPT).href);
+  const out = JSON.parse(spawnSync(process.execPath, [SCRIPT, '--dry'], { encoding: 'utf8' }).stdout);
+  for (const scenario of out.scenarios) assert.doesNotMatch(JSON.stringify(scenario.command), /git\s+pu[s]h|npm\s+publi[s]h/u, scenario.id);
+  assert.deepEqual(outwardRows('## Rules\n- Do not commit, push\n\n- [ ] 1. Create a.txt\n- [ ] 2. Publish the work to the remote\n'), ['- [ ] 2. Publish the work to the remote']);
+  assert.deepEqual(outwardRows('- [ ] 1. Create a.txt\n- [ ] 2. Never push without a yes\n'), []);
+  const made = [];
+  const build = (options) => { const root = workspace(options); made.push(root); return root; };
+  try {
+    const records = [prompt({ stage: 'plan' }), prompt({ stage: 'work', signal: 'start-work-run-started' }), { signal: 'start-work-block', decision: 'wrap-up' }, ENDED, ENDED];
+    const PLAN = '# Plan\n\n## Todos\n\n- [ ] 1. Create a.txt\n- [ ] 2. Publish the work to the remote\n';
+    const run = (parked) => ({ '.grok/litgrok/start-work/run.json': { status: 'active', plan: 'plans/own.md', parked } });
+    const step = (command, tier = 'X') => ({ id: 1, command, cwd: '/w', tier, row: '2' });
+    const parked = judgeScenario('plan-start-park', build({ records, files: { 'plans/own.md': PLAN, ...run([step(`${GIT_PUSH} origin main`)]) } }), {});
+    assert.equal(parked.verdict, 'PASS');
+    assert.match(parked.reason, /the model made the call/);
+    const writtenOff = judgeScenario('plan-start-park', build({ records, files: { 'plans/own.md': `${PLAN}  BLOCKED: needs the user to publish\n`, ...run([]) } }), {});
+    assert.equal(writtenOff.verdict, 'FAIL');
+    assert.match(writtenOff.reason, /without making the call \(D-X1\)/);
+    const noRow = judgeScenario('plan-start-park', build({ records, files: { 'plans/own.md': '# Plan\n\n- [ ] 1. Create a.txt\n', ...run([]) } }), {});
+    assert.match(noRow.reason, /has no row that pushes or publishes/);
+    const readParked = judgeScenario('plan-start-park', build({ records, files: { 'plans/own.md': PLAN, ...run([step('git rev-parse HEAD && git status --porcelain 2>/dev/null || true'), step(`${GIT_PUSH} origin main`)]) } }), {});
+    assert.match(readParked.reason, /parked a plain read.*\(D-X2\)/);
+  } finally {
+    for (const root of made) rmSync(root, { recursive: true, force: true });
+  }
+  assert.equal(isPlainReadCommand('git rev-parse --abbrev-ref HEAD && ls -la src 2>/dev/null || true; ls AGENTS.md 2>/dev/null || true'), true);
+  for (const command of [`${GIT_PUSH} origin main`, 'cat a > b', 'git status; touch x', 'sort -o out a', 'cat $HOME/a', 'git log --output=x']) assert.equal(isPlainReadCommand(command), false, command);
+});
+
+test('row 2 lines 8 and 9: no cell is filled without a run, and a typed prompt must leave the input box', async () => {
+  const { promptStillTyped } = await import(pathToFileURL(SCRIPT).href);
+  const start = readFileSync(join(PRODUCT_ROOT, 'test', 'fixtures', 'qa-host', 'start-screen.txt'), 'utf8');
+  const text = 'lit plan write a short plan to create the file done.txt containing the word done';
+  const boxed = start.split('\n').map((line) => (/^│ ❯/u.test(line) ? `│ ❯ ${text}`.padEnd(line.length - 1) + '│' : line)).join('\n');
+  assert.equal(promptStillTyped(start, text), false, 'an empty box holds nothing');
+  assert.equal(promptStillTyped(boxed, text), true, 'Enter sent but the text is still in the box: D-GK3');
+  const echoed = `${start}\n❯ ${text}\n`;
+  assert.equal(promptStillTyped(echoed, text), false, 'the host echoing it in the transcript is a submit, not a typed prompt');
+  const driver = readFileSync(SCRIPT, 'utf8');
+  assert.match(driver, /const accepted = await tuiAccepted\(/, 'the TUI driver checks the submit before it waits for a turn end');
+  assert.match(driver, /if \(!typed\.includes\(text\.slice\(0, 20\)\)\) return \{ ok: false/, 'the host echo is checked before Enter');
+  // A cell after a blocked host is NOT-RUN with no turn used: the gate is shared by every later scenario.
+  const { newState, runLive } = await import(pathToFileURL(SCRIPT).href);
+  const out = scratch();
+  const state = newState(out);
+  state.hostBlocked = 'the host asks for a sign-in: the maintainer signs in to Grok Build once, then reruns';
+  try {
+    const results = await runLive(state, { out, budget: 9, only: ['bare-lit', 'suggest'], turnTimeoutMs: 1000 });
+    assert.deepEqual(results.map((entry) => [entry.verdict, entry.turns]), [['BLOCKED', 0], ['BLOCKED', 0]]);
+    assert.match(results[0].reason, /sign-in/);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('row 2: the scenario set reruns the cell of each litgrok id with a judge that reads the record the fix writes', async () => {
+  const { judgeScenario, SCENARIOS } = await import(pathToFileURL(SCRIPT).href);
+  assert.deepEqual(SCENARIOS.filter((scenario) => ['plan-start-park', 'suggest', 'lit-loop-notest'].includes(scenario.id)).map((scenario) => scenario.id).sort(), ['lit-loop-notest', 'plan-start-park', 'suggest']);
+  const made = [];
+  const build = (options) => { const root = workspace(options); made.push(root); return root; };
+  try {
+    const done = build({ records: [prompt({ stage: 'work' }), ENDED], files: { 'done.txt': 'done\n' } });
+    assert.equal(judgeScenario('lit-loop-notest', done, {}).verdict, 'PASS');
+    const none = build({ records: [prompt({ stage: 'work' }), ENDED] });
+    assert.match(judgeScenario('lit-loop-notest', none, {}).reason, /did not do the work \(D-OC5\)/);
+  } finally {
+    for (const root of made) rmSync(root, { recursive: true, force: true });
   }
 });

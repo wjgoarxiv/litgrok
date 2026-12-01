@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A `start-work` plan row that needs a push, tag, publish or bump is now called, not skipped or marked `BLOCKED:` in advance. The run guard parks the call with its exact command and folder, the inbox lists it, and `lit approve x` runs it. The `start-work` skill, the project rule and its ground-rule line now say the same thing.
+- During a `start-work` run a plain read is no longer parked because it discards errors with `2>/dev/null` or `2>&1`, or because reads are joined with `&&`, `||`, `;` or `|`. Every part must still be a plain read; a write, a program, a redirect to a file or a push still parks, and so does a reader that takes its file list from elsewhere (`file -f`, `find -files0-from`).
+- `litgrok doctor` ends with a `HOOKS:` line: project hooks run only in a trusted Git project root (`/hooks-trust`), LitGrok cannot read Grok Build's trust record, and a release that changes a hook needs a new review. Before, only `install` said so.
+- A prompt without `lit` that asks for a diagram, a data figure, an equipment drawing or a film now gets a skill suggestion with the turn's first tool call, with a "none" choice, and the ledger keeps one `skill-suggest` record of it. Grok Build drops the prompt hook's own output, so the first tool call carries it. Code work that only names a chart or a diagram, and a question such as "what is a flowchart" or "explain how the graph is built", offers nothing.
+- For maintainers: `scripts/qa-host.mjs` (not packed) stops a scenario as BLOCKED when a failed model turn shows a sign-in or payment text, fails one whose turn printed no reply, checks that a typed prompt left the input box, refuses a live run whose installed LitGrok is not the checkout or whose `--work` folder is a home, a `.grok` folder or the checkout, judges the push scenario from the call the model made with no command named in the prompt, and gains a `lit-loop-notest` scenario.
+- The `litwork` skill no longer ends a one-shot run on the goal question: after the failing check the model shows the question and goes on with the work, so the run still does the task.
+
 ## 1.0.50 — 2026-12-01
 
 - `litgrok doctor` and `litgrok ground status` now say why the section is missing. `GROUND: off <path>` and `GROUND: absent <path>` are followed by a short reason in brackets: you left it out, or it was never added. The start of the line is the same as before.

@@ -1396,6 +1396,10 @@ async function latestRegistryVersion(fetchFn) {
   }
 }
 
+// No Grok Build trust record is documented for LitGrok to read, so doctor cannot say whether the project hooks are
+// active; it says what the install says and that a hook change needs a new review.
+const HOOKS_NOTE = 'HOOKS: project hooks run only in a trusted Git project root (use /hooks-trust or, on Grok Build 1.0.13, grok --trust inspect --json); LitGrok cannot read Grok Build\'s trust record, so this cannot tell whether they are active, and a release that changes a hook needs a new review.';
+
 // Read-only: prints the package version and, at most, one notify-only update line.
 // It never installs; the user runs the printed command themselves.
 async function runDoctor(args, { env, cwd, stdout, stderr, fetchFn, platform, iconFont }) {
@@ -1414,7 +1418,7 @@ async function runDoctor(args, { env, cwd, stdout, stderr, fetchFn, platform, ic
     }
   }
   const home = env.HOME || env.USERPROFILE || homedir();
-  stdout.write(`${roundEnds({ env, home, stdout, platform, iconFont })}\n${statusLineNote({ home })}\n${hudNote(env, { tty: Boolean(stdout.isTTY) })}\n`);
+  stdout.write(`${roundEnds({ env, home, stdout, platform, iconFont })}\n${statusLineNote({ home })}\n${hudNote(env, { tty: Boolean(stdout.isTTY) })}\n${HOOKS_NOTE}\n`);
   return 0;
 }
 

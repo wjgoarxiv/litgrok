@@ -160,6 +160,35 @@ export function planSkills(prompt) {
   return { skills: ids.map((id) => ({ id, moved: movedSkill(id) })), cuts };
 }
 
+// The suggestion tier: a prompt without `lit` that matches one of these rules is offered the skill on the turn's first
+// tool call, with "none", and the model decides. Each rule is a noun together with a verb that makes one (and, for a
+// data figure, a data cue), never a bare noun, so code work that names a chart or a diagram offers nothing. The
+// rules are the plan table's own words made stricter; the near-miss and recall floor is held by
+// test/skill-plan-gate.test.mjs. Only these four skills have a rule; the rest stay on the rule file's catalog line.
+const KNOWLEDGE_QUESTION = /^\s*(?:what\s+(?:is|are|does)|what's|how\s+(?:does|do)|explain|define)\b|\b(?:explain|difference\s+between|definition)\b|뭐야|뭔지|무슨\s?뜻|뜻이|설명해|설명만|차이가?\s?뭐/iu;
+const WEB_ARTIFACT = words(['react', 'component', 'web app', 'website', 'dashboard', 'landing page', '컴포넌트', '웹앱', '웹사이트', '대시보드']);
+const DATA_CUE = words(['data', 'dataset', 'csv', 'xlsx', 'tsv', 'results', 'measurement', 'measured', 'experiment', 'isotherm', 'xrd', '데이터', '측정', '실험', '결과']);
+const EQUIPMENT_DRAWING = words(['P&ID', 'PFD', 'BFD', '공정도', '계장도', '장치도', '모식도', '배치도', '계통도', '단면도', 'isometric cutaway', 'equipment layout']);
+const FIGURE_NOUNS = words(['그래프', '플롯', '차트', '산점도', '히스토그램', 'plot', 'plots', 'graph', 'graphs', 'chart', 'charts', 'scatter plot', 'histogram']);
+const DIAGRAM_NOUNS = words(['다이어그램', '구성도', '도식', '흐름도', '순서도', '개념도', 'diagram', 'diagrams', 'flowchart']);
+const SUGGESTION_RULES = Object.freeze([
+  ['lit-typographic-motion', (text) => filmRequest(text)],
+  ['lit-schematic', (text) => hits(EQUIPMENT_DRAWING, text) > 0 && hits(MAKE_VERBS, text) > 0],
+  ['lit-scientific-visualization', (text) => hits(FIGURE_NOUNS, text) > 0 && hits(MAKE_VERBS, text) > 0 && hits(DATA_CUE, text) > 0
+    && !hits(WEB_ARTIFACT, text) && !hits(DIAGRAM_NOUNS, text) && !hits(EQUIPMENT_DRAWING, text)],
+  ['lit-diagram-drawer', (text) => hits(DIAGRAM_NOUNS, text) > 0 && hits(MAKE_VERBS, text) > 0 && !hits(EQUIPMENT_DRAWING, text) && !hits(WEB_ARTIFACT, text)],
+]);
+// A prompt that opens with `lit`, a named lit entry or a slash command is routed, never offered.
+const ROUTED_PROMPT = /^\s*\/?(?:lit(?![a-z0-9])|start-work(?![\w-])|review-(?:plan|work)(?![\w-])|ultra-brainstorm(?![\w-]))|^\s*\//iu;
+
+/** The skills whose suggestion rule fires for a prompt without `lit`, in rule order, or [] (also for a lit prompt). */
+export function suggestSkills(prompt) {
+  if (typeof prompt !== 'string') return [];
+  const text = visibleText(prompt);
+  if (!text.trim() || ROUTED_PROMPT.test(text) || KNOWLEDGE_QUESTION.test(text)) return [];
+  return SUGGESTION_RULES.filter(([, fires]) => fires(text)).map(([id]) => ({ id, moved: movedSkill(id) }));
+}
+
 function planPath(ledgerFile) {
   return join(dirname(dirname(ledgerFile)), 'skill-plan', `${basename(ledgerFile, '.jsonl')}.json`);
 }
@@ -198,6 +227,11 @@ export function recordSkillPlan({ ledgerFile, sessionId, prompt, runActive, cont
   const loaded = readPlan(ledgerFile, sessionId)?.loaded ?? [];
   const plan = runActive ? null : planSkills(prompt);
   if (plan === null) {
+    const suggest = runActive ? [] : suggestSkills(prompt);
+    if (suggest.length > 0) {
+      writePlan(ledgerFile, { ...noPlan(sessionId, loaded), suggest, told: false });
+      return null;
+    }
     if (loaded.length > 0) writePlan(ledgerFile, noPlan(sessionId, loaded));
     else rmSync(planPath(ledgerFile), { force: true });
     return null;
@@ -223,6 +257,30 @@ export function takeSkillPlanLine({ ledgerFile, sessionId }) {
     moved.length > 0 ? `Moved skills count only as ${moved.join(', ')} from the installed extension, never the same-name note in .grok/skills/.` : '',
     plan.cuts.length > 0 ? `Cut: ${plan.cuts.map(({ id, reason }) => `${id} (${reason})`).join(', ')}.` : '',
   ].filter(Boolean).join(' ');
+}
+
+export const SKILL_SUGGEST_SIGNAL = 'skill-suggest';
+
+/**
+ * The first tool call of a turn whose prompt matched a suggestion rule: the offer for `additionalContext`, once, with
+ * the ids it names so the caller can record it. Never a plan: Stop does not check it and a skill may be declined.
+ */
+export function takeSkillSuggestion({ ledgerFile, sessionId }) {
+  // Read then write, as the plan line does: two tool calls that start at the same moment can both offer it.
+  const plan = readPlan(ledgerFile, sessionId);
+  if (plan === null || plan.told || !Array.isArray(plan.suggest)) return null;
+  const offered = plan.suggest.filter((entry) => typeof entry?.id === 'string' && /^[a-z0-9][a-z0-9-]*$/u.test(entry.id));
+  if (offered.length === 0) return null;
+  writePlan(ledgerFile, { ...plan, told: true });
+  const moved = offered.filter(({ moved: isMoved }) => isMoved).map(({ id }) => `\`${id}:${id}\``);
+  return {
+    ids: offered.map(({ id }) => id),
+    text: [
+      `LitGrok skill suggestion for this turn (the project rule's skills that often fit a prompt without \`lit\`): the hook matched ${offered.map(({ id }) => id).join('; ')}; none.`,
+      'Decide yes or no for each: load a fitting one before the work, or work without a skill. Nothing loads by itself.',
+      moved.length > 0 ? `Moved skills count only as ${moved.join(', ')} from the installed extension, never the same-name note in .grok/skills/; when one is not installed, say its \`litgrok extensions install <id> --yes\` line once and go on.` : '',
+    ].filter(Boolean).join(' '),
+  };
 }
 
 function readPaths(event) {

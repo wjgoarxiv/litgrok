@@ -32,8 +32,10 @@ import { run } from '../bin/litgrok.mjs';
 // 22,692 makes `litwork` the skill plan's base with every fitting skill (cut above 8 companions), load-or-SKIP,
 // stub-proof moved skills and the rule, first-call and Stop delivery, and adds five offers to the catalog line (569 bytes);
 // 22,707 says planning leads (lit-plan, start-work) plan alone like the read-only ones, so a planning turn ends on its
-// approval question (15 bytes).
-const RULE_BUDGET_BYTES = 22_707;
+// approval question (15 bytes);
+// 23,068 tells a start-work run to make a push, tag, publish or bump row's call so the guard parks it, and says the
+// first tool call lists a skill whose suggestion rule matched a prompt without `lit` (361 bytes).
+const RULE_BUDGET_BYTES = 23_068;
 const ROUTES = {
   'lit, English': 'lit fix the failing date parser',
   'lit, Korean': 'lit 날짜 파서 버그 고쳐줘',

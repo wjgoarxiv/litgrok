@@ -45,7 +45,9 @@ Start only when the user has approved a specific plan revision. The approval
 must identify the repository, branch or worktree, tasks in scope, prohibited
 actions, and the final verification expected. A request to “look into” a plan is
 not approval to execute it. A plan that says publish, push, tag, login, or alter
-host configuration still needs explicit authority for that action.
+host configuration still needs explicit authority for that action. In a
+hook-driven run (see "Unattended run") that authority is asked, not assumed: make
+the call and the run guard parks it for the user's `lit approve x`.
 
 The executor owns product files named by the plan. The plan owner owns task
 checkboxes, umbrella status, ledgers, and any cross-product summary unless the
@@ -166,7 +168,9 @@ user's exact `yes` or `yes goal` to a lit-plan approval question, starts a run o
 hooks keep it in `.grok/litgrok/start-work/run.json` and carry it so it can
 finish with nobody at the keyboard:
 
-- `PreToolUse` guards each `run_terminal_command` call. Plain readers,
+- `PreToolUse` guards each `run_terminal_command` call. Plain readers (also
+  joined by `&&`, `||`, `;` or `|`, and with their error output silenced into
+  the null device or merged with `2>&1`, as long as every part is a plain read),
   `node` or `python3` on a script in the project, the project's own
   `npm test` / `npm run test|check|lint|build|typecheck`, `cd` inside the
   project and the plan's own Done-when check run; a reader in a form that
@@ -196,12 +200,19 @@ finish with nobody at the keyboard:
   remove the BLOCKED line of a row whose parked step has now run, tick that
   row once its work is done, and go on with the run.
 
+A plan row whose step is a push, tag, publish, bump or another call the guard
+parks is not skipped and not written off: make the call. The guard parks it with
+its exact command and folder, the inbox lists it, and the run goes on. Add the
+`BLOCKED:` line only after the denial, naming the parked step. Never write
+`BLOCKED:` for such a row instead of making the call.
+
 Mark a row the user can unblock with an indented `BLOCKED: <reason>` line and a
 row nobody can with `IMPOSSIBLE: <reason>`, then move on instead of ending the
 turn to ask. A reply that must wait on the user starts with `WAITING-ON-USER:`
 and stops there. A plan line `Run charter: commit on <branch> in <repo>`
 outside code fences lets the run commit named files on that branch
-(`git add <files> && git commit -m …`; no amend, no hook skip, never push),
+(`git add <files> && git commit -m …`; no amend, no hook skip; a push stays a
+separate call the guard parks),
 while the charter and `Scope roots:` lines are unchanged since the approval.
 Grok Build takes `/goal` only from the user, so a `goal: native` line arms
 nothing; the `/goal` line LitGrok offers ends itself on `WAITING-ON-USER:` or
@@ -346,7 +357,8 @@ paths, version fields, and the final `git status --porcelain`.
 Do not update the plan checkbox, umbrella STATUS, or manual ledger unless the
 plan owner explicitly assigned those files. Return the commit hash only after
 the commit exists and the product worktree is clean. A local commit does not
-authorize push, tag, publication, login, or release.
+authorize push, tag, publication, login, or release; in a hook-driven run a plan
+row that names one is still called, and the guard parks it.
 
 ## Completion note
 
