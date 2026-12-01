@@ -720,7 +720,7 @@ function segmentKind(list, cwd, ctx) {
     if (gitInternals(next, ctx)) throw new RefusedError('cd moves into .git');
     return chartered ? { kind: 'cd', cwd: next, leaves: true } : { kind: 'cd', cwd: next };
   }
-  const mutates = MUTATORS.has(verb) || (verb === 'git' && GIT_MUTATORS.has(args[0])) || (verb === 'find' && args.some((word) => READER_WRITE_FLAGS.find.test(word)));
+  const mutates = MUTATORS.has(verb) || (verb === 'git' && GIT_MUTATORS.has(args[0])) || (verb === 'find' && args.some((word) => word !== '-files0-from' && READER_WRITE_FLAGS.find.test(word)));
   for (const word of args) {
     // The value after `=` in `name=value` or `--flag=value` is checked as a path too (C-3), and so is the path in
     // git's `rev:path`; naming `.git` or the run state in any verb is refused, never parked (C-4).

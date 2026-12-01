@@ -1719,6 +1719,15 @@ test('D-X1 the skill and the rule tell the model to make a push row\'s call so t
 
 // ---- Plan 2B group 2 (D-X2): plain reads pass the run guard, joined or with stderr discarded -------------
 
+test('review N1 find -files0-from over the project root parks as X for its own reason, it is not read as a mutation of the run state', (t) => {
+  const fx = project(t);
+  for (const command of ['find . -files0-from list.txt -maxdepth 1', 'find -files0-from list.txt']) {
+    const verdict = classifyCommand(command, ctx(fx));
+    assert.deepEqual([verdict.decision, verdict.tier], ['park', 'X'], `${command}: ${JSON.stringify(verdict)}`);
+  }
+  assert.equal(classifyCommand('find . -delete', ctx(fx)).decision, 'refuse', 'a find that deletes under the run state is still refused');
+});
+
 test('D-X2 a plain read written with 2>/dev/null, 2>&1 or joined by ; || | runs now; nothing that writes does', (t) => {
   const fx = project(t);
   start(fx);
