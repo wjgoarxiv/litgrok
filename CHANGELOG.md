@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.52 — 2026-12-02
+
 - During a `start-work` run, the plan helpers of a user install (`litgrok install --user`) now run: `scaffold-plan.mjs`, `goal-propose.mjs` and `validate-plan.mjs` of `lit-plan` and `check-lanes.mjs` of `review-work`, each by its exact path under `~/.grok/skills/<skill>/scripts/`. Before, the run guard refused them for naming the `~/.grok` host folder, so a user install stalled at the helper that `review-work` and `lit-plan` ask for. A copy of the same file elsewhere still parks, a skill folder that is a link out of the install is still refused, and a write flag or an argument into the host folder still stops. A project install already ran them. The hook registrations did not change.
 
 ## 1.0.51 — 2026-12-02
