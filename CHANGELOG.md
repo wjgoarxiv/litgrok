@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.51 — 2026-12-02
+
 - A `start-work` plan row that needs a push, tag, publish or bump is now called, not skipped or marked `BLOCKED:` in advance. The run guard parks the call with its exact command and folder, the inbox lists it, and `lit approve x` runs it. The `start-work` skill, the project rule and its ground-rule line now say the same thing.
 - During a `start-work` run a plain read is no longer parked because it discards errors with `2>/dev/null` or `2>&1`, or because reads are joined with `&&`, `||`, `;` or `|`. Every part must still be a plain read; a write, a program, a redirect to a file or a push still parks, and so does a reader that takes its file list from elsewhere (`file -f`, `find -files0-from`).
 - `litgrok doctor` ends with a `HOOKS:` line: project hooks run only in a trusted Git project root (`/hooks-trust`), LitGrok cannot read Grok Build's trust record, and a release that changes a hook needs a new review. Before, only `install` said so.
