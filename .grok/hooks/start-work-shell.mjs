@@ -540,14 +540,34 @@ function readerSegment(verb, args, cwd, ctx) {
   return { kind: 'read' };
 }
 
-function nodeSegment(args, cwd, ctx) {
+// The helper scripts the plan skills tell the model to run mid-run. A project install keeps them under the project, where
+// they already run; a user install keeps them under `~/.grok/skills`, a host folder, so they run only by this exact path.
+const OWN_HELPERS = new Set(['lit-plan/scripts/scaffold-plan.mjs', 'lit-plan/scripts/goal-propose.mjs', 'lit-plan/scripts/validate-plan.mjs',
+  'review-work/scripts/check-lanes.mjs']);
+
+function ownHelper(word, cwd, ctx) {
+  const abs = resolve(cwd, word);
+  return ctx.homes.some((home) => {
+    const root = join(home, '.grok', 'skills');
+    const rel = relative(root, abs);
+    return OWN_HELPERS.has(rel.split(sep).join('/')) && realish(abs) === join(realish(root) ?? root, rel) && exists(abs);
+  });
+}
+
+function scriptIndex(args) {
   let index = 0;
   while (index < args.length && NODE_FLAGS.has(args[index])) index += 1;
+  return index;
+}
+
+function nodeSegment(args, cwd, ctx) {
+  const index = scriptIndex(args);
   if (index < args.length && isFlag(args[index])) return { kind: 'x', reason: 'node runs inline code or an unknown flag' };
   if (index === args.length) return args.includes('--test') && readerAllowed(cwd, ctx) ? { kind: 'node' } : { kind: 'x', reason: 'node names no script' };
-  const script = pathCheck(args[index], cwd, ctx);
+  const own = ownHelper(args[index], cwd, ctx);
+  const script = own ? resolve(cwd, args[index]) : pathCheck(args[index], cwd, ctx);
   const real = realish(script);
-  if (!SCRIPT_EXTENSIONS.test(script) || real === null || !inside(real, ctx.projectReal) || gitInternals(real, ctx)) return { kind: 'x', reason: 'node runs a script outside the project' };
+  if (!own && (!SCRIPT_EXTENSIONS.test(script) || real === null || !inside(real, ctx.projectReal) || gitInternals(real, ctx))) return { kind: 'x', reason: 'node runs a script outside the project' };
   if (!exists(script)) return { kind: 'x', reason: 'node names a missing script' };
   for (const word of args.slice(index + 1)) {
     if (NODE_WRITE_ARGS.test(word)) return { kind: 'x', reason: 'the script is asked to write' };
@@ -721,7 +741,9 @@ function segmentKind(list, cwd, ctx) {
     return chartered ? { kind: 'cd', cwd: next, leaves: true } : { kind: 'cd', cwd: next };
   }
   const mutates = MUTATORS.has(verb) || (verb === 'git' && GIT_MUTATORS.has(args[0])) || (verb === 'find' && args.some((word) => word !== '-files0-from' && READER_WRITE_FLAGS.find.test(word)));
-  for (const word of args) {
+  const helperAt = verb === 'node' ? scriptIndex(args) : -1;
+  for (const [at, word] of args.entries()) {
+    if (at === helperAt && ownHelper(word, cwd, ctx)) continue;
     // The value after `=` in `name=value` or `--flag=value` is checked as a path too (C-3), and so is the path in
     // git's `rev:path`; naming `.git` or the run state in any verb is refused, never parked (C-4).
     const value = /^[^=/]+=(.+)$/u.exec(word)?.[1];

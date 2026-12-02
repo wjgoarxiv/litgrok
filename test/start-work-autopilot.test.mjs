@@ -1747,3 +1747,68 @@ test('D-X2 a plain read written with 2>/dev/null, 2>&1 or joined by ; || | runs 
   }
   assert.equal(classifyCommand(`cat src/a.mjs 2>/dev/null; cat ${join(fx.home, '.aws', 'credentials')}`, ctx(fx)).decision, 'refuse');
 });
+
+// F1: a skill's own helper script must run during a run, in a project install and in a user install alike.
+const OWN_HELPERS = [
+  ['lit-plan', 'scaffold-plan.mjs', '--check plans/p.md'],
+  ['lit-plan', 'goal-propose.mjs', 'plans/p.md'],
+  ['lit-plan', 'validate-plan.mjs', 'plan.json'],
+  ['review-work', 'check-lanes.mjs', 'review.json'],
+];
+
+function installHelpers(base) {
+  for (const [id, file] of OWN_HELPERS) {
+    mkdirSync(join(base, '.grok', 'skills', id, 'scripts'), { recursive: true });
+    writeFileSync(join(base, '.grok', 'skills', id, 'scripts', file), 'process.stdout.write("ok\\n");\n');
+  }
+}
+
+test('F1 a skill helper in the project install runs during a run, with the same arguments the skills give', (t) => {
+  const fx = project(t);
+  installHelpers(fx.root);
+  start(fx);
+  for (const [id, file, args] of OWN_HELPERS) {
+    const result = shell(fx, `node .grok/skills/${id}/scripts/${file} ${args}`);
+    assert.equal(result.status, 0, `${id}/${file}: ${result.stdout}`);
+  }
+  assert.equal(run(fx).parked.length, 0);
+});
+
+test('F1 a skill helper in the user install runs by its exact path; a copy elsewhere or another file still stops', (t) => {
+  const fx = project(t);
+  installHelpers(fx.home);
+  installHelpers(fx.outside);
+  writeFileSync(join(fx.home, '.grok', 'skills', 'lit-plan', 'scripts', 'unlisted.mjs'), 'process.exit(0);\n');
+  writeFileSync(join(fx.home, '.grok', 'auth.mjs'), 'process.exit(0);\n');
+  const skills = join(fx.home, '.grok', 'skills');
+  for (const [id, file, args] of OWN_HELPERS) {
+    assert.equal(classifyCommand(`node ${join(skills, id, 'scripts', file)} ${args}`, ctx(fx)).decision, 'allow', `${id}/${file}`);
+    const copy = classifyCommand(`node ${join(fx.outside, '.grok', 'skills', id, 'scripts', file)} ${args}`, ctx(fx));
+    assert.equal(copy.decision === 'park' && copy.tier, 'X', `a copy of ${id}/${file} elsewhere: ${JSON.stringify(copy)}`);
+  }
+  for (const other of [join(skills, 'lit-plan', 'scripts', 'unlisted.mjs'), join(fx.home, '.grok', 'auth.mjs'), join(skills, 'lit-plan', 'scripts', '..', '..', '..', 'auth.mjs')]) {
+    assert.equal(classifyCommand(`node ${other}`, ctx(fx)).decision, 'refuse', other);
+  }
+  const asked = classifyCommand(`node ${join(skills, 'lit-plan', 'scripts', 'scaffold-plan.mjs')} --write x`, ctx(fx));
+  assert.equal(asked.decision === 'park' && asked.tier, 'X', 'a write flag still stops it');
+  const reachesAuth = classifyCommand(`node ${join(skills, 'lit-plan', 'scripts', 'scaffold-plan.mjs')} ${join(fx.home, '.grok', 'auth.json')}`, ctx(fx));
+  assert.equal(reachesAuth.decision, 'refuse', 'an argument into the host home is still refused');
+});
+
+test('F1 a skill folder that is a link out of the user install is not the exact own path', (t) => {
+  const fx = project(t);
+  installHelpers(fx.outside);
+  mkdirSync(join(fx.home, '.grok', 'skills'), { recursive: true });
+  symlinkSync(join(fx.outside, '.grok', 'skills', 'lit-plan'), join(fx.home, '.grok', 'skills', 'lit-plan'));
+  const verdict = classifyCommand(`node ${join(fx.home, '.grok', 'skills', 'lit-plan', 'scripts', 'scaffold-plan.mjs')} --check plans/p.md`, ctx(fx));
+  assert.notEqual(verdict.decision, 'allow', JSON.stringify(verdict));
+});
+
+test('F1 through the hook: the user-install helper runs during a run and parks nothing', (t) => {
+  const fx = project(t);
+  installHelpers(fx.home);
+  start(fx);
+  const result = shell(fx, `node ${join(fx.home, '.grok', 'skills', 'review-work', 'scripts', 'check-lanes.mjs')} review.json`);
+  assert.equal(result.status, 0, result.stdout);
+  assert.equal(run(fx).parked.length, 0);
+});
