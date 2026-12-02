@@ -321,6 +321,14 @@ function nextOpenRow(plan, run) {
   return plan?.rows.find((row) => !row.ticked && !run.skipped.includes(row.id) && !row.blocked && !row.impossible) ?? null;
 }
 
+// A parked step is filed under the first open row when it parks, but the model may have been serving a later one.
+// A `BLOCKED: step #<id>: <reason>` line under the row it really served names the step, and that row wins.
+const NAMED_STEP = /\bstep\s+#(\d+)\b/giu;
+function stepRow(step, plan) {
+  const named = plan?.rows.find((row) => row.blocked && [...row.blocked.matchAll(NAMED_STEP)].some((match) => Number(match[1]) === step.id));
+  return named ? named.id : step.row;
+}
+
 function guardContext(run, plan, { projectRoot, cwd, event, env }) {
   return {
     cwd,
@@ -384,7 +392,7 @@ export function guardShellCall({ projectRoot, sessionId, command, cwd: eventCwd,
   run.parked.push(step);
   if (!stored(projectRoot, run)) return { allow: false, reason: STATE_FULL };
   const why = hold ? `held, never replayed: ${hold}` : `[${tier}]: ${verdict.reason}`;
-  return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work parked this shell call for the wrap-up list (${why}). It did not run. Do not stop or retry it; continue with ${next}.` };
+  return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work parked this shell call for the wrap-up list (${why}). It did not run. Do not stop or retry it; continue with ${next}. It is step #${step.id}: if it belongs to another row, write \`BLOCKED: step #${step.id}: <reason>\` under that row.` };
 }
 
 const EDIT_TOOLS = /^(?:search_replace|write|edit|multiedit|write_file|create_file|str_replace|apply_patch)$/iu;
@@ -692,7 +700,7 @@ export function driveTurnEnd({ projectRoot, sessionId, event = {}, records = [],
 
   const movable = open.filter((row) => !row.blocked && !row.impossible);
   // A replayed step that a BLOCKED row waited on has run: the row needs the model, not the user (M3).
-  const unblocked = open.filter((row) => row.blocked && (run.answer?.ranRows ?? []).includes(row.id) && !run.parked.some((step) => step.row === row.id));
+  const unblocked = open.filter((row) => row.blocked && (run.answer?.ranRows ?? []).includes(row.id) && !run.parked.some((step) => stepRow(step, plan) === row.id));
   if (movable.length === 0 && unblocked.length > 0) {
     return nudge('continue', `The user's answer ran the parked step${unblocked.length === 1 ? '' : 's'} of ${unblocked.map((row) => `row ${rowLabel(row)}`).join(', ')} in ${work}: remove its BLOCKED line, tick it once its work is done, and go on with the run. ${CONTINUE_GUIDE}`);
   }
@@ -703,9 +711,18 @@ export function driveTurnEnd({ projectRoot, sessionId, event = {}, records = [],
     return speak('wrap-up', drawInbox(run, plan, { lead: `${work} is waiting on you.`, projectRoot, budget: listBudget }));
   }
   const next = movable[0];
+  // A step still filed under a row the model has since ticked: say so once per step, so skip-row and the close-out
+  // do not read it under the wrong row. At the close the set-aside line already names every parked step.
+  const noted = run.tickNoted ?? [];
+  const ticked = run.parked.filter((step) => !noted.includes(step.id) && plan.rows.some((row) => row.ticked && row.id === stepRow(step, plan)));
+  let tickNote = '';
+  if (ticked.length > 0) {
+    run.tickNoted = [...noted, ...ticked.map((step) => step.id)];
+    tickNote = `${ticked.slice(0, 3).map((step) => `Row ${stepRow(step, plan)} is ticked but step #${step.id} is parked under it: untick the row, or add \`BLOCKED: step #${step.id}: <reason>\` under the row that needs it.`).join(' ')} `;
+  }
   const done = plan.rows.filter((row) => row.ticked || run.skipped.includes(row.id)).length;
   const parkedNote = run.parked.length ? ` ${run.parked.length} parked step${run.parked.length === 1 ? ' waits' : 's wait'} for the wrap-up list.` : '';
-  return nudge('continue', `start-work ${work} is still running: ${done} of ${plan.rows.length} rows are ticked. Continue with row ${rowLabel(next)} and tick it in the plan when its check passes. ${CONTINUE_GUIDE}${parkedNote}${charterNote(run)}`);
+  return nudge('continue', `${tickNote}start-work ${work} is still running: ${done} of ${plan.rows.length} rows are ticked. Continue with row ${rowLabel(next)} and tick it in the plan when its check passes. ${CONTINUE_GUIDE}${parkedNote}${charterNote(run)}`);
 }
 
 // ---- answers ----------------------------------------------------------------------------------------
@@ -857,7 +874,8 @@ function replay(run, plan, tier, context) {
     }
     run.parked = run.parked.filter((candidate) => candidate !== step);
     ran += 1;
-    if (step.row !== null && step.row !== undefined) ranRows.push(step.row);
+    const served = stepRow(step, plan);
+    if (served !== null && served !== undefined) ranRows.push(served);
     lines.push(`${number}. ran: ${brief(step.command)}.${tail}`);
   }
   let summary = `LitGrok start-work ran ${ran} of ${snapshot.length} listed [${tier}] step${snapshot.length === 1 ? '' : 's'}.`;
@@ -912,7 +930,7 @@ export function applyAnswer({ projectRoot, sessionId, prompt, event = {}, env = 
     const rows = (plan?.rows ?? []).filter((row) => !row.ticked && (row.blocked || row.impossible) && (only === undefined || row.id.toUpperCase() === only));
     run.skipped = [...new Set([...run.skipped, ...rows.map((row) => row.id)])];
     const before = run.parked.length;
-    run.parked = run.parked.filter((step) => !rows.some((row) => row.id === step.row));
+    run.parked = run.parked.filter((step) => !rows.some((row) => row.id === stepRow(step, plan)));
     const dropped = before - run.parked.length;
     lines.push(rows.length ? `Skipped row${rows.length === 1 ? '' : 's'} ${rows.map((row) => row.id).join(', ')} and dropped ${dropped} step${dropped === 1 ? '' : 's'} parked under them.` : 'No BLOCKED or IMPOSSIBLE row matched, so nothing was skipped.');
   } else if (kind === 'pause') {

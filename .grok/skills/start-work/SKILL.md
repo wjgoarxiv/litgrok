@@ -204,7 +204,10 @@ A plan row whose step is a push, tag, publish, bump or another call the guard
 parks is not skipped and not written off: make the call. The guard parks it with
 its exact command and folder, the inbox lists it, and the run goes on. Add the
 `BLOCKED:` line only after the denial, naming the parked step. Never write
-`BLOCKED:` for such a row instead of making the call.
+`BLOCKED:` for such a row instead of making the call. A parked step is filed
+under the first open row; when you were serving another row, write
+`BLOCKED: step #<id>: <reason>` under that row so `lit skip-row` drops the right
+step, and untick a row whose step is still parked.
 
 Mark a row the user can unblock with an indented `BLOCKED: <reason>` line and a
 row nobody can with `IMPOSSIBLE: <reason>`, then move on instead of ending the
@@ -214,6 +217,8 @@ outside code fences lets the run commit named files on that branch
 (`git add <files> && git commit -m …`; no amend, no hook skip; a push stays a
 separate call the guard parks),
 while the charter and `Scope roots:` lines are unchanged since the approval.
+The approval binds only those grant lines: a plan with none stores the digest
+of empty text on purpose, and adding a charter line later changes it.
 Grok Build takes `/goal` only from the user, so a `goal: native` line arms
 nothing; the `/goal` line LitGrok offers ends itself on `WAITING-ON-USER:` or
 after 30 turns.

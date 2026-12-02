@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `litgrok --version` (and `-v`) now prints `litgrok <version>` and exits 0. Before, the flag fell through to the usage text and exit 1.
+- The lit-run goal question is told to the model as "show it once, and do not repeat it in the closing reply", in the hook's notice and in the `litwork` skill. Before, a one-shot run could show the same question twice.
+- During a `start-work` run the park reply now numbers the step (`step #N`) and asks for `BLOCKED: step #N: <reason>` under the row the step really served. `lit skip-row` drops a step named that way even when it was filed under the first open row, and the run nudges once when a row is ticked while a step is still parked under it.
+
+- The opt-in status-line command (`install --user --status-line`) resolves each folder with one native `realpath` call instead of one `lstat` per path level, so each refresh of the line makes far fewer file-system calls (the saving is largest on slow disks such as WSL `/mnt/c`). What the line shows does not change.
+
 ## 1.0.52 — 2026-12-02
 
 - During a `start-work` run, the plan helpers of a user install (`litgrok install --user`) now run: `scaffold-plan.mjs`, `goal-propose.mjs` and `validate-plan.mjs` of `lit-plan` and `check-lanes.mjs` of `review-work`, each by its exact path under `~/.grok/skills/<skill>/scripts/`. Before, the run guard refused them for naming the `~/.grok` host folder, so a user install stalled at the helper that `review-work` and `lit-plan` ask for. A copy of the same file elsewhere still parks, a skill folder that is a link out of the install is still refused, and a write flag or an argument into the host folder still stops. A project install already ran them. The hook registrations did not change.

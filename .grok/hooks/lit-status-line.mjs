@@ -163,7 +163,7 @@ function readLedgerTail(status) {
     if (typeof directory !== 'string' || !isAbsolute(directory)) continue;
     let descriptor;
     try {
-      descriptor = openSync(join(realpathSync(directory), '.grok', 'litgrok', 'session-ledger', name), constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+      descriptor = openSync(join(realpathSync.native(directory), '.grok', 'litgrok', 'session-ledger', name), constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
     } catch {
       continue;
     }
@@ -201,7 +201,7 @@ function readWorkflow(status) {
     if (typeof directory !== 'string' || !isAbsolute(directory)) continue;
     let root;
     try {
-      root = realpathSync(directory);
+      root = realpathSync.native(directory);
     } catch {
       continue;
     }

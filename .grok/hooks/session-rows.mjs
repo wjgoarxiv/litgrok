@@ -30,7 +30,7 @@ export function readOtherSessions(dirs, selfSessionId, now = Date.now()) {
     let root;
     let names;
     try {
-      root = realpathSync(directory);
+      root = realpathSync.native(directory);
       names = readdirSync(join(root, '.grok', 'litgrok', 'liveness'));
     } catch {
       continue;

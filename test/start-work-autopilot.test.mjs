@@ -456,6 +456,37 @@ test('S-A3-11 lit skip-row skips BLOCKED or IMPOSSIBLE rows and drops only their
   assert.deepEqual(run(fx).parked.map((step) => step.command).sort(), ['touch nowhere.txt', 'touch under-two.txt']);
 });
 
+test('D-OC7 the park reply numbers the step and asks for BLOCKED: step #N under the row it really served', (t) => {
+  const fx = project(t, { rows: ['First row', 'Second row', 'Third row'] });
+  start(fx);
+  const reason = shell(fx, 'touch served-three.txt').json.reason;
+  assert.match(reason, /It is step #1: if it belongs to another row, write `BLOCKED: step #1: <reason>` under that row\./u);
+  assert.match(reason, /continue with row 1\./u);
+});
+
+test('D-OC7 lit skip-row drops a step that its row names, even when it was filed under the first open row', (t) => {
+  const fx = project(t, { rows: ['First row', 'Second row', 'Third row'] });
+  start(fx);
+  shell(fx, 'touch served-three.txt');
+  shell(fx, 'touch served-one.txt');
+  assert.deepEqual(run(fx).parked.map((step) => step.row), ['1', '1']);
+  writePlan(fx.root, ['First row', 'Second row', 'Third row'], { notes: { 3: 'BLOCKED: step #1: needs a decision from the user' } });
+  prompt(fx, 'lit skip-row 3');
+  assert.deepEqual(run(fx).skipped, ['3']);
+  assert.deepEqual(run(fx).parked.map((step) => step.command), ['touch served-one.txt']);
+});
+
+test('D-B a row ticked while a parked step is filed under it gets one nudge naming the step', (t) => {
+  const fx = project(t, { rows: ['First row', 'Second row', 'Third row'] });
+  start(fx);
+  shell(fx, 'touch late.txt');
+  writePlan(fx.root, ['First row', 'Second row', 'Third row'], { ticked: ['1'] });
+  const first = stop(fx).json.reason;
+  assert.match(first, /Row 1 is ticked but step #1 is parked under it: untick the row, or add `BLOCKED: step #1: <reason>` under the row that needs it\./u);
+  assert.match(first, /Continue with row 2\./u);
+  assert.doesNotMatch(stop(fx, { stopHookActive: true }).json.reason, /is ticked but step #1/u, 'said once');
+});
+
 test('S-A3-12 lit pause stops the driver and lit resume restarts it', (t) => {
   const fx = project(t);
   start(fx);

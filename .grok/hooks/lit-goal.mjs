@@ -323,7 +323,7 @@ export function loopGoalNotice({ workspaceRoot, sessionId, now = Date.now() }) {
     return {
       kind: 'ask',
       id: consent.id,
-      text: `LitGrok goal question [lit:${consent.id}]: the user has not seen this yet. Show them this line exactly as written, in a short message of its own, then carry on with the work: ${LOOP_STATUS.asked(consent.condition)} `
+      text: `LitGrok goal question [lit:${consent.id}]: the user has not seen this yet. Show them this line exactly as written, once, in a short message of its own, then carry on with the work; do not repeat it in the closing reply: ${LOOP_STATUS.asked(consent.condition)} `
         + 'Under the line show this answer guide, in the user\'s language with the answer words kept as the exact English words:\n\n'
         + `${goalGuide('loop', consent.condition)}\n\n`
         + 'Only their exact `yes` on a later prompt arms it, and Grok Build takes /goal only from the user, so never type or send /goal yourself.',

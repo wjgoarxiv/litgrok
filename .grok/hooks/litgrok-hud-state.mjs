@@ -24,9 +24,9 @@ function canonicalFuturePath(path) {
   for (;;) {
     try {
       const status = lstatSync(cursor);
-      if (status.isSymbolicLink()) return resolve(realpathSync(cursor), ...missing);
+      if (status.isSymbolicLink()) return resolve(realpathSync.native(cursor), ...missing);
       if (!status.isDirectory()) throw hudError('HUD_STATE_ROOT_UNSAFE');
-      return resolve(realpathSync(cursor), ...missing);
+      return resolve(realpathSync.native(cursor), ...missing);
     } catch (error) {
       if (error?.code !== 'ENOENT') throw error;
       const parent = dirname(cursor);
@@ -57,7 +57,7 @@ function stateRootPath(env, protectedPaths, create) {
   if (!status.isDirectory() || status.isSymbolicLink() || (status.mode & 0o077) !== 0) {
     throw hudError('HUD_STATE_ROOT_UNSAFE');
   }
-  const canonical = realpathSync(path);
+  const canonical = realpathSync.native(path);
   if (protectedRoots.some((protectedRoot) => inside(canonical, protectedRoot))) throw hudError('HUD_STATE_ROOT_UNSAFE');
   return canonical;
 }

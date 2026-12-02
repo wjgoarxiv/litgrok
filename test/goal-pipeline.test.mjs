@@ -542,6 +542,17 @@ describe('lit run: one yes arms a goal without a plan', () => {
     assert.equal(goalTurnEnd({ workspaceRoot: cwd, sessionId: 's1' }).block, false, 'a loop goal has no plan rows to hold the turn for');
   });
 
+  it('the goal question is shown once: the notice and the litwork skill both forbid a second copy in the closing reply', () => {
+    const now = Date.now();
+    const cwd = loopProject();
+    offer(cwd, 'lit fix the login redirect', { now });
+    const ask = loopGoalNotice({ workspaceRoot: cwd, sessionId: 's1', now });
+    assert.match(ask.text, /do not repeat it in (your|the) closing reply/iu, ask.text);
+    const litwork = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '.grok', 'skills', 'litwork', 'SKILL.md'), 'utf8');
+    assert.match(litwork, /do not repeat it in (your|the) closing reply/iu);
+    assert.doesNotMatch(litwork, /with the question shown beside it/u);
+  });
+
   it('lit cancel closes the loop record and a new session sweeps a dead one', () => {
     const now = Date.now();
     const cwd = loopProject();

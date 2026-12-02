@@ -904,3 +904,39 @@ test('without colour and in ASCII the row gauge gains partial marks, and the pri
     assert.ok(bars.every((bar, percent) => percent === 0 || bar !== bars[0]), `${name}: every percent above 0 shows a mark`);
   }
 });
+
+test('one status-line run resolves paths with the native realpath, one call per path and not one lstat per level', (t) => {
+  const { root, home, workspace, stateRoot } = sandbox();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const hook = runPromptHook({ home, workspace, stateRoot });
+  assert.equal(hook.status, 0, hook.stderr);
+  const deep = join(workspace, 'a', 'b', 'c', 'd', 'e', 'f');
+  mkdirSync(deep, { recursive: true });
+  const counts = join(root, 'realpath-counts.json');
+  const preload = join(root, 'count-realpath.mjs');
+  writeFileSync(preload, [
+    "import fs from 'node:fs';",
+    "import { syncBuiltinESMExports } from 'node:module';",
+    "import { writeFileSync } from 'node:fs';",
+    'const counted = { js: 0, native: 0 };',
+    'const original = fs.realpathSync;',
+    'const native = original.native;',
+    'const wrapped = (...args) => { counted.js += 1; return original(...args); };',
+    'wrapped.native = (...args) => { counted.native += 1; return native(...args); };',
+    'fs.realpathSync = wrapped;',
+    'syncBuiltinESMExports();',
+    `process.on('exit', () => writeFileSync(${JSON.stringify(counts)}, JSON.stringify(counted)));`,
+    '',
+  ].join('\n'));
+  const status = spawnSync(process.execPath, ['--import', preload, STATUS_SCRIPT], {
+    cwd: deep,
+    encoding: 'utf8',
+    env: { ...baseEnvironment(home), LITGROK_HUD_STATE_ROOT: stateRoot, LITGROK_HUD_LINES: '1', LITGROK_HUD_COLOR: '0' },
+    input: `${JSON.stringify({ cwd: deep, model: { display_name: 'grok-4' }, context_window: { used_percentage: 42 } })}\n`,
+  });
+  assert.equal(status.status, 0, status.stderr);
+  assert.ok(stripVTControlCharacters(status.stdout).includes('grok-4'), 'the row is still drawn');
+  const counted = JSON.parse(readFileSync(counts, 'utf8'));
+  assert.ok(counted.native + counted.js > 0, 'the run canonicalises paths at all');
+  assert.equal(counted.js, 0, 'the JavaScript realpath does one lstat per path level; the native one is a single call');
+});

@@ -440,7 +440,7 @@ const PRE_MANIFEST_LEGACY_PAYLOAD_HASHES = Object.freeze({
   'skills/lit-korean/SKILL.md': 'dc2e4b0ea2ff6acca904f05767a62448387571e4183a615d5e53b230704ee828',
 });
 export const INSTALL_FLAGS = Object.freeze(['--user', '--project', '--status-line', '--notify', '--round', '--glyphs', '--dry-run', '--no-color', '--yes', '--no-ground', '--agent']);
-const USAGE = 'Usage: litgrok [install|uninstall] [--user|--project] [--status-line] [--notify] [--round] [--glyphs auto|round|square] [--dry-run] [--no-color] [--yes] [--no-ground]\n       litgrok install --agent\n       litgrok ground on|off|status\n       litgrok ground project [--dir <path>] [--remove] [--dry-run]\n       litgrok auto-handoff on [percent]|off|status\n       litgrok doctor [--no-color]\n       litgrok extensions list|check|install|update|remove|prune-backups (litgrok extensions --help)\n';
+const USAGE = 'Usage: litgrok [install|uninstall] [--user|--project] [--status-line] [--notify] [--round] [--glyphs auto|round|square] [--dry-run] [--no-color] [--yes] [--no-ground]\n       litgrok install --agent\n       litgrok ground on|off|status\n       litgrok ground project [--dir <path>] [--remove] [--dry-run]\n       litgrok auto-handoff on [percent]|off|status\n       litgrok doctor [--no-color]\n       litgrok --version|-v\n       litgrok extensions list|check|install|update|remove|prune-backups (litgrok extensions --help)\n';
 const BRAILLE_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const SPINNER_INTERVAL_MS = 80;
 const CLEAR_LINE = '\r\u001b[2K';
@@ -1462,6 +1462,10 @@ export async function run(args, context = {}) {
   if (args.some((arg) => arg === '--help' || arg === '-h') && args.every((arg) => ['--help', '-h', '--no-color'].includes(arg))) {
     const colors = stageDepth(env, stdout, { args });
     stdout.write(`${markRows(stdout, env, colors).join('\n')}\nlitgrok v${packageVersion()}\n\n${USAGE}\nAre you an agent? Run ${AGENT_COMMAND} and follow it.\n`);
+    return 0;
+  }
+  if (args.length === 1 && (args[0] === '--version' || args[0] === '-v')) {
+    stdout.write(`litgrok ${packageVersion()}\n`);
     return 0;
   }
   const options = parseInstall(args);
