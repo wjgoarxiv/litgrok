@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.53 — 2026-12-03
+
 - `litgrok --version` (and `-v`) now prints `litgrok <version>` and exits 0. Before, the flag fell through to the usage text and exit 1.
 - The lit-run goal question is told to the model as "show it once, and do not repeat it in the closing reply", in the hook's notice and in the `litwork` skill. Before, a one-shot run could show the same question twice.
 - During a `start-work` run the park reply now numbers the step (`step #N`) and asks for `BLOCKED: step #N: <reason>` under the row the step really served. `lit skip-row` drops a step named that way even when it was filed under the first open row, and the run nudges once when a row is ticked while a step is still parked under it.
