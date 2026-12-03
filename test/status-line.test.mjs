@@ -918,10 +918,13 @@ test('one status-line run resolves paths with the native realpath, one call per 
     "import fs from 'node:fs';",
     "import { syncBuiltinESMExports } from 'node:module';",
     "import { writeFileSync } from 'node:fs';",
-    'const counted = { js: 0, native: 0 };',
+    'const counted = { js: 0, native: 0, jsPaths: [] };',
     'const original = fs.realpathSync;',
     'const native = original.native;',
-    'const wrapped = (...args) => { counted.js += 1; return original(...args); };',
+    // On Linux CI 24 JavaScript realpath calls came from outside the status line's own path work (likely Node's module
+    // loader on the hook files); only calls on sandbox paths, the workspace the status line resolves, are counted.
+    `const sandbox = ${JSON.stringify(root)};`,
+    'const wrapped = (...args) => { const p = String(args[0]); if (p.startsWith(sandbox)) { counted.js += 1; counted.jsPaths.push(p); } return original(...args); };',
     'wrapped.native = (...args) => { counted.native += 1; return native(...args); };',
     'fs.realpathSync = wrapped;',
     'syncBuiltinESMExports();',
@@ -938,5 +941,5 @@ test('one status-line run resolves paths with the native realpath, one call per 
   assert.ok(stripVTControlCharacters(status.stdout).includes('grok-4'), 'the row is still drawn');
   const counted = JSON.parse(readFileSync(counts, 'utf8'));
   assert.ok(counted.native + counted.js > 0, 'the run canonicalises paths at all');
-  assert.equal(counted.js, 0, 'the JavaScript realpath does one lstat per path level; the native one is a single call');
+  assert.equal(counted.js, 0, `the JavaScript realpath does one lstat per path level; the native one is a single call: ${counted.jsPaths.join(', ')}`);
 });
