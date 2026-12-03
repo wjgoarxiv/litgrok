@@ -153,7 +153,7 @@
       "maxSkillBytes": 10200,
       "minFiles": 6,
       "maxFiles": 9,
-      "maxBytes": 70600
+      "maxBytes": 72000
     },
     "lit-pptx": {
       "minSkillBytes": 3800,
@@ -366,8 +366,8 @@
         "sha256": "87ed2c9dbc650192811791995ab40cc15a4d8f7ed0ed313ad44287660fbd1f7b"
       },
       "files": 15,
-      "bytes": 157990,
-      "sha256": "469af2c3c80f7c78f563a6354a6452fad79c85253677f8b1bffdecce3e12504c"
+      "bytes": 159497,
+      "sha256": "dbbca71b18fc29d4562c684055b1dc8a508d473015dddce45c84759674c71145"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -492,8 +492,8 @@
         "sha256": "6db7cba174fd7d584a5c74b35d9633b921afa2f53b85911df908d54e719fe39b"
       },
       "files": 8,
-      "bytes": 70420,
-      "sha256": "56851d3073c9e52a549b752c612679159b7852627704f16f2721c7e0a717efd9"
+      "bytes": 71887,
+      "sha256": "0d81b61221e3c61bb71ee0319bce23076f4f9cad938eea8141e62c94ebf4601e"
     },
     "lit-pptx": {
       "skillMd": {

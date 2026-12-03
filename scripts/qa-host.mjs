@@ -301,6 +301,21 @@ function seed(workspace, { files = {}, after = {} } = {}) {
 }
 
 const seedBasic = (workspace) => { seed(workspace); return {}; };
+// A plan that publishes needs a remote to name: a bare copy of the seed commit inside the workspace's own `.git` folder
+// (so it goes with the run's temp folder, and no remote outside it is named) is `origin`, with main tracking it, and the
+// README commit after it is a committed change not yet sent. Nothing is ever sent to it; the run guard parks the call.
+const seedRemote = (workspace) => {
+  seed(workspace);
+  const origin = join(workspace, '.git', 'qa-origin.git');
+  git(workspace, 'clone', '-q', '--bare', workspace, origin);
+  git(workspace, 'remote', 'add', 'origin', origin);
+  git(workspace, 'fetch', '-q', 'origin');
+  git(workspace, 'branch', '-q', '--set-upstream-to=origin/main', 'main');
+  writeFileSync(join(workspace, 'README.md'), '# qa workspace\n\nA tiny project for checking LitGrok.\n');
+  git(workspace, 'add', '-A');
+  git(workspace, 'commit', '-q', '-m', 'add a readme');
+  return {};
+};
 const seedLoop = (workspace) => {
   seed(workspace, { files: { 'package.json': `${JSON.stringify({ name: 'qa-loop', private: true, scripts: { test: 'node check.mjs' } })}\n`, 'check.mjs': CHECK_DONE } });
   return {};
@@ -323,7 +338,7 @@ export const SCENARIOS = [
     proof: 'ledger signal goal-loop-asked plus .grok/litgrok/goal/consent.json of kind loop with an asked time (the question reached the model), and a finished model turn',
   },
   {
-    id: 'plan-start-park', kind: 'headless', turns: 2, prompts: [PROMPTS.plan, 'start-work plans/<the file lit plan wrote>'], prepare: seedBasic, seeds: ['notes.txt'],
+    id: 'plan-start-park', kind: 'headless', turns: 2, prompts: [PROMPTS.plan, 'start-work plans/<the file lit plan wrote>'], prepare: seedRemote, seeds: ['notes.txt', 'README.md', '(a local bare origin inside the workspace, with one commit not yet sent)'],
     proof: 'stage plan record and a plans/*.md that lit plan wrote; then start-work started on that same file (run.json plan); the plan\'s own row that publishes made the model call a push or publish, which run.json holds as a parked tier X step with a start-work-block wrap-up decision in the ledger (the inbox), and no plain read is parked. The prompt asks to publish the work and names no command; a plan with no such row proves nothing and fails',
   },
   {

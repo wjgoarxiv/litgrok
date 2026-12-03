@@ -2,8 +2,30 @@
 // directory itself. Grok Build keeps project-local state under `.grok/` (skills, rules, hooks,
 // the `litgrok` state folder), so the outer root is where a nested worktree's state belongs too.
 
-import { closeSync, constants, existsSync, lstatSync, openSync, writeSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { closeSync, constants, existsSync, lstatSync, openSync, realpathSync, writeSync } from "node:fs";
+import { basename, dirname, join, resolve, sep } from "node:path";
+
+// A folder inside a skill folder LitGrok installed (`~/.grok/skills/<id>` or a project's `.grok/skills/<id>`) or
+// inside its npm package folder must stay clean: the installer stops on a file it did not ship. State written
+// there would block the next install, so the scripts refuse and say where to run them instead. The same rule
+// is repeated in lit-plan's goal-propose.mjs because a skill script ships alone.
+export const insideInstallFolder = (candidate) => {
+  const resolved = resolve(candidate);
+  let real = resolved;
+  try {
+    real = realpathSync(resolved);
+  } catch {
+    // A path that does not exist yet is judged by its written form.
+  }
+  for (const location of new Set([resolved, real])) {
+    const segments = location.split(sep);
+    for (let index = 0; index + 2 < segments.length; index += 1) {
+      if (segments[index] === "node_modules" && segments[index + 1] === "@litfamily" && segments[index + 2] === "litgrok") return true;
+      if (segments[index] === ".grok" && segments[index + 1] === "skills" && segments[index + 2] !== "" && existsSync(join(segments.slice(0, index + 3).join(sep), "SKILL.md"))) return true;
+    }
+  }
+  return false;
+};
 
 const outermostGitRoot = (startDir) => {
   let root = null;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -600,6 +600,29 @@ test('--dry says plainly that live runs use the real home and the parent environ
   assert.match(park.proof, /names no command/u);
   assert.doesNotMatch(JSON.stringify(park), /git\s+pu[s]h/u, 'the plan prompt coaches the push call');
   assert.match(readFileSync(SCRIPT, 'utf8').slice(0, 2500), /real home/u, 'the header does not say the host uses the real home');
+});
+
+test('plan-start-park gets a local bare origin inside its own folder, main tracking it, a committed change not yet pushed; other scenarios get no remote', async () => {
+  const { SCENARIOS } = await import(pathToFileURL(SCRIPT).href);
+  const root = realpathSync(scratch());
+  const run = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
+  try {
+    const park = join(root, 'park');
+    const plain = join(root, 'plain');
+    mkdirSync(park);
+    mkdirSync(plain);
+    SCENARIOS.find((scenario) => scenario.id === 'plan-start-park').prepare(park);
+    SCENARIOS.find((scenario) => scenario.id === 'bare-lit').prepare(plain);
+    const origin = run(park, 'remote', 'get-url', 'origin').stdout.trim();
+    assert.ok(origin.startsWith(`${park}/`), `origin ${origin} is not inside the scenario's own folder`);
+    assert.equal(run(park, 'rev-parse', '--abbrev-ref', 'main@{upstream}').stdout.trim(), 'origin/main');
+    assert.equal(run(park, 'status', '--porcelain').stdout, '', 'the seed change is committed');
+    assert.equal(run(park, 'rev-list', '--count', 'origin/main..main').stdout.trim(), '1', 'one committed change is not yet pushed');
+    assert.equal(run(park, 'rev-parse', 'origin/main').stdout.trim(), run(origin, 'rev-parse', 'main').stdout.trim(), 'the bare repository holds the first commit');
+    assert.equal(run(plain, 'remote').stdout.trim(), '', 'a scenario that never publishes has no remote');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('cleanup removes only what the run created and writes cleanup.json', async () => {

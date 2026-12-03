@@ -13,7 +13,7 @@ import { homedir } from "node:os";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 
 import { planLinesOutsideFences, parsePlanTaskRows } from "./plan-task-rows.mjs";
-import { resolveProjectStateRoot } from "./project-state-root.mjs";
+import { insideInstallFolder, resolveProjectStateRoot } from "./project-state-root.mjs";
 import { buildBoard, renderBoard } from "./board.mjs";
 import { renderBrief } from "./brief.mjs";
 import { readCursor, writeCursor } from "./suggest.mjs";
@@ -512,6 +512,10 @@ export const runRewindCli = (args, cwd = process.cwd(), { env = process.env, std
   const data = collectRewind(options);
   const now = Date.parse(data.generatedAt);
   const stateRoot = resolveProjectStateRoot(resolve(cwd));
+  if (verdict && insideInstallFolder(stateRoot)) {
+    stderr.write(`rewind: refusing to write state in ${stateRoot}: it is inside LitGrok's own install folder; run it from your project folder\n`);
+    return 65;
+  }
   if (json) {
     data.board.text = renderBoard(data, { lang, now });
     data.verdict = renderVerdict(data, { lang, cursor: readCursor(stateRoot) }).verdict;

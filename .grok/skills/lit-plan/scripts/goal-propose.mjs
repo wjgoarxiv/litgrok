@@ -15,13 +15,34 @@
 // It never starts work or arms a goal; only the user's exact `yes` (work only) or `yes goal` (work and goal),
 // read by the prompt hook, does.
 
-import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync, writeSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { closeSync, constants, existsSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, writeFileSync, writeSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { GOAL_DIR, GOAL_STATUS, compileCondition, conditionHash, consentKey, falsify, goalGuide, goalId, lintCondition, parseDoneWhen, scopeLinesHash } from './goal-condition.mjs';
 
 const noFollow = constants.O_NOFOLLOW ?? 0;
+
+// The goal state goes under the folder the script starts in. A skill folder LitGrok installed (`~/.grok/skills/<id>`
+// or a project's `.grok/skills/<id>`) or its npm package folder must stay clean, since the installer stops on a file
+// it did not ship. Same rule as `insideInstallFolder` in lit-adhd's project-state-root.mjs; a skill script ships alone.
+function insideInstallFolder(candidate) {
+  const resolved = resolve(candidate);
+  let real = resolved;
+  try {
+    real = realpathSync(resolved);
+  } catch {
+    // A path that does not exist yet is judged by its written form.
+  }
+  for (const location of new Set([resolved, real])) {
+    const segments = location.split(sep);
+    for (let index = 0; index + 2 < segments.length; index += 1) {
+      if (segments[index] === 'node_modules' && segments[index + 1] === '@litfamily' && segments[index + 2] === 'litgrok') return true;
+      if (segments[index] === '.grok' && segments[index + 1] === 'skills' && segments[index + 2] !== '' && existsSync(join(segments.slice(0, index + 3).join(sep), 'SKILL.md'))) return true;
+    }
+  }
+  return false;
+}
 
 // Every directory on the way to the consent file must be a real directory, never a link.
 function goalDirectory(cwd) {
@@ -91,7 +112,10 @@ function goalFor({ cwd, plan, planText, timeoutMs, run }) {
   return { ok: true, condition: built.condition, id: built.id, check: done.check };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && insideInstallFolder(process.cwd())) {
+  process.stderr.write(`goal-propose: refusing to write goal state in ${resolve(process.cwd())}: it is inside LitGrok's own install folder; run it from your project folder\n`);
+  process.exitCode = 65;
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [first, ...rest] = process.argv.slice(2);
   const loop = first === '--loop' && rest[0] === '--check' && await import('../../../hooks/lit-loop-goal.mjs').catch(() => 0);
   const { line, guide } = loop === 0 ? { line: 'No goal set: no LitGrok hooks' } : loop

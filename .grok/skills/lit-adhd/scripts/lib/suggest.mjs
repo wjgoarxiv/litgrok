@@ -6,7 +6,7 @@
 // planted link can neither redirect the write nor leak another file's contents into the read.
 import { closeSync, constants, lstatSync, mkdirSync, openSync, readSync, readdirSync, writeSync } from "node:fs";
 import { join } from "node:path";
-import { ensureStateDirIgnored } from "./project-state-root.mjs";
+import { ensureStateDirIgnored, insideInstallFolder } from "./project-state-root.mjs";
 
 export const RECENT_MS = 3 * 24 * 60 * 60 * 1000;
 const SCAN_LIMIT = 400;
@@ -59,6 +59,7 @@ export const recentOtherSessions = (storeDir, projectRoot, sessionId, now = Date
 // Every part of the marker directory must already be a real directory: a symlink anywhere on
 // the path refuses the write, and the marker itself is never followed, read or written.
 const markerDir = (stateRoot) => {
+  if (insideInstallFolder(stateRoot)) return null;
   const parts = [stateRoot, ".grok", "litgrok", "adhd"];
   let cursor = parts[0];
   for (const part of parts.slice(1)) {
