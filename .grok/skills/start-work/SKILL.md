@@ -47,7 +47,9 @@ actions, and the final verification expected. A request to “look into” a pla
 not approval to execute it. A plan that says publish, push, tag, login, or alter
 host configuration still needs explicit authority for that action. In a
 hook-driven run (see "Unattended run") that authority is asked, not assumed: make
-the call and the run guard parks it for the user's `lit approve x`.
+the call and the run guard parks it for the user's `lit approve x`. A typed
+`start-work` that names a plan is the user's approval of that plan as it stands:
+start row 1 without asking again.
 
 The executor owns product files named by the plan. The plan owner owns task
 checkboxes, umbrella status, ledgers, and any cross-product summary unless the
@@ -173,7 +175,10 @@ finish with nobody at the keyboard:
   the null device or merged with `2>&1`, as long as every part is a plain read),
   `node` or `python3` on a script in the project, the project's own
   `npm test` / `npm run test|check|lint|build|typecheck`, `cd` inside the
-  project and the plan's own Done-when check run; a reader in a form that
+  project, `node -v`, `git remote -v` and `git remote get-url <name>` and the
+  plan's own Done-when check run. A chain of those reads with one
+  `git ls-remote <name>` parks as `[B]`: go on with the next step (for example
+  the push). A reader in a form that
   writes or runs (`sed`, `awk`, `sort -o`, `find -exec`, `rg --pre`, any
   `git branch`) and an unknown verb park as `[X]`. Local, undoable steps (`touch`, `mkdir`, `cp` or `mv` to
   a new path, `git add` of named files) are parked as `[B]`; everything else

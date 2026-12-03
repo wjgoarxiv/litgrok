@@ -49,7 +49,17 @@ export function writingFlag(verb, word) {
   return [...(WRITE_SHORT[verb] ?? '')].some((letter) => cluster.includes(letter));
 }
 const readerWrites = (verb, args) => args.some((word) => writingFlag(verb, word) || READER_WRITE_FLAGS[verb]?.test(word));
-const GIT_READS = new Set(['status', 'diff', 'log', 'show', 'blame', 'ls-files', 'rev-parse', 'grep']);
+export const GIT_READS = new Set(['status', 'diff', 'log', 'show', 'blame', 'ls-files', 'rev-parse', 'grep']);
+// A remote is named by a plain word: no URL, path, `ext::` helper or flag can pass as one.
+const REMOTE_NAME = /^[A-Za-z0-9][\w.-]*$/u;
+// `git remote` reads the config in three forms only: the bare list, `-v`, and `get-url <name>`. add, set-url, remove,
+// rename, show, update and prune stay out, and `remote` stays out of GIT_READS and GIT_LOCAL for that reason.
+export const remoteRead = (rest) => rest.length === 0 || (rest.length === 1 && /^(?:-v|--verbose)$/u.test(rest[0]))
+  || (rest.length === 2 && rest[0] === 'get-url' && REMOTE_NAME.test(rest[1]));
+// `git ls-remote` of one remote name reads that remote's refs and writes nothing; no helper, upload-pack or second operand.
+const LS_REMOTE_FLAGS = new Set(['--heads', '--tags', '--refs', '-q', '--exit-code']);
+export const lsRemoteRead = (rest) => rest.every((word) => !word.startsWith('-') || LS_REMOTE_FLAGS.has(word))
+  && rest.filter((word) => !word.startsWith('-')).length === 1 && REMOTE_NAME.test(rest.find((word) => !word.startsWith('-')));
 // git grep takes only these flags; the rest read pattern files, run a pager or text filter, or leave the repository.
 const GIT_GREP_FLAG = /^(?:-[nivwEFlcI]+|-[ABC]\d*|-e|--|--cached)$/u;
 // An unquoted glob is read only as the value of a filter option of a read-only search: every word the shell can
@@ -561,6 +571,8 @@ function scriptIndex(args) {
 }
 
 function nodeSegment(args, cwd, ctx) {
+  // The version query prints one line and reads no file, so it runs even when the parked list is full.
+  if (args.length === 1 && (args[0] === '-v' || args[0] === '--version')) return { kind: 'node' };
   const index = scriptIndex(args);
   if (index < args.length && isFlag(args[index])) return { kind: 'x', reason: 'node runs inline code or an unknown flag' };
   if (index === args.length) return args.includes('--test') && readerAllowed(cwd, ctx) ? { kind: 'node' } : { kind: 'x', reason: 'node names no script' };
@@ -774,9 +786,11 @@ function segmentKind(list, cwd, ctx) {
     if (sub === 'clean' && !dryRun) throw new RefusedError('git clean would remove the run state');
     const untracked = rest.some((word) => /^-[a-zA-Z]*[ua]/u.test(word) || longPrefix(word, 'all') || longPrefix(word, 'include-untracked', 2));
     if (sub === 'stash' && untracked) throw new RefusedError('a stash of untracked files would remove the run state');
-    const reads = GIT_READS.has(sub) && !rest.some((word) => writingFlag('git', word))
+    const reads = (sub === 'remote' && remoteRead(rest)) || (GIT_READS.has(sub) && !rest.some((word) => writingFlag('git', word))
       // git grep: a closed flag list, and no pathspec magic (`:/` reaches the top of the repository).
-      && (sub !== 'grep' || rest.every((word) => (isFlag(word) ? GIT_GREP_FLAG.test(word) : !word.startsWith(':'))));
+      && (sub !== 'grep' || rest.every((word) => (isFlag(word) ? GIT_GREP_FLAG.test(word) : !word.startsWith(':')))));
+    // One named remote's refs: parks as [B] beside plain reads, and the park reply says to go on.
+    if (sub === 'ls-remote' && at === 0 && lsRemoteRead(rest)) return { kind: 'remote', reason: 'git ls-remote reaches the remote' };
     // `git -C <dir> add|commit` takes the charter path in that folder: one plain `-C` and no other global flag.
     // The folder is found the way git's chdir finds it, so `link/..` cannot point the check at another repository.
     if (at > 0 && (sub === 'add' || sub === 'commit')) {
@@ -943,8 +957,12 @@ export function classifyCommand(command, input) {
       ? { decision: 'park', tier: 'X', reason: 'the plan changed after the approval, so the charter grants no commits' }
       : { decision: 'allow' };
   }
+  // Plain reads and ls-remote of a named remote only: nothing is written, so the call waits as [B] and the model goes on.
+  if (kinds.some(({ kind }) => kind === 'remote') && kinds.every(({ kind }) => kind === 'remote' || kind === 'read')) {
+    return { decision: 'park', tier: 'B', remote: true, reason: 'it reads the refs of a named remote and waits for `lit approve`; go on with the next step (for example the push)' };
+  }
   if (kinds.every(({ kind }) => kind === 'b' || kind === 'read' || kind === 'cd')) return { decision: 'park', tier: 'B', reason: 'a local step that waits for `lit approve`' };
-  return { decision: 'park', tier: 'X', reason: kinds.find(({ kind }) => kind === 'x')?.reason ?? 'it is not on the local allowlist' };
+  return { decision: 'park', tier: 'X', reason: kinds.find(({ kind }) => kind === 'x' || kind === 'remote')?.reason ?? 'it is not on the local allowlist' };
 }
 
 // A redirect is never run (the word reader holds it), but one aimed at the run state, `.git` or a protected
@@ -1037,6 +1055,8 @@ export function isOutward(command, { cwd, projectRoot }) {
     if (OUTWARD_VERBS.has(verb)) return true;
     // A bare `git remote`, `-v` or `get-url` only reads the config; `show`, `update`, `prune` and the rest may reach the remote.
     if (verb === 'git' && list[1] === 'remote' && (list.length === 2 || ['-v', '--verbose', 'get-url'].includes(list[2]))) continue;
+    // One named remote's refs are read and sorted [B], never outward; every other ls-remote form stays outward.
+    if (verb === 'git' && list[1] === 'ls-remote' && lsRemoteRead(list.slice(2))) continue;
     if (verb === 'git' && !GIT_LOCAL.has(list[1] ?? '')) return true;
     if (verb === 'find' && list.some((word) => /^-(?:delete|exec|execdir|ok)$/u.test(word))) return true;
     if (!LOCAL_VERBS.has(verb) && !/^\.\/[\w./-]+$/u.test(list[0]) && !/^[A-Za-z_]\w*=/u.test(verb)) return true;

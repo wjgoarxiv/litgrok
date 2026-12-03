@@ -1843,3 +1843,79 @@ test('F1 through the hook: the user-install helper runs during a run and parks n
   assert.equal(result.status, 0, result.stdout);
   assert.equal(run(fx).parked.length, 0);
 });
+
+// ---- plan 2G row 5: D10 fixes ---------------------------------------------------------------------
+
+const LS_REMOTE_CHAIN = "git status --porcelain && echo '---BRANCH---' && git rev-parse --abbrev-ref HEAD && git remote get-url origin && git ls-remote origin && git rev-parse HEAD";
+
+test('2G-1 the start-work skill and the first Stop nudge say that a typed start for a named plan is the approval', (t) => {
+  const skill = readFileSync(join(PRODUCT_ROOT, '.grok', 'skills', 'start-work', 'SKILL.md'), 'utf8').replace(/\s+/gu, ' ');
+  assert.match(skill, /typed `start-work` that names a plan is the user's approval of that plan as it stands.{0,160}start row 1 without asking again/u);
+  const fx = project(t);
+  start(fx);
+  assert.match(stop(fx).json.reason, /typed start-work was the user's approval.{0,40}do not ask again/u);
+  writePlan(fx.root, ['First row', 'Second row'], { ticked: ['1'] });
+  assert.doesNotMatch(stop(fx, { stopHookActive: true }).json.reason, /do not ask again/u, 'only the nudge before any row is ticked carries it');
+});
+
+test('2G-2 a chain of reads with one git ls-remote of a named remote parks [B], is not outward, and runs when approved', (t) => {
+  const fx = project(t);
+  const bare = join(fx.outside, 'remote.git');
+  spawnSync('git', ['init', '--bare', '-q', bare]);
+  gitIn(fx.root, 'remote', 'add', 'origin', bare);
+  gitIn(fx.root, 'commit', '--allow-empty', '-m', 'first');
+  gitIn(fx.root, 'pu' + 'sh', '-q', 'origin', 'HEAD');
+  const verdict = classifyCommand(LS_REMOTE_CHAIN, ctx(fx));
+  assert.equal(verdict.decision === 'park' && verdict.tier, 'B', JSON.stringify(verdict));
+  assert.equal(isOutward(LS_REMOTE_CHAIN, { cwd: fx.root, projectRoot: fx.root }), false);
+  for (const flag of ['--heads', '--tags', '--refs', '-q', '--exit-code']) assert.equal(classifyCommand(`git ls-remote ${flag} origin`, ctx(fx)).tier, 'B', flag);
+  start(fx);
+  const parked = shell(fx, LS_REMOTE_CHAIN);
+  assert.match(parked.json.reason, /\[B\]/u);
+  assert.match(parked.json.reason, /go on with the next step \(for example the push\)/u);
+  assert.doesNotMatch(parked.json.reason, /\[X\]/u);
+  blockedPlan(fx);
+  stop(fx);
+  prompt(fx, 'lit approve');
+  assert.equal(run(fx).parked.length, 0, answerFile(fx));
+  assert.match(answerFile(fx), /refs\/heads\/feat\/qa/u);
+  assert.match(answerFile(fx), /---BRANCH---/u);
+});
+
+test('2G-2 other ls-remote shapes and other steps keep today\'s [X] verdict, and a push stays [X]', (t) => {
+  const fx = project(t);
+  for (const command of ['git ls-remote ext::sh origin', 'git ls-remote --upload-pack=x origin', 'git ls-remote --upload-pack x origin', 'git -c core.pager=x ls-remote origin',
+    'git ls-remote origin main', 'git ls-remote', 'git ls-remote https://example.invalid/x.git', 'git ls-remote ../x', 'git ls-remote --get-url origin',
+    'git ls-remote origin && touch x.txt', 'git ls-remote origin && node check.mjs', 'git ls-remote origin ; git status', `${GIT_PUSH} origin HEAD`, 'git remote add o x', 'git remote set-url origin x', 'git remote remove origin']) {
+    const verdict = classifyCommand(command, ctx(fx));
+    assert.equal(verdict.decision === 'park' && verdict.tier, 'X', `${command}: ${JSON.stringify(verdict)}`);
+  }
+  assert.equal(isOutward('git ls-remote ext::sh origin', { cwd: fx.root, projectRoot: fx.root }), true);
+  assert.equal(isOutward(`${GIT_PUSH} origin HEAD`, { cwd: fx.root, projectRoot: fx.root }), true);
+});
+
+test('2G-3 git remote get-url <name> and git remote -v run now; the other git remote forms do not', (t) => {
+  const fx = project(t);
+  for (const command of ['git remote -v', 'git remote --verbose', 'git remote get-url origin', 'git remote', 'git status && git remote get-url origin']) {
+    assert.equal(classifyCommand(command, ctx(fx)).decision, 'allow', command);
+  }
+  for (const command of ['git remote add o x', 'git remote set-url origin x', 'git remote remove origin', 'git remote rename a b', 'git remote show origin', 'git remote update', 'git remote prune origin',
+    'git remote get-url --all origin', 'git remote get-url origin x', 'git remote -v add o x', 'git remote get-url']) {
+    assert.notEqual(classifyCommand(command, ctx(fx)).decision, 'allow', command);
+  }
+});
+
+test('2G-4 node -v and node --version run with a full parked list; a push is still refused', (t) => {
+  const fx = project(t);
+  start(fx);
+  const state = run(fx);
+  state.parked = Array.from({ length: 16 }, (_, index) => ({ id: index + 1, command: `${GIT_TAG} v${index}`, cwd: fx.root, tier: 'X', row: '1', count: 1 }));
+  state.nextId = 17;
+  writeRun(fx.root, state);
+  for (const command of ['node -v', 'node --version']) {
+    const result = shell(fx, command);
+    assert.equal(result.stdout, '', command);
+  }
+  for (const command of ['node -e 1', 'node -v x', 'node --version --test']) assert.notEqual(classifyCommand(command, ctx(fx)).decision, 'allow', command);
+  assert.match(shell(fx, `${GIT_PUSH} origin HEAD`).json.reason, /parking is full \(16 \[X\] steps\)/u);
+});

@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 import { FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, planLinesOutsideFences } from '../skills/lit-plan/scripts/scaffold-plan.mjs';
 import { lintCondition, scopeLinesHash } from '../skills/lit-plan/scripts/goal-condition.mjs';
-import { classifyCommand, editRefusal, gitHead, hostRoots, isOutward, protectedHomes, realish, sessionReadRoots, words } from './start-work-shell.mjs';
+import { GIT_READS, classifyCommand, editRefusal, gitHead, hostRoots, isOutward, lsRemoteRead, protectedHomes, realish, remoteRead, sessionReadRoots, words } from './start-work-shell.mjs';
 
 export const RUN_SCHEMA = 'litgrok.start-work-run/v1';
 export const RUN_SIGNAL = 'start-work-block';
@@ -722,7 +722,9 @@ export function driveTurnEnd({ projectRoot, sessionId, event = {}, records = [],
   }
   const done = plan.rows.filter((row) => row.ticked || run.skipped.includes(row.id)).length;
   const parkedNote = run.parked.length ? ` ${run.parked.length} parked step${run.parked.length === 1 ? ' waits' : 's wait'} for the wrap-up list.` : '';
-  return nudge('continue', `${tickNote}start-work ${work} is still running: ${done} of ${plan.rows.length} rows are ticked. Continue with row ${rowLabel(next)} and tick it in the plan when its check passes. ${CONTINUE_GUIDE}${parkedNote}${charterNote(run)}`);
+  // A model that stopped to ask "may I start?" gets the answer here: the typed start was it.
+  const approvalNote = done === 0 ? ' The typed start-work was the user\'s approval of this plan: do not ask again, begin with this row.' : '';
+  return nudge('continue', `${tickNote}start-work ${work} is still running: ${done} of ${plan.rows.length} rows are ticked. Continue with row ${rowLabel(next)} and tick it in the plan when its check passes. ${CONTINUE_GUIDE}${approvalNote}${parkedNote}${charterNote(run)}`);
 }
 
 // ---- answers ----------------------------------------------------------------------------------------
@@ -770,6 +772,7 @@ function replayCheck(step, run, plan, context) {
 // Runs one [B] step without a shell: every segment is cd, touch, mkdir, cp, mv or git add.
 function runLocalStep(step, deadline) {
   let cwd = step.cwd;
+  let printed = '';
   for (const part of step.command.split('&&')) {
     const [verb, ...args] = words(part);
     const paths = args.filter((word) => !word.startsWith('-'));
@@ -801,9 +804,17 @@ function runLocalStep(step, deadline) {
       const result = groupRun('git', ['add', '--', ...args.slice(1)], { cwd, timeout: remaining });
       if (result.timedOut) return { timedOut: true };
       if (result.status !== 0) throw new Error(`git add exited ${result.status}`);
+    } else if (verb === 'echo' || (verb === 'git' && (GIT_READS.has(args[0]) ||(args[0] === 'remote' && remoteRead(args.slice(1))) || (args[0] === 'ls-remote' && lsRemoteRead(args.slice(1)))))) {
+      // A read the classifier already approved as a part of this [B] call, run without a shell and with its output kept.
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) return { timedOut: true };
+      const result = groupRun(verb, args, { cwd, timeout: remaining });
+      if (result.timedOut) return { timedOut: true };
+      printed += `${result.stdout}${result.stderr}`;
+      if (result.status !== 0) throw new Error(`${verb} ${args[0] ?? ''} exited ${result.status}`.trim());
     } else throw new Error(`\`${verb}\` is not a local step`);
   }
-  return { ok: true };
+  return printed ? { ok: true, output: printed.slice(-OUTPUT_TAIL).trim() } : { ok: true };
 }
 
 // An [X] step runs as the user approved it, in its stored folder, killed with its children at the budget.
