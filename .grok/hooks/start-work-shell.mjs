@@ -950,7 +950,8 @@ export function classifyCommand(command, input) {
     try {
       let kind = null;
       // `echo "<label>:$?"` after `;` only prints a word and a number. It is read after a part that is not itself a label.
-      if (index > 0 && operators[index - 1] === ';' && !/[\r\n]/u.test(command) && statusLabel(part) !== null && !kinds[index - 1]?.label) {
+      // A `cd` before it makes it a plain `;`: a failing cd skips only up to the `;`, and the rest would run in the old folder.
+      if (index > 0 && operators[index - 1] === ';' && !/[\r\n]/u.test(command) && statusLabel(part) !== null && !kinds[index - 1]?.label && !kinds.some(({ kind }) => kind === 'cd')) {
         if (['read', 'remote'].includes(kinds[index - 1]?.kind)) neutral.add(index - 1);
         kinds.push({ kind: 'read', label: true, text: part.trim() });
         continue;

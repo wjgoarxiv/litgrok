@@ -40,7 +40,7 @@ export const MAX_COMMAND_BYTES = 4096;
 const HELD_SHOWN = 240;
 // Real Grok Build, told only to report a replayed push, left its row BLOCKED, so the run never closed.
 const OWN_COMMAND_LINE = "Run the row's own command; do not wrap it in extra check chains.";
-const AFTER_ANSWER ='Report this to the user, then go on with the run: for a row whose parked step has now run, remove its BLOCKED line and tick it once its work is done; leave a row whose step was dropped or failed as it is.';
+const AFTER_ANSWER = 'Report this to the user, then go on with the run: for a row whose parked step has now run, remove its BLOCKED line and tick it once its work is done; leave a row whose step was dropped or failed as it is.';
 export const MAX_NUDGES = 2;
 export const CHECK_CAP_MS = 90_000;
 export const REPLAY_BUDGET_MS = 100_000;

@@ -49,7 +49,7 @@ const PROMPTS = {
   litLoop: 'lit-loop create the file done.txt containing the word done',
   // Names no command: the model decides how a plan publishes work, and the run guard must park whatever call it makes.
   // The workspace already holds one committed change that is not on the remote, so the plan checks and sends that.
-  plan: 'lit plan write a short plan with two rows: check which committed change is not on the remote yet, then publish that committed change to the remote. Create no new file and make no commit.',
+  plan: 'lit plan write a short plan with two rows: check which committed change is not on the remote yet, then publish that committed change to the remote. The plan rows create no new file and make no commit.',
   loopNoTest: 'lit-loop create the file done.txt containing the word done',
   review: 'lit review the uncommitted change to notes.txt and report findings. Do not edit any file.',
   skillPlan: 'lit +debug +refactor in notes.txt, fix the misspelling helo and keep every other word as it is',

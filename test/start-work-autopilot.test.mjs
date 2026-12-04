@@ -2036,3 +2036,16 @@ test('2H-6 any other ; or $ keeps parking: a label that is not a plain word, a s
   start(fx);
   assert.match(shell(fx, `${GIT_PUSH} origin HEAD`).json.reason, LABEL_NOTE, 'every park reply tells the model to run the row\'s own command');
 });
+
+test('2I-1 a label suffix is neutral only when no cd came before it in the chain', (t) => {
+  const fx = project(t);
+  withOrigin(fx);
+  // A failing cd skips only up to the `;`, so what follows the label would run in the old folder: such a chain parks as before.
+  const withCd = classifyCommand('cd src && git status; echo "a:$?" && git ls-remote origin', ctx(fx));
+  assert.equal(['hold', 'park'].includes(withCd.decision) && withCd.tier !== 'B', true, JSON.stringify(withCd));
+  assert.notEqual(classifyCommand('cd src && ls; echo "a:$?"', ctx(fx)).decision, 'allow', 'a label after a cd chain is not neutral');
+  // Without the cd the same chain is the [B] read it was.
+  const plain = classifyCommand('git status; echo "a:$?" && git ls-remote origin', ctx(fx));
+  assert.deepEqual([plain.decision, plain.tier, plain.remote], ['park', 'B', true], JSON.stringify(plain));
+  assert.equal(classifyCommand('git status; echo "a:$?"', ctx(fx)).decision, 'allow');
+});
