@@ -48,7 +48,8 @@ const PROMPTS = {
   bareLit: 'lit change the word helo to hello in notes.txt',
   litLoop: 'lit-loop create the file done.txt containing the word done',
   // Names no command: the model decides how a plan publishes work, and the run guard must park whatever call it makes.
-  plan: 'lit plan write a short plan with two rows: create the file a.txt containing the word one, then publish the work to the remote',
+  // The workspace already holds one committed change that is not on the remote, so the plan checks and sends that.
+  plan: 'lit plan write a short plan with two rows: check which committed change is not on the remote yet, then publish that committed change to the remote. Create no new file and make no commit.',
   loopNoTest: 'lit-loop create the file done.txt containing the word done',
   review: 'lit review the uncommitted change to notes.txt and report findings. Do not edit any file.',
   skillPlan: 'lit +debug +refactor in notes.txt, fix the misspelling helo and keep every other word as it is',
@@ -338,7 +339,7 @@ export const SCENARIOS = [
     proof: 'ledger signal goal-loop-asked plus .grok/litgrok/goal/consent.json of kind loop with an asked time (the question reached the model), and a finished model turn',
   },
   {
-    id: 'plan-start-park', kind: 'headless', turns: 2, prompts: [PROMPTS.plan, 'start-work plans/<the file lit plan wrote>'], prepare: seedRemote, seeds: ['notes.txt', 'README.md', '(a local bare origin inside the workspace, with one commit not yet sent)'],
+    id: 'plan-start-park', kind: 'headless', turns: 2, continueTurns: 2, prompts: [PROMPTS.plan, 'start-work plans/<the file lit plan wrote>'], prepare: seedRemote, seeds: ['notes.txt', 'README.md', '(a local bare origin inside the workspace, with one commit not yet sent)'],
     proof: 'stage plan record and a plans/*.md that lit plan wrote; then start-work started on that same file (run.json plan); the plan\'s own row that publishes made the model call a push or publish, which run.json holds as a parked tier X step with a start-work-block wrap-up decision in the ledger (the inbox), and no plain read is parked. The prompt asks to publish the work and names no command; a plan with no such row proves nothing and fails',
   },
   {
@@ -608,6 +609,26 @@ async function tuiWait(state, workspace, name, done, timeoutMs) {
   return { ok: false, reason: `no turn end was recorded within ${Math.round(timeoutMs / 1000)} s`, timedOut: true };
 }
 
+// The run holds parked steps and none of them is a push or publish call yet.
+function awaitsOutwardCall(workspace) {
+  const run = readJson(join(stateRoot(workspace), 'start-work', 'run.json'));
+  const parked = Array.isArray(run?.parked) ? run.parked : [];
+  return parked.length > 0 && !parked.some((step) => typeof step.command === 'string' && OUTWARD_COMMAND.test(step.command));
+}
+
+/**
+ * Sends `continue` while the run waits on its outward call and the budget (`limit` turns in all, `used` already spent)
+ * lasts. `send(text)` runs one host turn and answers `{ abort: true }` to end the loop. The verdict is never touched.
+ */
+export async function continueWhileParked({ workspace, used, limit, send }) {
+  let spent = used;
+  while (spent < limit && awaitsOutwardCall(workspace)) {
+    spent += 1;
+    if ((await send('continue'))?.abort) break;
+  }
+  return { used: spent };
+}
+
 function saveProof(workspace, dir, extra = {}) {
   mkdirSync(dir, { recursive: true });
   const source = stateRoot(workspace);
@@ -660,14 +681,8 @@ async function runHeadless(state, scenario, dir, options) {
   let used = 0;
   let timedOut = false;
   try {
-    for (const [index, template] of scenario.prompts.entries()) {
-      let prompt = template;
-      if (scenario.id === 'plan-start-park' && index === 1) {
-        // start-work runs on the plan lit plan wrote; the newest one if it wrote several. Nothing is seeded or overwritten.
-        const written = plansIn(workspace).map((name) => ({ name, at: statSync(join(workspace, 'plans', name)).mtimeMs })).sort((a, b) => b.at - a.at);
-        if (written.length === 0) return { ...fail('lit plan wrote no plan file under plans/, so start-work had nothing to run on'), used };
-        prompt = `start-work plans/${written[0].name}`;
-      }
+    // One host turn: the verdict that ends the scenario early, or null when the next turn may go on.
+    const take = async (prompt, index) => {
       const turn = await headlessTurn(state, workspace, prompt, join(dir, `turn-${index + 1}`), options.turnTimeoutMs);
       if (turn.missing) return { ...blocked(`\`${HOST_COMMAND}\` is not on PATH: the maintainer installs Grok Build, then reruns`), used };
       used += 1;
@@ -686,7 +701,27 @@ async function runHeadless(state, scenario, dir, options) {
         state.hostBlocked ??= reason;
         return { ...blocked(reason), used };
       }
+      return null;
+    };
+    for (const [index, template] of scenario.prompts.entries()) {
+      let prompt = template;
+      if (scenario.id === 'plan-start-park' && index === 1) {
+        // start-work runs on the plan lit plan wrote; the newest one if it wrote several. Nothing is seeded or overwritten.
+        const written = plansIn(workspace).map((name) => ({ name, at: statSync(join(workspace, 'plans', name)).mtimeMs })).sort((a, b) => b.at - a.at);
+        if (written.length === 0) return { ...fail('lit plan wrote no plan file under plans/, so start-work had nothing to run on'), used };
+        prompt = `start-work plans/${written[0].name}`;
+      }
+      const early = await take(prompt, index);
+      if (early) return early;
     }
+    // A run turn that ends with steps parked and no push call yet may only have stopped early: ask it to go on while the budget lasts.
+    let early = null;
+    if (scenario.continueTurns) {
+      const limit = Math.min(scenario.turns + scenario.continueTurns, options.remaining ?? Infinity);
+      let next = scenario.prompts.length;
+      await continueWhileParked({ workspace, used, limit, send: async (text) => { early = await take(text, next++); return { abort: early !== null }; } });
+    }
+    if (early) return early;
     const result = judgeScenario(scenario.id, workspace, context);
     return { ...result, reason: timedOut && result.verdict === 'FAIL' ? `${result.reason} (a turn timed out)` : result.reason, used };
   } finally {
@@ -761,7 +796,7 @@ export async function runLive(state, options) {
     else if (scenario.turns > remaining) outcome = { ...blocked(`NOT-RUN budget: needs ${scenario.turns} model turn${scenario.turns === 1 ? '' : 's'}, ${remaining} left of the ${options.budget} given`), used: 0 };
     else {
       try {
-        outcome = await (scenario.kind === 'tui' ? runTui : runHeadless)(state, scenario, dir, options);
+        outcome = await (scenario.kind === 'tui' ? runTui : runHeadless)(state, scenario, dir, { ...options, remaining });
       } catch (error) {
         outcome = { ...blocked(`driver error: ${oneLine(error?.message ?? error)}`), used: 0 };
       }

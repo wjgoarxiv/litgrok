@@ -1919,3 +1919,120 @@ test('2G-4 node -v and node --version run with a full parked list; a push is sti
   for (const command of ['node -e 1', 'node -v x', 'node --version --test']) assert.notEqual(classifyCommand(command, ctx(fx)).decision, 'allow', command);
   assert.match(shell(fx, `${GIT_PUSH} origin HEAD`).json.reason, /parking is full \(16 \[X\] steps\)/u);
 });
+
+// ---- plan 2H row 4 (9.157): the plugin's own goal-propose runs only when the plan's check would itself run ----
+
+const PROPOSE = 'node .grok/skills/lit-plan/scripts/goal-propose.mjs plans/p.md';
+
+test('2H-4 goal-propose parks when the plan check is a push, holds ;, $ or a chain, or names a missing script', (t) => {
+  const fx = project(t);
+  installHelpers(fx.root);
+  for (const check of [`${GIT_PUSH} origin HEAD`, 'node check.mjs; touch later.txt', 'node check.mjs $HOME', 'node check.mjs | sh', 'node nothing.mjs', 'touch later.txt', PROPOSE]) {
+    writePlan(fx.root, ['First row'], { check });
+    const verdict = classifyCommand(PROPOSE, ctx(fx));
+    assert.equal(verdict.decision === 'park' && verdict.tier, 'X', `${check}: ${JSON.stringify(verdict)}`);
+  }
+  start(fx);
+  writePlan(fx.root, ['First row'], { check: `${GIT_PUSH} origin HEAD` });
+  assert.notEqual(shell(fx, PROPOSE).stdout, '', 'through the hook the call is stopped');
+  assert.equal(run(fx).parked.length, 1);
+});
+
+test('2H-4 goal-propose runs when the plan check is a script inside the project, or the plan has no check to run', (t) => {
+  const fx = project(t);
+  installHelpers(fx.root);
+  for (const check of ['node check.mjs', 'node ok.mjs', 'cat src/a.mjs', null]) {
+    writePlan(fx.root, ['First row'], { check });
+    assert.equal(classifyCommand(PROPOSE, ctx(fx)).decision, 'allow', String(check));
+  }
+  writePlan(fx.root, ['First row']);
+  start(fx);
+  const result = shell(fx, PROPOSE);
+  assert.equal(result.status, 0, result.stdout);
+  assert.equal(result.stdout, '');
+  assert.equal(run(fx).parked.length, 0);
+});
+
+test('2H-4 goal-propose parks for a missing, unreadable or linked plan and for any other argument shape', (t) => {
+  const fx = project(t);
+  installHelpers(fx.root);
+  const script = 'node .grok/skills/lit-plan/scripts/goal-propose.mjs';
+  mkdirSync(join(fx.root, 'plans', 'dir.md'));
+  writeFileSync(join(fx.outside, 'real.md'), '# r\n\n## Done when\n\n- check: `node check.mjs`\n');
+  symlinkSync(join(fx.outside, 'real.md'), join(fx.root, 'plans', 'link.md'));
+  for (const args of ['plans/missing.md', 'plans/dir.md', 'plans/link.md', 'plans/p.md plans/p.md', '--loop --check "node check.mjs" x', '', 'p.md', '../plans/p.md', join(fx.root, 'plans', 'p.md')]) {
+    const verdict = classifyCommand(`${script} ${args}`.trim(), ctx(fx));
+    assert.notEqual(verdict.decision, 'allow', `${args}: ${JSON.stringify(verdict)}`);
+  }
+  assert.equal(classifyCommand(`${script} plans/p.md`, ctx(fx)).decision, 'allow', 'the plain shape still runs');
+});
+
+test('2H-5 a case-variant spelling of the goal-propose path reaches the same gate on a case-insensitive file system', (t) => {
+  const fx = project(t);
+  installHelpers(fx.root);
+  installHelpers(fx.home);
+  writePlan(fx.root, ['First row'], { check: `${GIT_PUSH} origin HEAD` });
+  const user = join(fx.home, '.grok', 'skills', 'lit-plan', 'scripts');
+  for (const command of ['node .grok/skills/lit-plan/scripts/Goal-Propose.mjs plans/p.md', 'node .GROK/skills/lit-plan/scripts/goal-propose.mjs plans/p.md', 'node .grok/SKILLS/Lit-Plan/scripts/GOAL-PROPOSE.MJS plans/p.md',
+    `node ${join(user, 'Goal-Propose.mjs')} plans/p.md`]) {
+    const verdict = classifyCommand(command, ctx(fx));
+    assert.notEqual(verdict.decision, 'allow', `${command}: ${JSON.stringify(verdict)}`);
+  }
+  writePlan(fx.root, ['First row'], { check: 'node check.mjs' });
+  assert.equal(classifyCommand('node .grok/skills/lit-plan/scripts/goal-propose.mjs plans/p.md', ctx(fx)).decision, 'allow', 'the exact spelling with a runnable check still runs');
+});
+
+// ---- plan 2H row 5 (9.158 a): a read chain may end each read part with the exit-code label --------------------
+
+const LABEL_NOTE = /Run the row's own command; do not wrap it in extra check chains\./u;
+const LIVE_LINE = 'git status && git remote get-url origin; echo "origin_exit:$?" && git ls-remote origin; echo "ls_remote_exit:$?"';
+
+function withOrigin(fx) {
+  const bare = join(fx.outside, 'remote.git');
+  spawnSync('git', ['init', '--bare', '-q', bare]);
+  gitIn(fx.root, 'remote', 'add', 'origin', bare);
+  gitIn(fx.root, 'commit', '--allow-empty', '-m', 'first');
+  gitIn(fx.root, 'pu' + 'sh', '-q', 'origin', 'HEAD');
+}
+
+test('2H-6 reads that end in ; echo "<label>:$?" run, and a chain with git ls-remote parks [B] with the go-on reply', (t) => {
+  const fx = project(t);
+  withOrigin(fx);
+  for (const command of ['git status; echo "a:$?"', 'git status && git log --oneline; echo "log_exit:$?"', 'git remote get-url origin; echo "origin_exit:$?"', 'ls src; echo "ls:$?" && cat src/a.mjs; echo "cat:$?"']) {
+    assert.equal(classifyCommand(command, ctx(fx)).decision, 'allow', command);
+  }
+  const verdict = classifyCommand(LIVE_LINE, ctx(fx));
+  assert.deepEqual([verdict.decision, verdict.tier, verdict.remote], ['park', 'B', true], JSON.stringify(verdict));
+  assert.equal(isOutward(LIVE_LINE, { cwd: fx.root, projectRoot: fx.root }), false);
+  start(fx);
+  assert.equal(shell(fx, 'git status; echo "a:$?"').stdout, '', 'the read with its label runs');
+  const parked = shell(fx, LIVE_LINE);
+  assert.match(parked.json.reason, /\[B\]/u);
+  assert.match(parked.json.reason, /go on with the next step \(for example the push\)/u);
+  assert.match(parked.json.reason, LABEL_NOTE);
+  blockedPlan(fx);
+  stop(fx);
+  prompt(fx, 'lit approve');
+  assert.equal(run(fx).parked.length, 0, answerFile(fx));
+  assert.match(answerFile(fx), /origin_exit:0/u);
+  assert.match(answerFile(fx), /ls_remote_exit:0/u);
+});
+
+test('2H-6 any other ; or $ keeps parking: a label that is not a plain word, a suffix after a step that is not a read, a push', (t) => {
+  const fx = project(t);
+  withOrigin(fx);
+  for (const command of ['git status; rm x', 'echo $HOME', 'git status; echo "x:$(rm y)"', 'git status; echo "x:`id`"', 'git status; echo "x:${?}"', 'git status; echo "x:$?x"', 'git status; echo -e "x:$?"',
+    'git status; echo "x:$?" > out.txt', 'git status; echo "x:$?"; echo "y:$?"', 'git status && echo "x:$?"', 'git status; echo "x y:$?"', 'git status; echo "1x:$?"', 'git status; echo "x:$?" extra',
+    'touch a.txt; echo "x:$?"', 'node check.mjs; echo "x:$?"', 'git ls-remote origin; rm x',
+    // Only a plain space or tab may sit around the label: a no-break space or a line break is another command shape.
+    'git status; echo "x:$?"', 'git status; echo "x:$?"', 'git status; echo "x:$?" ', 'git status;\necho "x:$?"', 'git status\necho "x:$?"', 'git status; echo "x:$?"\n', 'git status; echo "x:$?"\r']) {
+    const verdict = classifyCommand(command, ctx(fx));
+    assert.notEqual(verdict.decision, 'allow', command);
+    assert.notEqual(verdict.tier, 'B', `${command}: ${JSON.stringify(verdict)}`);
+  }
+  const push = classifyCommand(`${GIT_PUSH} origin HEAD; echo "x:$?"`, ctx(fx));
+  assert.deepEqual([push.decision, push.tier], ['park', 'X'], JSON.stringify(push));
+  assert.equal(classifyCommand(`git status; ${GIT_PUSH} origin HEAD`, ctx(fx)).tier, 'X');
+  start(fx);
+  assert.match(shell(fx, `${GIT_PUSH} origin HEAD`).json.reason, LABEL_NOTE, 'every park reply tells the model to run the row\'s own command');
+});

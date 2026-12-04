@@ -12,6 +12,8 @@ import { lstatSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
+import { parseDoneWhen } from '../skills/lit-plan/scripts/goal-condition.mjs';
+
 const CASE_FOLD = process.platform === 'darwin' || process.platform === 'win32';
 const fold = (value) => (CASE_FOLD ? value.toLowerCase() : value);
 
@@ -213,7 +215,7 @@ export function protectedReason(path, { homes, extraRoots = [], projectReal = nu
 }
 
 /** Splits a command into operator-separated parts, keeping quotes. Throws Unreadable for unpaired quotes. */
-function splitOperators(command) {
+export function splitOperators(command) {
   const parts = [];
   const operators = [];
   let current = '';
@@ -250,6 +252,11 @@ function splitOperators(command) {
   parts.push(current);
   return { parts, operators };
 }
+
+const STATUS_LABEL = /^[ \t]*echo[ \t]+"([A-Za-z][A-Za-z0-9_-]*):\$\?"[ \t]*$/u;
+
+/** The label of `echo "<label>:$?"` (a literal word, `$?` the only `$`, nothing after the closing quote), or null. */
+export const statusLabel = (part) => STATUS_LABEL.exec(part)?.[1] ?? null;
 
 /** Words of one part with quotes removed. Throws Unreadable for anything the reader does not model. */
 export function words(part) {
@@ -564,6 +571,32 @@ function ownHelper(word, cwd, ctx) {
   });
 }
 
+// `goal-propose.mjs plans/<name>.md` writes only the project's own consent file and runs the plan's `check:` once, so
+// it runs now only for one plain plan file below the project whose check is absent or is itself a call the guard lets
+// run. Any other plan, argument or check parks the call like any other step.
+// The script is the plugin's own wherever its install put it: under a project's `.grok/skills` it runs as a project
+// script, under the user install as an own helper. On a case-insensitive file system a case-variant spelling names the
+// same file, so the match folds case there.
+const PROPOSE_SCRIPT = new RegExp(String.raw`[\\/]\.grok[\\/]skills[\\/]lit-plan[\\/]scripts[\\/]goal-propose\.mjs$`, CASE_FOLD ? 'iu' : 'u');
+
+function proposeRuns(args, cwd, ctx) {
+  if (ctx.proposing || args.length !== 1 || !/^plans\/[\w.-]+\.md$/u.test(args[0])) return false;
+  const here = realish(cwd);
+  const plan = resolve(cwd, args[0]);
+  const real = realish(plan);
+  if (here === null || real === null || !inside(here, ctx.projectReal) || !inside(real, ctx.projectReal) || gitInternals(real, ctx)) return false;
+  let text;
+  try {
+    const status = lstatSync(plan);
+    if (status.isSymbolicLink() || !status.isFile() || status.size > 1_000_000) return false;
+    text = readFileSync(plan, 'utf8');
+  } catch {
+    return false;
+  }
+  const done = parseDoneWhen(text);
+  return !done.ok || classifyCommand(done.check, { ...ctx, cwd, proposing: true }).decision === 'allow';
+}
+
 function scriptIndex(args) {
   let index = 0;
   while (index < args.length && NODE_FLAGS.has(args[index])) index += 1;
@@ -581,6 +614,9 @@ function nodeSegment(args, cwd, ctx) {
   const real = realish(script);
   if (!own && (!SCRIPT_EXTENSIONS.test(script) || real === null || !inside(real, ctx.projectReal) || gitInternals(real, ctx))) return { kind: 'x', reason: 'node runs a script outside the project' };
   if (!exists(script)) return { kind: 'x', reason: 'node names a missing script' };
+  if (PROPOSE_SCRIPT.test(real ?? script) && !proposeRuns(args.slice(index + 1), cwd, ctx)) {
+    return { kind: 'x', reason: 'goal-propose would run a plan check the guard parks, or names a plan it cannot read' };
+  }
   for (const word of args.slice(index + 1)) {
     if (NODE_WRITE_ARGS.test(word)) return { kind: 'x', reason: 'the script is asked to write' };
     if (!isFlag(word)) pathCheck(word, cwd, ctx);
@@ -905,13 +941,20 @@ export function classifyCommand(command, input) {
     return error instanceof Unreadable ? { decision: 'hold', reason: `cannot check this command: ${error.message}` } : { decision: 'refuse', reason: error.message };
   }
   const { parts, operators } = split;
-  const shaped = operators.some((operator) => operator !== '&&');
   const kinds = [];
+  // Operators that only lead into an exit-code label after a read: they join no step, so they do not shape the call.
+  const neutral = new Set();
   let cwd = realish(ctx.cwd) ?? ctx.cwd;
   let held = null;
-  for (const part of parts) {
+  for (const [index, part] of parts.entries()) {
     try {
       let kind = null;
+      // `echo "<label>:$?"` after `;` only prints a word and a number. It is read after a part that is not itself a label.
+      if (index > 0 && operators[index - 1] === ';' && !/[\r\n]/u.test(command) && statusLabel(part) !== null && !kinds[index - 1]?.label) {
+        if (['read', 'remote'].includes(kinds[index - 1]?.kind)) neutral.add(index - 1);
+        kinds.push({ kind: 'read', label: true, text: part.trim() });
+        continue;
+      }
       const discarded = withoutDiscards(part);
       if (discarded !== null) {
         try {
@@ -939,6 +982,7 @@ export function classifyCommand(command, input) {
       kinds.push({ kind: 'held', text: part.trim(), reason });
     }
   }
+  const shaped = operators.some((operator, index) => operator !== '&&' && !neutral.has(index));
   if (shaped && !held && operators.every((operator) => READ_JOINS.has(operator)) && kinds.every(({ kind }) => kind === 'read')) return { decision: 'allow' };
   if (shaped) {
     const hint = splitHint(parts, kinds, ctx);

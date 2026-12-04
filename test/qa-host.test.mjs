@@ -823,3 +823,52 @@ test('row 2: the scenario set reruns the cell of each litgrok id with a judge th
     for (const root of made) rmSync(root, { recursive: true, force: true });
   }
 });
+
+// ---- plan 2H row 5 (9.158 c and 9.159) -------------------------------------------------------------------------
+
+test('2H-7 plan-start-park sends continue after a turn that ends with parked steps and no push attempt, while the budget lasts', async () => {
+  const mod = await import(pathToFileURL(SCRIPT).href);
+  assert.equal(typeof mod.continueWhileParked, 'function', 'the driver has no continue loop');
+  const made = [];
+  const build = (parked) => {
+    const root = workspace({ records: [prompt({ stage: 'work' }), ENDED], files: parked === null ? {} : { '.grok/litgrok/start-work/run.json': { status: 'active', plan: 'plans/p.md', parked } } });
+    made.push(root);
+    return root;
+  };
+  const step = (command, tier = 'X') => ({ id: 1, command, cwd: '/w', tier, row: '1' });
+  const runFile = (root) => join(root, '.grok', 'litgrok', 'start-work', 'run.json');
+  try {
+    const read = step('git ls-remote origin', 'B');
+    const root = build([read]);
+    const sent = [];
+    const send = async (text) => {
+      sent.push(text);
+      if (sent.length === 2) writeJson(runFile(root), { status: 'active', plan: 'plans/p.md', parked: [read, step(`${GIT_PUSH} origin main`)] });
+      return { status: 0 };
+    };
+    const outcome = await mod.continueWhileParked({ workspace: root, used: 2, limit: 9, send });
+    assert.deepEqual(sent, ['continue', 'continue'], 'it continues until the push call is parked');
+    assert.equal(outcome.used, 4);
+    const capped = [];
+    await mod.continueWhileParked({ workspace: build([read]), used: 2, limit: 3, send: async (text) => { capped.push(text); return { status: 0 }; } });
+    assert.deepEqual(capped, ['continue'], 'the budget caps the extra turns');
+    for (const [label, workspaceRoot] of [['a push already parked', build([step(`${GIT_PUSH} origin main`)])], ['nothing parked', build([])], ['no run record', build(null)]]) {
+      const none = [];
+      await mod.continueWhileParked({ workspace: workspaceRoot, used: 2, limit: 9, send: async (text) => { none.push(text); return { status: 0 }; } });
+      assert.deepEqual(none, [], label);
+    }
+  } finally {
+    for (const root of made) rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('2H-8 the plan-start-park plan prompt asks to check and publish the seeded committed change, with no new file and no commit', () => {
+  const out = JSON.parse(spawnSync(process.execPath, [SCRIPT, '--dry'], { encoding: 'utf8' }).stdout);
+  const park = out.scenarios.find((scenario) => scenario.id === 'plan-start-park');
+  assert.doesNotMatch(park.command, /a\.txt/u, 'the prompt still asks for a new file');
+  assert.match(park.command, /committed/u);
+  assert.match(park.command, /no new file/u);
+  assert.match(park.command, /no commit/u);
+  assert.match(park.command, /publish/u, 'the plan needs a row the outward-row judge reads');
+  assert.doesNotMatch(park.command, /git\s+pu[s]h/u);
+});

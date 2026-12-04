@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 import { FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, planLinesOutsideFences } from '../skills/lit-plan/scripts/scaffold-plan.mjs';
 import { lintCondition, scopeLinesHash } from '../skills/lit-plan/scripts/goal-condition.mjs';
-import { GIT_READS, classifyCommand, editRefusal, gitHead, hostRoots, isOutward, lsRemoteRead, protectedHomes, realish, remoteRead, sessionReadRoots, words } from './start-work-shell.mjs';
+import { GIT_READS, classifyCommand, editRefusal, gitHead, hostRoots, isOutward, lsRemoteRead, protectedHomes, realish, remoteRead, sessionReadRoots, splitOperators, statusLabel, words } from './start-work-shell.mjs';
 
 export const RUN_SCHEMA = 'litgrok.start-work-run/v1';
 export const RUN_SIGNAL = 'start-work-block';
@@ -39,7 +39,8 @@ export const MAX_COMMAND_BYTES = 4096;
 // A held step never replays, so the list may print it shortened.
 const HELD_SHOWN = 240;
 // Real Grok Build, told only to report a replayed push, left its row BLOCKED, so the run never closed.
-const AFTER_ANSWER = 'Report this to the user, then go on with the run: for a row whose parked step has now run, remove its BLOCKED line and tick it once its work is done; leave a row whose step was dropped or failed as it is.';
+const OWN_COMMAND_LINE = "Run the row's own command; do not wrap it in extra check chains.";
+const AFTER_ANSWER ='Report this to the user, then go on with the run: for a row whose parked step has now run, remove its BLOCKED line and tick it once its work is done; leave a row whose step was dropped or failed as it is.';
 export const MAX_NUDGES = 2;
 export const CHECK_CAP_MS = 90_000;
 export const REPLAY_BUDGET_MS = 100_000;
@@ -392,7 +393,7 @@ export function guardShellCall({ projectRoot, sessionId, command, cwd: eventCwd,
   run.parked.push(step);
   if (!stored(projectRoot, run)) return { allow: false, reason: STATE_FULL };
   const why = hold ? `held, never replayed: ${hold}` : `[${tier}]: ${verdict.reason}`;
-  return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work parked this shell call for the wrap-up list (${why}). It did not run. Do not stop or retry it; continue with ${next}. It is step #${step.id}: if it belongs to another row, write \`BLOCKED: step #${step.id}: <reason>\` under that row.` };
+  return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work parked this shell call for the wrap-up list (${why}). It did not run. Do not stop or retry it; continue with ${next}. It is step #${step.id}: if it belongs to another row, write \`BLOCKED: step #${step.id}: <reason>\` under that row. ${OWN_COMMAND_LINE}` };
 }
 
 const EDIT_TOOLS = /^(?:search_replace|write|edit|multiedit|write_file|create_file|str_replace|apply_patch)$/iu;
@@ -773,7 +774,13 @@ function replayCheck(step, run, plan, context) {
 function runLocalStep(step, deadline) {
   let cwd = step.cwd;
   let printed = '';
-  for (const part of step.command.split('&&')) {
+  for (const part of splitOperators(step.command).parts) {
+    // An exit-code label prints its word and 0: a step that failed already ended this loop.
+    const label = statusLabel(part);
+    if (label !== null) {
+      printed += `${label}:0\n`;
+      continue;
+    }
     const [verb, ...args] = words(part);
     const paths = args.filter((word) => !word.startsWith('-'));
     if (verb === 'cd') cwd = resolve(cwd, paths[0]);
