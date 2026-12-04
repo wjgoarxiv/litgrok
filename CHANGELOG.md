@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.54 — 2026-12-04
+
 ## 1.0.53 — 2026-12-03
 
 - `litgrok --version` (and `-v`) now prints `litgrok <version>` and exits 0. Before, the flag fell through to the usage text and exit 1.
