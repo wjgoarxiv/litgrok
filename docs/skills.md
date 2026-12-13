@@ -2,7 +2,7 @@
 
 [README](../README.md) · [한국어](./skills_ko-KR.md) · [Guide](./guide.md) · [Reference](./reference.md)
 
-All 42 skills, one row each. The routes are the ones each skill documents, and `/skills` shows what your Grok Build session actually loaded. A renamed skill still answers to its old name for one release ([rename compatibility](./reference.md#skill-rename-compatibility)); an old slash route may not carry over.
+All 43 skills, one row each. The routes are the ones each skill documents, and `/skills` shows what your Grok Build session actually loaded. A renamed skill still answers to its old name for one release ([rename compatibility](./reference.md#skill-rename-compatibility)); an old slash route may not carry over.
 
 <table>
 <tr><th>What it looks like</th><th>Skill</th><th>What you get</th></tr>
@@ -105,6 +105,11 @@ All 42 skills, one row each. The routes are the ones each skill documents, and `
 <td><img src="./assets/skills/lit-docx.webp" width="240" alt="A styled Word document with its Markdown source, set in one of six restrained directions picked for the document, or in a publisher profile you name. Prose lint and a page-level gate run, and pages are inspected when LibreOffice is present." /></td>
 <td><code>lit-docx</code><br /><sub><code>/lit-docx &lt;document request&gt;</code></sub></td>
 <td>Moved to the <code>documents</code> plugin of wjgoarxiv-skills; this name now gives the one-line install. The plugin: A styled Word document with its Markdown source, set in one of six restrained directions picked for the document, or in a publisher profile you name. Prose lint and a page-level gate run, and pages are inspected when LibreOffice is present.</td>
+</tr>
+<tr>
+<td><img src="./assets/skills/lit-xlsx.webp" width="240" alt="An Excel workbook whose numbers are live formulas, recalculated in LibreOffice and audited, with a picture of every sheet checked before it is handed over." /></td>
+<td><code>lit-xlsx</code><br /><sub><code>/lit-xlsx &lt;workbook request or input path&gt;</code></sub></td>
+<td>Moved to the <code>sheets</code> plugin of wjgoarxiv-skills; this name now gives the one-line install. The plugin: An Excel workbook whose numbers are live formulas, recalculated in LibreOffice and audited, with a picture of every sheet checked before it is handed over.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/frontend-ui-ux.webp" width="240" alt="Builds a working interface, then a probe renders it in seven views: four widths, dark, reduced motion and 200% zoom." /></td>

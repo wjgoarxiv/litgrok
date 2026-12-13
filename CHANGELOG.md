@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- lit-xlsx joins the LitFamily extensions as a same-name note behind a new `sheets` family. A request for an Excel workbook, `/lit-xlsx`, `lit +xlsx` or a bare `lit` spreadsheet request (spreadsheet, workbook, Excel, 엑셀, 스프레드시트, 예산표, 재무모델) now reaches the note and gives the install line (`grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-xlsx" --trust`); `litgrok extensions install lit-xlsx` and `--family sheets` install it. A bare `xlsx` file name alone does not route.
+
 ## 1.0.55 — 2026-12-04
 
 ## 1.0.54 — 2026-12-04

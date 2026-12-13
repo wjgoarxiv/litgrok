@@ -3,17 +3,18 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-// `litgrok extensions` manages the nine LitFamily extensions through Grok Build's own plugin store. Each extension
+// `litgrok extensions` manages the ten LitFamily extensions through Grok Build's own plugin store. Each extension
 // is a one-skill plugin folder, `variants/litgrok/<id>/`, of the wjgoarxiv-skills shelf. LitGrok writes no receipt
 // of its own: Grok Build's `plugin list --json` and `installed-plugins/registry.json` record the source, the store
 // copy and the install time. On Grok Build 1.0.13 a second install of the same folder stops with
 // `already installed`, `grok plugin update` copies nothing for a local folder, and each `grok plugin uninstall <id>`
 // removes one copy, so install and update go through uninstall plus install, after a backup of each store copy.
 export const SHELF_URL = 'https://github.com/wjgoarxiv/wjgoarxiv-skills';
-export const EXTENSION_IDS = Object.freeze(['lit-pptx', 'lit-docx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion']);
+export const EXTENSION_IDS = Object.freeze(['lit-pptx', 'lit-docx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion', 'lit-xlsx']);
 const FAMILIES = Object.freeze({
   decks: ['lit-pptx'],
   documents: ['lit-docx'],
+  sheets: ['lit-xlsx'],
   figures: ['lit-diagram-drawer', 'lit-schematic', 'lit-scientific-visualization'],
   design: ['frontend-ui-ux', 'visual-qa'],
   'video-covers': ['lit-typographic-motion', 'readme-studio'],

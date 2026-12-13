@@ -43,6 +43,7 @@
     "lit-schematic": "Same-name note for the skill that moved to wjgoarxiv-skills: it says where the skill lives, gives the one-line install, and draws nothing itself.",
     "lit-scientific-visualization": "Same-name note for the skill that moved to wjgoarxiv-skills: it says where the skill lives, gives the one-line install, and hands a figure request to the moved skill once it is installed.",
     "lit-docx": "Same-name note for the skill that moved to wjgoarxiv-skills: it says where the skill lives, gives the one-line install, and writes no Word file itself.",
-    "lit-pptx": "Same-name note for the skill that moved to wjgoarxiv-skills: it says where the skill lives, gives the one-line install, and builds no deck itself."
+    "lit-pptx": "Same-name note for the skill that moved to wjgoarxiv-skills: it says where the skill lives, gives the one-line install, and builds no deck itself.",
+    "lit-xlsx": "Same-name note for the skill that moved to wjgoarxiv-skills: it says where the skill lives, gives the one-line install, and writes no Excel file itself."
   }
 }

@@ -1157,9 +1157,9 @@ function oldEngineCaches(env, home, manifest, ownedBefore) {
 function extensionLines(caches, competing) {
   return [
     "LitGrok's core is complete and works on its own.",
-    'Nine skills that make files (decks, documents, figures, design and video covers) are now',
+    'Ten skills that make files (decks, documents, spreadsheets, figures, design and video covers) are now',
     `LitFamily extensions, kept on the extension shelf at ${SHELF_URL}:`,
-    'lit-pptx, lit-docx, lit-scientific-visualization, lit-diagram-drawer, lit-schematic,',
+    'lit-pptx, lit-docx, lit-xlsx, lit-scientific-visualization, lit-diagram-drawer, lit-schematic,',
     'frontend-ui-ux, visual-qa, readme-studio and lit-typographic-motion.',
     'Install the ones you use for the full LitFamily experience: litgrok extensions install <skill> --yes',
     'It fetches the shelf, checks for other copies first and runs grok plugin install; litgrok extensions list, update, remove and check work the same way.',

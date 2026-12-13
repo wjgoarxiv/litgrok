@@ -23,6 +23,7 @@ const MOVED = {
   'lit-scientific-visualization': true,
   'lit-docx': true,
   'lit-pptx': true,
+  'lit-xlsx': true,
 };
 
 const PRODUCT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));

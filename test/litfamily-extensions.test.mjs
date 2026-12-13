@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { run } from '../bin/litgrok.mjs';
 
-// The nine skills that make files left LitGrok for the LitFamily extension shelf, wjgoarxiv-skills. LitGrok says so
+// The ten skills that make files left LitGrok for the LitFamily extension shelf, wjgoarxiv-skills. LitGrok says so
 // where a user meets it: once in the install or update output, and, for a user who runs the LIT status row, as one
 // row during the first session after. Grok Build 1.0.13 ignores a SessionStart hook's stdout, so the status row is
 // the only in-session surface that can show it.
@@ -87,7 +87,7 @@ test('install output names the extension shelf, the clone line and the plugin li
   assert.ok(result.stdout.indexOf('╭─ INSTALL RECEIPT') < result.stdout.indexOf('╭─ LITFAMILY EXTENSIONS'), 'the card follows the receipt');
   assert.match(block, /LitGrok's core is complete and works on its own\./u);
   assert.match(block, /LitFamily extensions/u);
-  assert.match(block, /decks, documents, figures, design and video covers/u);
+  assert.match(block, /decks, documents, spreadsheets, figures, design and video covers/u);
   assert.ok(block.includes(SHELF), 'names the shelf');
   assert.ok(block.includes(CLONE_LINE), 'gives the clone line');
   assert.ok(block.includes(PLUGIN_LINE), 'gives the plugin line the notes print');
@@ -97,7 +97,7 @@ test('install output names the extension shelf, the clone line and the plugin li
   assert.match(block, /each skill's note/u, 'points at the manual route in each note');
   assert.doesNotMatch(block, /same-name cop/u, 'a clean home has no finding line');
   assert.match(block, /full LitFamily experience/u);
-  for (const id of ['lit-pptx', 'lit-docx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion']) {
+  for (const id of ['lit-pptx', 'lit-docx', 'lit-xlsx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion']) {
     assert.ok(block.includes(id), `names ${id}`);
   }
   const lines = block.split('\n');

@@ -2,7 +2,7 @@
 
 [README](../README_ko-KR.md) · [English](./skills.md) · [안내서](./guide_ko-KR.md) · [상세 안내](./reference_ko-KR.md)
 
-스킬 42개를 한 줄씩 정리했습니다. 경로는 각 스킬 문서에 적힌 것이고, 지금 Grok Build 세션이 실제로 불러온 목록은 `/skills`에서 보입니다. 이름이 바뀐 스킬은 한 릴리스 동안 이전 이름을 별칭으로 유지합니다([이름 변경과 호환성](./reference_ko-KR.md#skill-이름-변경과-호환성)). 예전 슬래시 경로는 동작하지 않을 수도 있습니다.
+스킬 43개를 한 줄씩 정리했습니다. 경로는 각 스킬 문서에 적힌 것이고, 지금 Grok Build 세션이 실제로 불러온 목록은 `/skills`에서 보입니다. 이름이 바뀐 스킬은 한 릴리스 동안 이전 이름을 별칭으로 유지합니다([이름 변경과 호환성](./reference_ko-KR.md#skill-이름-변경과-호환성)). 예전 슬래시 경로는 동작하지 않을 수도 있습니다.
 
 <table>
 <tr><th>이렇게 됩니다</th><th>스킬</th><th>얻는 것</th></tr>
@@ -105,6 +105,11 @@
 <td><img src="./assets/skills/lit-docx.webp" width="240" alt="서식을 갖춘 Word 문서와 원고 Markdown을 만듭니다. 문서에 맞춰 절제된 여섯 가지 방향 가운데 하나를 고르거나, 지정한 학술지 서식을 씁니다. 문체 검사와 페이지 단위 검사를 돌리며 LibreOffice가 있으면 페이지도 확인합니다." /></td>
 <td><code>lit-docx</code><br /><sub><code>/lit-docx &lt;document request&gt;</code></sub></td>
 <td>wjgoarxiv-skills의 <code>documents</code> 플러그인으로 옮겼습니다. 이 이름은 이제 설치 한 줄을 알려 줍니다. 플러그인: 서식을 갖춘 Word 문서와 원고 Markdown을 만듭니다. 문서에 맞춰 절제된 여섯 가지 방향 가운데 하나를 고르거나, 지정한 학술지 서식을 씁니다. 문체 검사와 페이지 단위 검사를 돌리며 LibreOffice가 있으면 페이지도 확인합니다.</td>
+</tr>
+<tr>
+<td><img src="./assets/skills/lit-xlsx.webp" width="240" alt="라이브 수식으로 계산되는 Excel 통합 문서를 만듭니다. LibreOffice에서 다시 계산하고 수식을 감사하며, 넘기기 전에 시트마다 그림으로 확인합니다." /></td>
+<td><code>lit-xlsx</code><br /><sub><code>/lit-xlsx &lt;workbook request or input path&gt;</code></sub></td>
+<td>Moved to the <code>sheets</code> plugin of wjgoarxiv-skills; this name now gives the one-line install. The plugin: 라이브 수식으로 계산되는 Excel 통합 문서를 만듭니다. LibreOffice에서 다시 계산하고 수식을 감사하며, 넘기기 전에 시트마다 그림으로 확인합니다.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/frontend-ui-ux.webp" width="240" alt="실제로 동작하는 화면을 만들고, 프로브로 일곱 가지 보기를 렌더링합니다. 네 가지 폭, 다크 모드, 모션 줄이기, 200% 확대입니다." /></td>

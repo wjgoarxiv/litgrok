@@ -18,7 +18,7 @@ Grok Build에게 기능을 하나 부탁하면 코드를 쓰고 끝났다고 말
 
 LitGrok을 쓰면 같은 요청 앞에 `lit`만 붙이면 됩니다. Grok은 먼저 이 작업에서 "끝났다"가 무슨 뜻인지 적고, 실패하는 테스트를 추가해 통과시킨 뒤, 무엇을 확인했고 무엇을 확인하지 못했는지 알려 줍니다. 작업을 멈출 때 `handoff`라고 치면 Grok이 기록을 남기고, 다음 세션은 그 기록부터 읽고 이어서 합니다.
 
-LitGrok에는 스킬 42개, 에이전트 11개, 프로젝트 규칙 하나, 훅 등록 열두 개가 들어 있고, 세션 실행과 모델 선택은 계속 Grok Build가 맡습니다. 며칠에 걸쳐 만드는 기능이나 다른 사람이 읽을 보고서처럼, 한 번 앉은 자리에서 끝나지 않는 일에 잘 맞습니다.
+LitGrok에는 스킬 43개, 에이전트 11개, 프로젝트 규칙 하나, 훅 등록 열두 개가 들어 있고, 세션 실행과 모델 선택은 계속 Grok Build가 맡습니다. 며칠에 걸쳐 만드는 기능이나 다른 사람이 읽을 보고서처럼, 한 번 앉은 자리에서 끝나지 않는 일에 잘 맞습니다.
 
 ## 두 가지 사용법
 
@@ -102,7 +102,7 @@ npm exec --yes --package "$LITGROK_PACK" -- litgrok install
 | `/review-work` | 작업 전에는 계획을, 작업 후에는 변경 사항을 근거와 함께 검토합니다. |
 | `/litresearch` | 출처를 따라갈 수 있는 범위 안에서 조사하고, 근거보다 크게 말하지 않습니다. |
 
-세션이 불러온 전체 목록은 `/skills`에서 보입니다. [GitHub의 스킬 갤러리](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills_ko-KR.md)에서는 42개 스킬을 결과 그림과 함께 볼 수 있습니다.
+세션이 불러온 전체 목록은 `/skills`에서 보입니다. [GitHub의 스킬 갤러리](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills_ko-KR.md)에서는 43개 스킬을 결과 그림과 함께 볼 수 있습니다.
 
 코드 밖의 일도 있습니다. `lit-pptx`와 `lit-docx`는 wjgoarxiv-skills로 발표자료와 보고서, Word 문서를 그 일에 맞게 고른 디자인 방향으로 만들고(답변에 다른 두 방향도 함께 알려 줍니다), `/frontend-ui-ux`는 화면을 만들어 확인하는 wjgoarxiv-skills를 알려 주며, `/readme-studio`는 저장소 사실에 근거한 README를 쓰는 wjgoarxiv-skills를 알려 줍니다. `lit-humanizer`는 딱딱한 한국어나 영어 문장을 다시 쓰고, `lit-schematic`은 검사된 P&ID, 설비 배치도, 아이소메트릭 단면도를 그리는 wjgoarxiv-skills를 알려 주며, `lit-hijack`은 공개된 기법을 출처 기록과 라이선스 검사, 동등성 증명과 함께 가져오고, `lit-adhd`는 최근 세션 전체를 여섯 줄 카드로 알려 주고(`lit adhd recap`은 세션들이 한 일을 다시 보여 줍니다), `ultra-brainstorm`은 비용을 먼저 보여 준 뒤 값싼 아이디어 에이전트 백 개 이상을 워크플로 하나로 돌리며, `lit team <목표>`는 이 세션을 팀의 지휘자로 만듭니다.
 

@@ -82,6 +82,9 @@ test('every skill id the trigger table names is shipped under .grok/skills, and 
 test('the plan is litwork plus every matching section in the rule order; a plain or quoted prompt plans nothing', () => {
   assert.deepEqual(ids(PROMPT), ['litwork', 'lit-scientific-visualization', 'lit-pptx']);
   assert.deepEqual(ids('lit 보고서와 발표자료 만들어줘'), ['litwork', 'lit-docx', 'lit-pptx']);
+  assert.deepEqual(ids('lit 엑셀로 가계부 만들어 줘 그리고 보고서도'), ['litwork', 'lit-docx', 'lit-xlsx']);
+  assert.deepEqual(ids('lit plot the data in results.xlsx'), ['litwork', 'lit-scientific-visualization'], 'a bare xlsx file name is no spreadsheet request');
+  assert.deepEqual(ids('lit +excel +deck'), ['lit-xlsx', 'lit-pptx']);
   assert.equal(ids('lit 이 버그 고쳐줘'), null, 'one skill keeps no plan');
   assert.equal(ids('그래프와 피피티 만들어줘'), null, 'a prompt without lit plans nothing');
   assert.equal(ids('please lit 그래프와 피피티'), null, 'lit counts only as the first word');

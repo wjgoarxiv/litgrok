@@ -113,7 +113,7 @@ test('every skill under the Cursor skills path passes Cursor\'s name and descrip
   const directories = readdirSync(skillsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory());
   const grokCatalog = readJson(join(PRODUCT_ROOT, '.grok-plugin', 'plugin.json')).skills;
   assert.equal(directories.length, grokCatalog.length, 'Cursor must see the same skills as the Grok catalog');
-  assert.equal(directories.length, 42);
+  assert.equal(directories.length, 43);
   for (const directory of directories) {
     const skillFile = join(skillsRoot, directory.name, 'SKILL.md');
     const label = posix.join(manifest.skills, directory.name, 'SKILL.md');
@@ -229,7 +229,7 @@ test('both reference manuals describe the Cursor manifest instead of claiming no
 const GROK_SUBJECT_SKILLS = new Set(['litgrok', 'lsp', 'lsp-setup', 'rules']);
 const HOST_NOTE_SKILLS = [
   'autoconference', 'autoresearch', 'browser-drive', 'comment-checker', 'debugging', 'deep-interview', 'frontend-ui-ux',
-  'lit-brainstorm', 'lit-docx', 'lit-handoff', 'lit-pptx', 'lit-team', 'lit-typographic-motion', 'litgoal', 'litresearch',
+  'lit-brainstorm', 'lit-docx', 'lit-handoff', 'lit-pptx', 'lit-team', 'lit-typographic-motion', 'lit-xlsx', 'litgoal', 'litresearch',
   'litwork', 'lsp-setup', 'lsp', 'readme-studio', 'refactor', 'rules', 'structural-search', 'ultra-brainstorm', 'visual-qa', 'wikify',
 ];
 

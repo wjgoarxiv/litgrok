@@ -18,7 +18,7 @@ You ask Grok Build for a feature. It writes the code and says it is finished, an
 
 With LitGrok you start the same request with `lit`. Grok first writes down what "finished" means for this task, adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not. When you stop, type `handoff`. Grok saves a note, and the next session reads it before it carries on.
 
-It ships 42 skills, 11 agents, one project rule, and twelve hook registrations. Grok Build still runs the session and chooses the model. It suits work that runs longer than one sitting, such as a feature spread over a few days or a report someone else will read.
+It ships 43 skills, 11 agents, one project rule, and twelve hook registrations. Grok Build still runs the session and chooses the model. It suits work that runs longer than one sitting, such as a feature spread over a few days or a report someone else will read.
 
 ## Two ways to use it
 
@@ -102,7 +102,7 @@ Long sessions can write their own handoff. Turn on automatic handoff with `litgr
 | `/review-work` | Reviews a plan before work or a change after it, with its evidence. |
 | `/litresearch` | Runs bounded, source-traceable research without overstating the evidence. |
 
-`/skills` lists everything your session loaded. The [skills gallery on GitHub](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills.md) shows all 42 with a picture of each result.
+`/skills` lists everything your session loaded. The [skills gallery on GitHub](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills.md) shows all 43 with a picture of each result.
 
 Beyond code, `lit-pptx` and `lit-docx` point you to wjgoarxiv-skills for slide decks, reports and Word documents, each in a design direction it picks for the job and names in the reply with two alternatives (thirteen for decks, six restrained ones for documents); `/frontend-ui-ux` points you to wjgoarxiv-skills, which builds and checks interfaces, `/readme-studio` points you to wjgoarxiv-skills, which writes source-checked READMEs, `lit-humanizer` rewrites stiff English or Korean prose, `lit-schematic` points you to wjgoarxiv-skills, which draws checked P&IDs, equipment layouts and isometric cutaways, `lit-hijack` ports published techniques clean-room with provenance, licence gate and parity proof, `lit-adhd` answers "where was I" across every recent session in a six-line card (`lit adhd recap` replays them), `ultra-brainstorm` runs a hundred or more cheap idea agents as one workflow after showing the cost, and `lit team <goal>` turns the session into the orchestrator of its own team.
 

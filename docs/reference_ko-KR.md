@@ -38,8 +38,8 @@ flowchart TD
 
 ## 무엇을 제공하나요?
 
-- `.grok/skills/<name>/SKILL.md`에 Grok-native skill 문서 42개
-- `lit-pptx`와 `lit-docx`는 같은 이름의 안내만 남았습니다. 덱 엔진은 wjgoarxiv-skills(`grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-pptx" --trust`)에, 문서 엔진은 wjgoarxiv-skills에 있습니다(`grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-docx" --trust`). `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization`은 같은 이름의 안내만 남았고, 그림 스킬과 과학 시각화 자료는 wjgoarxiv-skills에 있습니다(`grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/<skill>" --trust`). `lit-hijack`은 남의 글에 공개된 기법을 출처 기록, 라이선스 검사, 동등성 증명과 함께 가져옵니다. `lit-adhd`는 최근 세션 전체를 KPI 보드 한 장(지금 할 일과 입력할 말, 끝남·진행 중·나를 기다림·남음 개수, 진행 막대가 붙은 마일스톤, 최근 끝낸 일, 남은 일, 잊지 말 것)으로 보여 주고, `lit adhd 자세히`라고 하면 세션별 카드를 덧붙이며, 아무것도 고치지 않습니다. 맨 끝의 `lit` 선택은 project rule 안내이며 실제 Grok 세션에서 확인해야 합니다.
+- `.grok/skills/<name>/SKILL.md`에 Grok-native skill 문서 43개
+- `lit-pptx`, `lit-docx`, `lit-xlsx`는 같은 이름의 안내만 남았습니다. 덱 엔진은 wjgoarxiv-skills(`grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-pptx" --trust`)에, 문서 엔진은 wjgoarxiv-skills에(`grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-docx" --trust`), 스프레드시트 엔진도 wjgoarxiv-skills에 있습니다(`grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-xlsx" --trust`). `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization`은 같은 이름의 안내만 남았고, 그림 스킬과 과학 시각화 자료는 wjgoarxiv-skills에 있습니다(`grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/<skill>" --trust`). `lit-hijack`은 남의 글에 공개된 기법을 출처 기록, 라이선스 검사, 동등성 증명과 함께 가져옵니다. `lit-adhd`는 최근 세션 전체를 KPI 보드 한 장(지금 할 일과 입력할 말, 끝남·진행 중·나를 기다림·남음 개수, 진행 막대가 붙은 마일스톤, 최근 끝낸 일, 남은 일, 잊지 말 것)으로 보여 주고, `lit adhd 자세히`라고 하면 세션별 카드를 덧붙이며, 아무것도 고치지 않습니다. 맨 끝의 `lit` 선택은 project rule 안내이며 실제 Grok 세션에서 확인해야 합니다.
 - `.grok/rules/00-litgrok.md` project rule
 - 설치된 payload를 짧게 알리는 `SessionStart` hook
 - reader-facing write의 hedge 표현을 차단하되 quoted state enum, JSON/YAML scalar, fenced code, status table은 제외하는 `PreToolUse` hook. Host는 명시적인 deny와 exit 2만 차단으로 처리합니다. exit 0은 허용이고 timeout, crash, malformed output은 fail-open이므로 write가 진행됩니다.
@@ -67,10 +67,10 @@ flowchart LR
     HK --> PLAN --> LEDGER
     HK --> HEDGE
     RL --> LG
-    LG --> S["42 skills · 11 agents"]
+    LG --> S["43 skills · 11 agents"]
 ```
 
-> **Host 경계는 좁고 명확합니다.** `plugin.json`이 package를 노출하고, hook은 plan gate와 hedge guard로 연결되며, rule은 project guidance가 됩니다. session ledger에는 bounded state를 기록하고, 이 표면들이 42개 skill과 11개 agent를 Grok Build에서 사용할 수 있게 합니다.
+> **Host 경계는 좁고 명확합니다.** `plugin.json`이 package를 노출하고, hook은 plan gate와 hedge guard로 연결되며, rule은 project guidance가 됩니다. session ledger에는 bounded state를 기록하고, 이 표면들이 43개 skill과 11개 agent를 Grok Build에서 사용할 수 있게 합니다.
 
 ## 설치
 

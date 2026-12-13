@@ -13,7 +13,7 @@ import { run } from '../bin/litgrok.mjs';
 // `plugin list --json` prints an array of {name, repo_key, path, source}, a second install of the same folder stops
 // with `already installed`, and each `plugin uninstall <name>` removes one copy.
 const PRODUCT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const IDS = ['lit-pptx', 'lit-docx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion'];
+const IDS = ['lit-pptx', 'lit-docx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion', 'lit-xlsx'];
 
 const FAKE_GROK = `#!${process.execPath}
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -363,7 +363,7 @@ test('an old full LitGrok copy of a moved skill is reported with the install lin
   assert.ok(result.stdout.includes('litgrok install --user'), result.stdout);
 });
 
-test('list shows all nine with their state and never fetches anything', async (t) => {
+test('list shows all ten with their state and never fetches anything', async (t) => {
   const context = sandbox(t);
   await ext(context, ['install', 'lit-docx', '--from', context.shelf, '--yes']);
   const result = await ext(context, ['list']);
@@ -372,7 +372,7 @@ test('list shows all nine with their state and never fetches anything', async (t
   assert.match(result.stdout, /lit-docx\s+installed/u);
   assert.match(result.stdout, /lit-pptx\s+not installed/u);
   const json = JSON.parse((await ext(context, ['list', '--json'])).stdout);
-  assert.equal(json.extensions.length, 9);
+  assert.equal(json.extensions.length, 10);
   const docx = json.extensions.find(({ id }) => id === 'lit-docx');
   assert.equal(docx.plugins[0].source, join(context.shelf, 'variants', 'litgrok', 'lit-docx'));
   assert.ok(docx.plugins[0].installed_at, 'reads installed_at from Grok Build\'s registry');
@@ -399,13 +399,13 @@ test('the top-level help and doctor name the extensions verbs', async (t) => {
   await ext(context, ['install', 'lit-docx', '--from', context.shelf, '--yes']);
   const doctorIo = captureIo();
   assert.equal(await run(['doctor'], { ...doctorIo, cwd: context.project, env: { ...context.env, LITGROK_NO_UPDATE_CHECK: '1' } }), 0);
-  assert.match(doctorIo.read().stdout, /^EXTENSIONS: 1 of 9 installed · nothing to fix \(litgrok extensions list\)$/mu);
+  assert.match(doctorIo.read().stdout, /^EXTENSIONS: 1 of 10 installed · nothing to fix \(litgrok extensions list\)$/mu);
   const personal = join(context.home, '.cursor', 'skills', 'lit-pptx');
   mkdirSync(personal, { recursive: true });
   writeFileSync(join(personal, 'SKILL.md'), '---\nname: lit-pptx\n---\n');
   const second = captureIo();
   assert.equal(await run(['doctor'], { ...second, cwd: context.project, env: { ...context.env, LITGROK_NO_UPDATE_CHECK: '1' } }), 0, 'doctor stays exit 0');
-  assert.match(second.read().stdout, /^EXTENSIONS: 1 of 9 installed · 1 to fix \(run: litgrok extensions check\)$/mu);
+  assert.match(second.read().stdout, /^EXTENSIONS: 1 of 10 installed · 1 to fix \(run: litgrok extensions check\)$/mu);
 });
 
 test('the package ships the extensions module', () => {

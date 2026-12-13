@@ -207,6 +207,7 @@
         "lit-scientific-visualization",
         "lit-team",
         "lit-typographic-motion",
+        "lit-xlsx",
         "litgoal",
         "litgrok",
         "litresearch",
@@ -223,8 +224,8 @@
         "wikify"
       ],
       "inventory": {
-        "count": 42,
-        "sha256": "8ba84b86374d90a95ac74db19ea5867e5ce73d14f3d0ebfd88e78e7bcca5014b"
+        "count": 43,
+        "sha256": "861271cd7272890147747a9e0a88f21b98b3a9789b7a39a17c98ffc16ebf6967"
       }
     }
   },

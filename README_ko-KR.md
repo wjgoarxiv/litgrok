@@ -323,7 +323,7 @@ lit 논문용 흡착 실험 장치 모식도 그려줘
 
 ## 무엇을 할 수 있나요
 
-스킬 42개, 에이전트 11개, 프로젝트 규칙 하나, 훅 등록 열두 개가 들어 있고, 평소에는 아래 명령 몇 가지만 입력해도
+스킬 43개, 에이전트 11개, 프로젝트 규칙 하나, 훅 등록 열두 개가 들어 있고, 평소에는 아래 명령 몇 가지만 입력해도
 충분합니다.
 
 | 이렇게 입력하면 | 일어나는 일 |
@@ -341,7 +341,7 @@ lit 논문용 흡착 실험 장치 모식도 그려줘
 | `lit adhd` | 바뀐 것, 지금 할 일 하나, 입력할 말을 여섯 줄로 알려 주고, `go`로 그 일을 진행합니다. |
 | `lit team <목표>` | 이 세션이 지휘자가 되어 팀을 나누고, 띄우고, 지켜보고, 다시 확인합니다. |
 
-[스킬 42개 전체와 스킬마다 얻는 결과 그림](./docs/skills_ko-KR.md)
+[스킬 43개 전체와 스킬마다 얻는 결과 그림](./docs/skills_ko-KR.md)
 
 Grok Build에 하나를 붙여 넣어 명령을 써 보세요.
 
@@ -514,7 +514,7 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok ground on
 ## Grok Bot과 Cursor에서 LitGrok 쓰기
 
 Grok Build를 따로 설치하지 않아도, Grok Bot 안에서 같은 계획과 검토 습관을 쓸 수 있습니다. Grok Bot과 Cursor가 함께
-읽는 Cursor 형식 매니페스트 `.cursor-plugin/plugin.json`이 `.grok/skills`의 스킬 42개를 가리킵니다. "lit-plan으로 이
+읽는 Cursor 형식 매니페스트 `.cursor-plugin/plugin.json`이 `.grok/skills`의 스킬 43개를 가리킵니다. "lit-plan으로 이
 변경의 계획을 잡아 줘"나 "litwork로 할 일 목록을 만들어 줘"처럼 폴더 이름과 할 일을 같이 적으면, Bot은 그 스킬을 읽고
 이미 가진 도구로 일을 진행합니다.
 
@@ -535,7 +535,7 @@ Grok Bot은 시작할 때 마켓플레이스를 읽으므로, LitGrok이 아직 
 
 | 구성 | Grok Build | Grok Bot |
 | --- | --- | --- |
-| 스킬 | 설치가 폴더 42개를 `.grok/skills`에 두고, 이름으로 부릅니다. | 플러그인이 그 폴더를 가리키고, 메시지에 폴더 이름을 적어 부릅니다. |
+| 스킬 | 설치가 폴더 43개를 `.grok/skills`에 두고, 이름으로 부릅니다. | 플러그인이 그 폴더를 가리키고, 메시지에 폴더 이름을 적어 부릅니다. |
 | 에이전트 | `.grok/agents`의 정의 열한 개가 계획이나 검토처럼 범위가 정해진 일을 맡습니다. | 에이전트 정의는 불러오지 않고, Bot이 이미 가진 도구로 일을 진행합니다. |
 | 훅 | `/hooks-trust`로 프로젝트를 신뢰하면 등록 열두 개가 실행됩니다. | 실행되지 않습니다. 플러그인에는 스킬만 들어 있고, 훅 명령은 Grok Build가 시작합니다. |
 | 프로젝트 규칙 | `.grok/rules/00-litgrok.md`가 세션이 읽는 지침입니다. | 작업 습관이 스킬 본문에 적혀 있어서, Bot은 거기서 읽습니다. |
@@ -544,9 +544,9 @@ Grok Bot은 시작할 때 마켓플레이스를 읽으므로, LitGrok이 아직 
 </details>
 
 <details>
-<summary>부를 수 있는 스킬 이름 42개</summary>
+<summary>부를 수 있는 스킬 이름 43개</summary>
 
-`autoconference`, `autoresearch`, `browser-drive`, `comment-checker`, `debugging`, `deep-interview`, `frontend-ui-ux`, `lit-brainstorm`, `lit-burnoff`, `lit-burnoff-file`, `lit-code`, `lit-commit`, `lit-comprehend`, `lit-crucible`, `lit-diagram-drawer`, `lit-docx`, `lit-adhd`, `lit-handoff`, `lit-hijack`, `lit-humanizer`, `lit-init`, `lit-plan`, `lit-pptx`, `lit-schematic`, `lit-scientific-visualization`, `lit-team`, `lit-typographic-motion`, `litgoal`, `litgrok`, `litresearch`, `litwork`, `lsp`, `lsp-setup`, `readme-studio`, `refactor`, `review-work`, `rules`, `start-work`, `structural-search`, `ultra-brainstorm`, `visual-qa`, `wikify`.
+`autoconference`, `autoresearch`, `browser-drive`, `comment-checker`, `debugging`, `deep-interview`, `frontend-ui-ux`, `lit-brainstorm`, `lit-burnoff`, `lit-burnoff-file`, `lit-code`, `lit-commit`, `lit-comprehend`, `lit-crucible`, `lit-diagram-drawer`, `lit-docx`, `lit-adhd`, `lit-handoff`, `lit-hijack`, `lit-humanizer`, `lit-init`, `lit-plan`, `lit-pptx`, `lit-schematic`, `lit-scientific-visualization`, `lit-team`, `lit-typographic-motion`, `lit-xlsx`, `litgoal`, `litgrok`, `litresearch`, `litwork`, `lsp`, `lsp-setup`, `readme-studio`, `refactor`, `review-work`, `rules`, `start-work`, `structural-search`, `ultra-brainstorm`, `visual-qa`, `wikify`.
 
 </details>
 
@@ -594,11 +594,11 @@ Grok Bot은 시작할 때 마켓플레이스를 읽으므로, LitGrok이 아직 
 ## 확장 스킬
 
 LitGrok의 코어는 그 자체로 완성되어 있고 혼자서도 동작합니다. 계획, 구현, 리뷰, 조사, 핸드오프 같은 lit 흐름에는 다른
-것이 필요하지 않습니다. 덱, 문서, 그림, 디자인, 영상 커버처럼 완성된 파일을 만드는 스킬 아홉 개는 이제 LitFamily 확장
+것이 필요하지 않습니다. 덱, 문서, 스프레드시트, 그림, 디자인, 영상 커버처럼 완성된 파일을 만드는 스킬 열 개는 이제 LitFamily 확장
 선반인 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 LitFamily 확장으로 있습니다. 쓰는 것만 골라
 LitGrok 옆에 설치하면 LitFamily를 온전히 다 쓸 수 있고, 나머지는 설치하지 않아도 됩니다.
 
-`litgrok install`은 지금도 스킬 폴더 42개를 복사합니다. 33개는 코어 스킬이고, 아홉 개는 확장의 예전 이름으로 남겨 둔 짧은
+`litgrok install`은 지금도 스킬 폴더 43개를 복사합니다. 33개는 코어 스킬이고, 열 개는 확장의 예전 이름으로 남겨 둔 짧은
 안내입니다. 슬래시 이름이나 `lit`으로 시작하는 요청, 그 스킬을 미리 불러오는 에이전트가 확장을 찾으면 이 안내가 받아서
 설치 한 줄을 알려 줍니다. 어떤 스킬이 어디에 있는지, `litgrok extensions install`이 확장 하나를 다시 들이는 네 단계가
 무엇인지 그림으로 정리했습니다.
@@ -631,7 +631,7 @@ wjgoarxiv-skills clone>"`으로 그 클론을 씁니다. 그다음 아래 손 �
 
 | 동사 | 하는 일 |
 | --- | --- |
-| `litgrok extensions list` | 확장 아홉 개와 설치 여부, 어느 폴더에서 언제 설치했는지를 보여 줍니다. |
+| `litgrok extensions list` | 확장 열 개와 설치 여부, 어느 폴더에서 언제 설치했는지를 보여 줍니다. |
 | `litgrok extensions check` | 중복, 같은 이름으로 겹치는 스킬, 소스 폴더가 사라진 사본, 백업과 그 크기를 고치는 줄과 함께 알려 주고, 손볼 것이 있는 동안에는 1로 끝납니다. |
 | `litgrok extensions update` | 선반을 받아 온 뒤 선반과 달라진 확장만 다시 설치합니다. |
 | `litgrok extensions remove lit-pptx` | 선반 폴더에서 온 사본을 백업하고 지우며, 다른 곳에서 온 같은 이름의 플러그인은 거절합니다. |
@@ -702,7 +702,7 @@ grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-
 </details>
 
 <details>
-<summary>확장 아홉 개의 설치 한 줄</summary>
+<summary>확장 열 개의 설치 한 줄</summary>
 
 | 스킬 | wjgoarxiv-skills 안의 폴더 | 설치 한 줄 |
 | --- | --- | --- |
@@ -715,6 +715,7 @@ grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-
 | `lit-scientific-visualization` | `variants/litgrok/lit-scientific-visualization/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-scientific-visualization" --trust` |
 | `lit-docx` | `variants/litgrok/lit-docx/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-docx" --trust` |
 | `lit-pptx` | `variants/litgrok/lit-pptx/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-pptx" --trust` |
+| `lit-xlsx` | `variants/litgrok/lit-xlsx/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-xlsx" --trust` |
 
 </details>
 
@@ -759,7 +760,7 @@ Grok Build에서 사용자가 직접 다룹니다.
 
 - [안내서](./docs/guide_ko-KR.md): LitGrok이 출력하는 화면, 홍보 영상, 설치 옵션과 상태 행, 안전
   장치, 자동 핸드오프 세부 동작, 슬라이드와 문서, 자주 겪는 문제 해결.
-- [전체 스킬](./docs/skills_ko-KR.md): 스킬 42개를 그림과 함께 한 줄씩 정리했습니다.
+- [전체 스킬](./docs/skills_ko-KR.md): 스킬 43개를 그림과 함께 한 줄씩 정리했습니다.
 - [상세 안내](./docs/reference_ko-KR.md): 설치, 훅, 터미널 출력, 패키지 검증, 출처.
 - [프로젝트 규칙](./.grok/rules/00-litgrok.md), [스킬 폴더](./.grok/skills),
   [변경 이력](./CHANGELOG.md), [개인정보와 로컬 데이터](./docs/privacy.md),

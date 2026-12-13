@@ -190,6 +190,13 @@
       "maxFiles": 192,
       "maxBytes": 5846000
     },
+    "lit-xlsx": {
+      "minSkillBytes": 5600,
+      "maxSkillBytes": 9000,
+      "minFiles": 1,
+      "maxFiles": 2,
+      "maxBytes": 9000
+    },
     "litgoal": {
       "minSkillBytes": 6600,
       "maxSkillBytes": 10000,
@@ -540,6 +547,15 @@
       "bytes": 5998,
       "sha256": "52187d8bfb9c9c270a55e5062d3e3fb2c620ea3d5357d068d364039942300f80"
     },
+    "lit-xlsx": {
+      "skillMd": {
+        "bytes": 5662,
+        "sha256": "e1f3aee08437ffd3f21312ba547bdccd77780062a0be0a74f56ca02430c2cb89"
+      },
+      "files": 1,
+      "bytes": 5662,
+      "sha256": "fd22c1249deb9dd4b04ecf60bf4bd5f9531627992a7cebf2ff2fe16dd2396e09"
+    },
     "litgoal": {
       "skillMd": {
         "bytes": 7322,
@@ -552,11 +568,11 @@
     "litgrok": {
       "skillMd": {
         "bytes": 13311,
-        "sha256": "b1b033b8d7889f82c44a440baeaf3711cf201d2f8c09f03ab7da6eb18e78ada1"
+        "sha256": "0c69e28a6d5d796846d3f7858c5f5e3cc15fa80d73af0818bf2167e0c2c26d2c"
       },
       "files": 2,
       "bytes": 22633,
-      "sha256": "8554b65b1a19b7747475e958017414324d560340b550c08262e249bb0eddc7b2"
+      "sha256": "7979f45d19a6ef9480d8861f1ff4a26f235f9f69c97df1232443c34604a74909"
     },
     "litresearch": {
       "skillMd": {
@@ -1021,6 +1037,7 @@
     ".grok/skills/lit-team/references/general-purpose-packet.md",
     ".grok/skills/lit-team/references/plan-packet.md",
     ".grok/skills/lit-typographic-motion/SKILL.md",
+    ".grok/skills/lit-xlsx/SKILL.md",
     ".grok/skills/litgoal/SKILL.md",
     ".grok/skills/litgrok/SKILL.md",
     ".grok/skills/litgrok/scripts/proc.cjs",
@@ -1132,6 +1149,7 @@
     "docs/assets/skills/lit-scientific-visualization.webp",
     "docs/assets/skills/lit-team.webp",
     "docs/assets/skills/lit-typographic-motion.webp",
+    "docs/assets/skills/lit-xlsx.webp",
     "docs/assets/skills/litgoal.webp",
     "docs/assets/skills/litgrok.webp",
     "docs/assets/skills/litresearch.webp",

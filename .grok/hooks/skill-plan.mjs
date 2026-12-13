@@ -78,6 +78,7 @@ export const SKILL_TRIGGERS = Object.freeze([
   { id: 'lit-adhd', section: 'Brief over sessions', patterns: words(['adhd', 'rewind', 'where was i', 'catch up', '어디까지', '브리핑']) },
   { id: 'lit-hijack', section: 'Mechanism ports', patterns: words(['hijack', 'hijacking', '하이재킹', '하이잭']) },
   { id: 'lit-docx', section: 'Office output selection', office: true, made: true, patterns: words(['report', 'reports', 'doc', 'docx', 'Word', '보고서', '리포트', '기획서', '제안서', '문서', '워드']) },
+  { id: 'lit-xlsx', section: 'Office output selection', office: true, made: true, patterns: words(['spreadsheet', 'spreadsheets', 'Excel', 'workbook', '엑셀', '스프레드시트', '예산표', '재무모델']) },
   { id: 'lit-pptx', section: 'Office output selection', office: true, patterns: PPTX },
   { id: 'frontend-ui-ux', section: 'Interface modes', patterns: words(['웹페이지', '웹사이트', '홈페이지', '랜딩 페이지', '대시보드', '웹앱', '웹 앱', 'website', 'web page', 'webpage', 'landing page', 'web app', 'dashboard', 'UI', 'frontend']) },
 ]);
@@ -103,7 +104,7 @@ const CRUCIBLE = words(['redesign', 'architecture', 'migration', '설계', '재�
 const ALIASES = Object.freeze({
   viz: 'lit-scientific-visualization', plot: 'lit-scientific-visualization', ui: 'frontend-ui-ux', design: 'frontend-ui-ux',
   qa: 'visual-qa', crucible: 'lit-crucible', plan: 'lit-plan', research: 'litresearch', review: 'review-work',
-  debug: 'debugging', deck: 'lit-pptx', slides: 'lit-pptx', doc: 'lit-docx', diagram: 'lit-diagram-drawer',
+  debug: 'debugging', deck: 'lit-pptx', slides: 'lit-pptx', doc: 'lit-docx', xlsx: 'lit-xlsx', excel: 'lit-xlsx', diagram: 'lit-diagram-drawer',
   schematic: 'lit-schematic', video: 'lit-typographic-motion', motion: 'lit-typographic-motion', readme: 'readme-studio',
   brainstorm: 'lit-brainstorm', ultra: 'ultra-brainstorm', humanize: 'lit-humanizer', commit: 'lit-commit',
   refactor: 'refactor', ast: 'structural-search',

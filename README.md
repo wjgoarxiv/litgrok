@@ -323,7 +323,7 @@ lit 논문용 흡착 실험 장치 모식도 그려줘
 
 ## What you get
 
-It ships 42 skills, 11 agents, one project rule, and twelve hook registrations, and most days you type a handful of
+It ships 43 skills, 11 agents, one project rule, and twelve hook registrations, and most days you type a handful of
 the routes below.
 
 | Type this | What happens |
@@ -341,7 +341,7 @@ the routes below.
 | `lit adhd` | Tells you in six lines what changed, the one thing to do now and what to type; `go` takes it. |
 | `lit team <goal>` | Turns this session into the orchestrator of a team it splits, launches, watches and re-checks. |
 
-[All 42 skills, with a picture of what each one gives you](./docs/skills.md).
+[All 43 skills, with a picture of what each one gives you](./docs/skills.md).
 
 Paste one into Grok Build to try a route:
 
@@ -518,7 +518,7 @@ as its own project file, `.grok/rules/10-litgrok-ground.md`, by running `litgrok
 ## Use LitGrok in Grok Bot and Cursor
 
 You can use the same planning and review habits inside Grok Bot, without a separate Grok Build install. The
-Cursor-format manifest at `.cursor-plugin/plugin.json`, which Grok Bot and Cursor both read, points them at the 42
+Cursor-format manifest at `.cursor-plugin/plugin.json`, which Grok Bot and Cursor both read, points them at the 43
 skills in `.grok/skills`. Ask with the folder name and the job, such as "lit-plan this change" or "litwork the to-do
 list", and the bot reads that skill and works with the tools it already has.
 
@@ -539,7 +539,7 @@ slide and document skills, need Node.js or Python on the computer that runs them
 
 | Piece | Grok Build | Grok Bot |
 | --- | --- | --- |
-| Skills | The install copies the 42 folders into `.grok/skills`, and you call one by name. | The plugin points at those folders, and you call one by its folder name in the message. |
+| Skills | The install copies the 43 folders into `.grok/skills`, and you call one by name. | The plugin points at those folders, and you call one by its folder name in the message. |
 | Agents | Eleven definitions in `.grok/agents` take a bounded job, such as a plan or a review. | No agent definitions load; the bot does the work with the tools it already has. |
 | Hooks | The twelve registrations run after you trust the project with `/hooks-trust`. | None run: the plugin declares skills only, and hook commands are started by Grok Build. |
 | Project rule | `.grok/rules/00-litgrok.md` is the guidance the session reads. | The working habits are written into the skill files, so the bot reads them there. |
@@ -548,9 +548,9 @@ slide and document skills, need Node.js or Python on the computer that runs them
 </details>
 
 <details>
-<summary>The 42 skill names you can call</summary>
+<summary>The 43 skill names you can call</summary>
 
-`autoconference`, `autoresearch`, `browser-drive`, `comment-checker`, `debugging`, `deep-interview`, `frontend-ui-ux`, `lit-brainstorm`, `lit-burnoff`, `lit-burnoff-file`, `lit-code`, `lit-commit`, `lit-comprehend`, `lit-crucible`, `lit-diagram-drawer`, `lit-docx`, `lit-adhd`, `lit-handoff`, `lit-hijack`, `lit-humanizer`, `lit-init`, `lit-plan`, `lit-pptx`, `lit-schematic`, `lit-scientific-visualization`, `lit-team`, `lit-typographic-motion`, `litgoal`, `litgrok`, `litresearch`, `litwork`, `lsp`, `lsp-setup`, `readme-studio`, `refactor`, `review-work`, `rules`, `start-work`, `structural-search`, `ultra-brainstorm`, `visual-qa`, `wikify`.
+`autoconference`, `autoresearch`, `browser-drive`, `comment-checker`, `debugging`, `deep-interview`, `frontend-ui-ux`, `lit-brainstorm`, `lit-burnoff`, `lit-burnoff-file`, `lit-code`, `lit-commit`, `lit-comprehend`, `lit-crucible`, `lit-diagram-drawer`, `lit-docx`, `lit-adhd`, `lit-handoff`, `lit-hijack`, `lit-humanizer`, `lit-init`, `lit-plan`, `lit-pptx`, `lit-schematic`, `lit-scientific-visualization`, `lit-team`, `lit-typographic-motion`, `lit-xlsx`, `litgoal`, `litgrok`, `litresearch`, `litwork`, `lsp`, `lsp-setup`, `readme-studio`, `refactor`, `review-work`, `rules`, `start-work`, `structural-search`, `ultra-brainstorm`, `visual-qa`, `wikify`.
 
 </details>
 
@@ -598,12 +598,12 @@ hooks and the files are the real ones from this repository.
 ## Extensions
 
 LitGrok's core is complete and works on its own: planning, building, review, research, handoff and the rest of the lit
-workflow need nothing else. Nine skills that make finished files, such as decks, documents, figures, design work and
+workflow need nothing else. Ten skills that make finished files, such as decks, documents, spreadsheets, figures, design work and
 video covers, are now LitFamily extensions on the LitFamily extension shelf,
 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use beside LitGrok for
 the full LitFamily experience, and leave out the rest.
 
-`litgrok install` still copies 42 skill folders: the 33 core skills and a short note under each extension's old name.
+`litgrok install` still copies 43 skill folders: the 33 core skills and a short note under each extension's old name.
 A request for one, by its slash name, a bare `lit` prompt or an agent that preloads it, still reaches that note, which
 gives the install line. The picture shows which skills sit where and the four steps `litgrok extensions install` takes
 to bring one back.
@@ -637,7 +637,7 @@ The other verbs work the same way, printing first and acting only with `--yes`:
 
 | Verb | What it does |
 | --- | --- |
-| `litgrok extensions list` | Shows the nine extensions and what is installed, from which folder and when. |
+| `litgrok extensions list` | Shows the ten extensions and what is installed, from which folder and when. |
 | `litgrok extensions check` | Reports duplicates, competing same-name skills, copies whose source folder is gone and the backups with their size, with the line that fixes each; exits 1 while something needs action. |
 | `litgrok extensions update` | Pulls the shelf and reinstalls only the extensions that differ from it. |
 | `litgrok extensions remove lit-pptx` | Backs up and uninstalls a copy that came from a shelf folder, and refuses a plugin of that name from anywhere else. |
@@ -709,7 +709,7 @@ clone keeps the source. `litgrok install` and its updates never touch Grok Build
 </details>
 
 <details>
-<summary>The install line for each of the nine extensions</summary>
+<summary>The install line for each of the ten extensions</summary>
 
 | Skill | Folder in wjgoarxiv-skills | Install line |
 | --- | --- | --- |
@@ -722,6 +722,7 @@ clone keeps the source. `litgrok install` and its updates never touch Grok Build
 | `lit-scientific-visualization` | `variants/litgrok/lit-scientific-visualization/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-scientific-visualization" --trust` |
 | `lit-docx` | `variants/litgrok/lit-docx/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-docx" --trust` |
 | `lit-pptx` | `variants/litgrok/lit-pptx/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-pptx" --trust` |
+| `lit-xlsx` | `variants/litgrok/lit-xlsx/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-xlsx" --trust` |
 
 </details>
 
@@ -768,7 +769,7 @@ steps, and your API keys, stay with you in Grok Build.
 - [Guide](./docs/guide.md): pictures of what LitGrok prints, the promo film, install options and
   the status row, safety checks, automatic handoff in detail, slides and documents, and fixes for
   common problems.
-- [All skills](./docs/skills.md): the 42 skills, one row each, with a picture of each.
+- [All skills](./docs/skills.md): the 43 skills, one row each, with a picture of each.
 - [Operational reference](./docs/reference.md): installation, hooks, terminal output, payload
   checks and source provenance.
 - [Project rule](./.grok/rules/00-litgrok.md), [skill folders](./.grok/skills),

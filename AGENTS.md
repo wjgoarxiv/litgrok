@@ -28,7 +28,7 @@ and an exact `yes` arms the same `owner.json` with no start-work.
 Three skill scripts write there when the user runs them: `goal-propose.mjs` (`goal/consent.json`), the
 lit-adhd collector (`adhd/cursor.json`, what the last verdict card showed) and ultra-brainstorm
 (`brainstorm/<slug>/`, through Grok Build's `workflow` tool).
-The current tree contains 42 skills, one project rule, and twelve hook
+The current tree contains 43 skills, one project rule, and twelve hook
 registrations with their commands. Project hooks must surface the
 `/hooks-trust` or `--trust` requirement. Do not add plugins, marketplaces, MCP,
 LSP server config, TUI or skin surfaces, ACP, custom subagents, workflow engines,
