@@ -6,7 +6,7 @@ import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { IMPLEMENTATION_ROW, planLinesOutsideFences } from '../skills/lit-plan/scripts/scaffold-plan.mjs';
-import { MAX_NEXT_CHARACTERS } from './workflow-stage.mjs';
+import { MAX_NEXT_CHARACTERS, rowNote } from './workflow-stage.mjs';
 
 const MAX_PLAN_BYTES = 256 * 1024;
 const MAX_PLAN_ENTRIES = 500;
@@ -57,11 +57,11 @@ function progressOf(path, waiting = false) {
   if (open.length > 0) {
     progress.next = titleOf(open[0]);
     if (!waiting) return progress;
-    // With `waiting` (the compaction note): an open row with an indented BLOCKED: or IMPOSSIBLE: line under it waits; the current row is the first that does not.
+    // With `waiting` (the compaction note): an open row with a BLOCKED: or IMPOSSIBLE: line under it (rowNote) waits; the current row is the first that does not.
     const waits = (row) => {
       for (const { line } of visible.slice(visible.indexOf(row) + 1)) {
         if (IMPLEMENTATION_ROW.test(line) || /^\S/u.test(line)) return false;
-        if (/^\s+(?:[-*]\s+)?(?:BLOCKED|IMPOSSIBLE):/u.test(line)) return true;
+        if (rowNote(line)) return true;
       }
       return false;
     };

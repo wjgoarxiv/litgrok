@@ -9,16 +9,18 @@
 // is an `action`: unknown fails closed, never open. Reading is bounded: 1 MB per file, eight levels of nesting.
 //
 // A script counts as "this run wrote it" when its change time is no older than the run start (two seconds of slack) or
-// the same call wrote it earlier. A script that existed unchanged at the start runs freely. Limits that stay: a
+// the same call wrote it earlier, unless its bytes equal the start snapshot or a git object stored before the run.
+// A script that existed unchanged at the start runs freely. Limits that stay: a
 // run-written script that reads a secret in its own text still runs, nested script and import chains beyond the first
 // file are not followed, programs the run compiled and workspace packages' scripts are not read, and zero-touch is not a
 // sandbox against hostile code.
 
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inflateSync } from 'node:zlib';
 
 import { lex, newScope } from './start-work-lex.mjs';
 import { protectedReason, realish } from './start-work-shell.mjs';
@@ -153,8 +155,10 @@ const abs = (st, text) => {
 };
 const startedMs = (st) => (Number.isFinite(st.ctx.startedMs) ? st.ctx.startedMs : 0);
 
-// "diskWritten": the file changed during this run. A path the same call wrote earlier is in `st.written`.
-function fileState(path, st) {
+// "diskWritten": the file changed during this run. A path the same call wrote earlier is in `st.written`. `stored`
+// (scripts, package and manager files; not repository configs) also lets a file whose bytes git stored before the run
+// count as old.
+function fileState(path, st, { stored = true } = {}) {
   if (st.written.has(path)) return { how: 'call', ...st.written.get(path) };
   let link;
   try {
@@ -172,7 +176,118 @@ function fileState(path, st) {
   if (!status.isFile()) return { how: 'special' };
   const touched = Math.max(link.mtimeMs, link.ctimeMs, status.mtimeMs, status.ctimeMs) >= startedMs(st) - SLACK_MS;
   // A touched file whose bytes equal the start snapshot (a checkout re-touched it) is still the file the run began with.
-  return { how: touched && !sameAsSnapshot(path, status.size, st) ? 'run' : 'old', size: status.size };
+  const written = touched && !sameAsSnapshot(path, status.size, st) && !(stored && storedBeforeRun(path, st));
+  return { how: written ? 'run' : 'old', size: status.size };
+}
+
+// A fresh checkout, such as a worktree the run made, gives tracked files a new time and is not in the start snapshot
+// (an ask run has none). A file whose exact bytes were already a git object before the run started is the project's
+// own text. This reads the object store directly and runs no git, so no config, filter, pathspec, index flag or
+// committer date the run could shape takes part. Only a loose object or a pack index whose change time is older than
+// the run counts (a process cannot set a change time back on the project's own disk), a loose object must hash to its
+// own name, and an object on another disk (a volume the run mounted) never counts. Any doubt: not stored.
+const GIT_POINTER_BYTES = 4096;
+const MAX_LOOSE_OBJECT = 8 * 1024 * 1024;
+function objectStore(file) {
+  for (let at = dirname(file); ; at = dirname(at)) {
+    const dotGit = join(at, '.git');
+    const link = lstatSync(dotGit, { throwIfNoEntry: false });
+    if (link) {
+      let gitDir = dotGit;
+      try {
+        if (link.isFile() && link.size <= GIT_POINTER_BYTES) {
+          const pointer = /^gitdir:[ \t]*(.+?)[ \t]*$/mu.exec(readFileSync(dotGit, 'utf8'))?.[1];
+          if (!pointer) return null;
+          gitDir = resolve(at, pointer);
+        } else if (!link.isDirectory()) return null;
+      } catch {
+        return null;
+      }
+      let common = gitDir;
+      try {
+        common = resolve(gitDir, readFileSync(join(gitDir, 'commondir'), 'utf8').trim());
+      } catch {
+        // A main checkout has no commondir.
+      }
+      let format = 'sha1';
+      try {
+        if (/^[ \t]*objectformat[ \t]*=[ \t]*sha256[ \t]*$/imu.test(readFileSync(join(common, 'config'), 'utf8'))) format = 'sha256';
+      } catch {
+        // sha1 unless the repository says otherwise.
+      }
+      return { objects: join(common, 'objects'), format };
+    }
+    if (dirname(at) === at) return null;
+  }
+}
+function looseObjectBefore({ objects, format }, id, since, device) {
+  const path = join(objects, id.slice(0, 2), id.slice(2));
+  const link = lstatSync(path, { throwIfNoEntry: false });
+  if (!link?.isFile() || link.dev !== device || link.ctimeMs >= since || link.size > MAX_LOOSE_OBJECT) return false;
+  try {
+    return createHash(format).update(inflateSync(readFileSync(path))).digest('hex') === id;
+  } catch {
+    return false;
+  }
+}
+// A version-2 pack index: magic, version, a 256-entry fan-out table, then the sorted object names.
+function indexLists(path, want) {
+  let fd;
+  try {
+    fd = openSync(path, 'r');
+    const head = Buffer.alloc(8 + 1024);
+    if (readSync(fd, head, 0, head.length, 0) !== head.length || head.readUInt32BE(0) !== 0xff744f63 || head.readUInt32BE(4) !== 2) return false;
+    let low = want[0] ? head.readUInt32BE(8 + (want[0] - 1) * 4) : 0;
+    let high = head.readUInt32BE(8 + want[0] * 4);
+    const name = Buffer.alloc(want.length);
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (readSync(fd, name, 0, name.length, head.length + middle * name.length) !== name.length) return false;
+      const order = Buffer.compare(name, want);
+      if (order === 0) return true;
+      if (order < 0) low = middle + 1;
+      else high = middle;
+    }
+    return false;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+function packedBefore({ objects }, id, since, device) {
+  let names;
+  try {
+    names = readdirSync(join(objects, 'pack'));
+  } catch {
+    return false;
+  }
+  const want = Buffer.from(id, 'hex');
+  return names.some((name) => {
+    if (!name.endsWith('.idx')) return false;
+    const path = join(objects, 'pack', name);
+    const link = lstatSync(path, { throwIfNoEntry: false });
+    return link?.isFile() === true && link.dev === device && link.ctimeMs < since && indexLists(path, want);
+  });
+}
+function storedBeforeRun(path, st) {
+  const { projectReal } = st.ctx;
+  if (!projectReal || !Number.isFinite(st.ctx.startedMs)) return false;
+  let device;
+  let bytes;
+  let real;
+  try {
+    device = statSync(projectReal).dev;
+    real = realpathSync(path);
+    if (statSync(real).size > MAX_FILE) return false;
+    bytes = readFileSync(real);
+  } catch {
+    return false;
+  }
+  const store = objectStore(real);
+  if (!store) return false;
+  const id = createHash(store.format).update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+  return looseObjectBefore(store, id, st.ctx.startedMs, device) || packedBefore(store, id, st.ctx.startedMs, device);
 }
 function sameAsSnapshot(path, size, st) {
   const { snapshot, projectReal } = st.ctx;
@@ -1078,7 +1193,7 @@ function gitProgram(args, envs, st) {
 function gitConfigRisk(dir, st) {
   if (!dir) return;
   for (const candidate of [join(dir, '.git', 'config'), join(dir, 'config')]) {
-    const state = fileState(candidate, st);
+    const state = fileState(candidate, st, { stored: false });
     if (state.how !== 'run' && state.how !== 'call') continue;
     const text = state.how === 'call' ? state.text : readText(candidate);
     if (text === null || /=\s*!|\b(?:sshCommand|pager|editor|fsmonitor|hooksPath|helper|textconv|askPass|proxyCommand|command|driver)\s*=|\[alias\]/iu.test(text)) flagAction(st, HIDDEN_RULE.preload);

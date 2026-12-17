@@ -10,6 +10,7 @@
 // (readByMeaning): globs and flat `for` loops expanded, it runs when every command only reads. Branch steps and a
 // `git mv` onto a new path run without asking. Tier B is an allowlist; every other parked step is X.
 
+import { spawnSync } from 'node:child_process';
 import { lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync } from 'node:fs';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -418,19 +419,56 @@ function tierBSegment(verb, args, cwd, ctx, repo = null) {
 
 // Named existing files only; pathspec magic (`:/`, `:(top)`, `:!x`) reaches past the named file. In a repository
 // the charter covers on its branch the add is `chartered`, and every file must sit in that repository itself.
+// There a named folder stands for the files git would stage from it (folderFiles), each judged like a named file.
 function gitAddSegment(args, cwd, ctx) {
   if (args.length === 0 || args.some((word) => isFlag(word) || word === '.' || word === '*' || word.startsWith(':'))) return { kind: 'x', reason: 'git add must name its files' };
   const head = gitHead(cwd);
   const chartered = chartersHead(head, ctx);
+  const files = [];
+  const folders = [];
   for (const word of args) {
     const abs = pathCheck(word, cwd, ctx);
     const target = localTarget(abs, ctx, chartered ? head.repo : null);
     if (!target.ok) return { kind: 'x', reason: target.reason };
     const status = lstatSync(abs, { throwIfNoEntry: false });
-    if (!status || !status.isFile()) return { kind: 'x', reason: 'git add must name existing files' };
-    if (chartered && gitHead(dirname(target.real))?.repo !== head.repo) return { kind: 'x', reason: 'git add names a file in another repository' };
+    if (chartered && status?.isDirectory()) folders.push(word);
+    else if (!status || !status.isFile()) return { kind: 'x', reason: 'git add must name existing files' };
+    else files.push(abs);
+  }
+  if (folders.length > 0) {
+    const listed = folderFiles(cwd, folders);
+    if (listed === null) return { kind: 'x', reason: 'git add must name existing files' };
+    const secret = listed.find((name) => FOLDER_SECRET.test(basename(name)) && !SAFE_ENV_NAME.test(basename(name)));
+    if (secret) throw new RefusedError(`the folder holds a secret or credential file (${basename(secret)})`);
+    for (const name of listed) {
+      const abs = pathCheck(join(head.repo, name), cwd, ctx);
+      const target = localTarget(abs, ctx, head.repo);
+      if (!target.ok) return { kind: 'x', reason: target.reason };
+      if (!lstatSync(abs, { throwIfNoEntry: false })?.isFile()) return { kind: 'x', reason: 'git add must name existing files' };
+      files.push(abs);
+    }
+  }
+  for (const abs of files) {
+    if (chartered && gitHead(dirname(realish(abs) ?? abs))?.repo !== head.repo) return { kind: 'x', reason: 'git add names a file in another repository' };
   }
   return { kind: 'b', gitAdd: true, chartered };
+}
+
+// The files `git add <folder>` would stage: tracked ones and untracked ones git does not ignore, named from the
+// repository top. `ls-files` runs no clean filter, hook or file monitor a repository config could name (`add
+// --dry-run` would), and `--literal-pathspecs` takes each folder name as written. Null when git cannot list them, the
+// folders hold nothing, or the list passes the cap; the add then stays parked.
+const MAX_FOLDER_ADD_FILES = 2000;
+const FOLDER_SECRET = new RegExp(`${SECRET_NAME.source}|^(?:\\.netrc|\\.npmrc|\\.pypirc|\\.git-credentials|\\.?credentials(?:\\.json)?|.*\\.(?:keystore|jks))$`, 'iu');
+function folderFiles(cwd, folders) {
+  const list = (extra) => spawnSync('git', ['--literal-pathspecs', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', cwd, 'ls-files', '-z', '--full-name', ...extra, '--', ...folders], {
+    encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 4 * 1024 * 1024,
+  });
+  const tracked = list([]);
+  const untracked = list(['-o', '--exclude-standard']);
+  if (tracked.status !== 0 || untracked.status !== 0) return null;
+  const names = [...new Set(`${tracked.stdout}${untracked.stdout}`.split('\0').filter(Boolean))];
+  return names.length === 0 || names.length > MAX_FOLDER_ADD_FILES ? null : names;
 }
 
 /** Whether a reader walks folders: find and rg always, grep and ls only with their recursive flags. */

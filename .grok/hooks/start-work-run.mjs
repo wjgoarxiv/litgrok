@@ -25,6 +25,7 @@ import { FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, planLinesOutsideFences } from '
 import { lintCondition, scopeLinesHash } from '../skills/lit-plan/scripts/goal-condition.mjs';
 import { GIT_READS, classifyCommand, editRefusal, gitHead, hostRoots, isOutward, lsRemoteRead, protectedHomes, readsOnly, realish, remoteRead, sessionReadRoots, splitOperators, statusLabel, words } from './start-work-shell.mjs';
 import { livenessPath, readLivenessRecord } from './session-liveness.mjs';
+import { rowNote } from './workflow-stage.mjs';
 import { takeSnapshot } from './start-work-snapshot.mjs';
 import { hiddenFindings } from './start-work-hidden.mjs';
 import { MAX_SKIPPED_STEPS, RULE, WITHHELD, judgeEditPath, judgeShell, looksLikeCredential, printsCredential, readAutonomyMode } from './start-work-zero-touch.mjs';
@@ -338,7 +339,6 @@ function stored(projectRoot, run) {
 
 // ---- the plan -------------------------------------------------------------------------------------
 
-const ROW_NOTE = /^\s+(BLOCKED|IMPOSSIBLE):\s*(.+?)\s*$/u;
 const CHARTER = /^Run charter:\s*commit on\s+(\S+)\s+in\s+(\S+?)\.?\s*$/iu;
 const GOAL_NATIVE = /^goal:\s*native\s*$/iu;
 // `Scope roots: <path> (<actions>)`, the same line lit-plan's check asks for: the folder joins the run for those actions.
@@ -368,8 +368,8 @@ export function readPlan(projectRoot, planPath) {
     if (implementation || final) {
       current = { id: implementation ? implementation[1] : `F${final[1]}`, title: line.slice(6).trim(), ticked: /^- \[[xX]\]/u.test(line), blocked: null, impossible: null };
       rows.push(current);
-    } else if (current && ROW_NOTE.test(line)) {
-      const [, kind, reason] = ROW_NOTE.exec(line);
+    } else if (current && rowNote(line)?.reason) {
+      const { kind, reason } = rowNote(line);
       current[kind === 'BLOCKED' ? 'blocked' : 'impossible'] = reason;
     } else if (!/^\s/u.test(line) && line.trim() !== '') {
       current = null;

@@ -17,6 +17,30 @@ const MAX_STATE_BYTES = 4096;
 const MAX_COUNT = 1_000_000;
 // The status line shows the plan's next task, cut to this many characters.
 export const MAX_NEXT_CHARACTERS = 60;
+
+// A body line under a row marks it when, outside inline code, it starts with `BLOCKED:` or `IMPOSSIBLE:` (after an
+// optional `- ` or `* `), or has the marker right after a finished sentence ("Committed abc. BLOCKED: ..."). A marker
+// inside a sentence, in backticks, after "e.g." and the like, or after a bare ")" is not one. The run guard, the
+// compaction note and the status line all read rows with this, so they agree.
+const NOTE_AT_START = /^\s+(?:[-*]\s+)?(BLOCKED|IMPOSSIBLE):/u;
+const NOTE_AFTER_SENTENCE = /^\s+\S.*?(?<!\b(?:e\.g|i\.e|etc|cf|vs))(?:[.;!?]|\.\))\s+(BLOCKED|IMPOSSIBLE):/u;
+
+/** `{ kind, reason }` when `line` is a BLOCKED or IMPOSSIBLE body line, else null. The reason keeps its code spans. */
+export function rowNote(line) {
+  // The visible text drops inline code; `at` maps each visible character back to the line.
+  let visible = '';
+  const at = [];
+  for (const piece of String(line).matchAll(/`[^`]*`|[^`]+|`/gu)) {
+    if (piece[0].length > 1 && piece[0].startsWith('`')) continue;
+    for (let index = 0; index < piece[0].length; index += 1) at.push(piece.index + index);
+    visible += piece[0];
+  }
+  const match = NOTE_AT_START.exec(visible) ?? NOTE_AFTER_SENTENCE.exec(visible);
+  if (!match) return null;
+  // The character after the marker's colon, in the line itself.
+  return { kind: match[1], reason: String(line).slice(at[match.index + match[0].length - 1] + 1).trim() };
+}
+
 // The end of a long test log carries its summary.
 const RESULT_TAIL_CHARACTERS = 64 * 1024;
 

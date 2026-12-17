@@ -899,3 +899,52 @@ test('probe: git helper transports, IFS-split programs and ssh destinations do n
     assert.equal(guard(fx, command).allow, true, command);
   }
 });
+
+// hotfix: a fresh checkout (a worktree the run made) gives tracked files a new time. A file whose exact bytes were
+// stored as a git object before the run started is the project's own text, not a script this run wrote. The check reads
+// the object store and runs no git, so git metadata the run can shape (pathspec names, committer dates, index flags)
+// never vouches for a script.
+const gitAs = (root, args, env = {}) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: root, env: { ...process.env, ...env }, stdio: 'ignore' });
+
+test('a file whose bytes git stored before the run is not a script this run wrote', (t) => {
+  const seed = (root) => {
+    writeFileSync(join(root, 'tools.py'), SPAWN_PY);
+    writeFileSync(join(root, 'edited.py'), SPAWN_PY);
+  };
+  // Ask mode has no snapshot, so only the stored-before-run reading can tell a re-touched file from a written one.
+  const fx = project(t, { ask: true, startOffsetMs: 150, before: seed });
+  const later = new Date(Date.now() + 5000);
+  utimesSync(join(fx.root, 'tools.py'), later, later);
+  assert.equal(guard(fx, 'python3 tools.py').allow, true, 'tracked and unchanged, re-touched');
+  put(fx, 'edited.py', `${SPAWN_PY}# changed in the run\n`);
+  put(fx, 'fresh.py', `${SPAWN_PY}# new in the run\n`);
+  assert.equal(guard(fx, 'python3 edited.py').allow, false, 'changed after the run started');
+  assert.equal(guard(fx, 'python3 fresh.py').allow, false, 'untracked');
+  // The run start lies 150 ms ahead; the run's own commit comes after it.
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+  gitAs(fx.root, ['add', 'fresh.py']);
+  gitAs(fx.root, ['commit', '-q', '-m', 'run commit'], { GIT_COMMITTER_DATE: '2020-01-01T00:00:00Z', GIT_AUTHOR_DATE: '2020-01-01T00:00:00Z' });
+  assert.equal(guard(fx, 'python3 fresh.py').allow, false, 'committed by the run itself, with an old committer date');
+  // Zero-touch: a worktree checked out during the run is not in the start snapshot, but its bytes are stored.
+  const zero = project(t, { startOffsetMs: 150, before: seed });
+  gitAs(zero.root, ['worktree', 'add', '-q', '-b', 'wt-branch', join(zero.root, 'wt')]);
+  assert.equal(guard(zero, 'python3 wt/tools.py').allow, true, 'a fresh worktree of a stored file');
+  writeFileSync(join(zero.root, 'wt', 'edited.py'), `${SPAWN_PY}# changed\n`);
+  assert.equal(guard(zero, 'python3 wt/edited.py').allow, false, 'an edit in the fresh worktree');
+});
+
+test('git metadata the run can shape never vouches for a script', (t) => {
+  const seed = (root) => {
+    writeFileSync(join(root, 'tool.py'), 'print(1)\n');
+    writeFileSync(join(root, 'hidden.py'), 'print(1)\n');
+  };
+  const fx = project(t, { ask: true, startOffsetMs: 150, before: seed });
+  // A name git would read as pathspec magic, pointing at the clean top-level tool.py.
+  mkdirSync(join(fx.root, 'sub'), { recursive: true });
+  put(fx, 'sub/:(top)tool.py', SPAWN_PY);
+  assert.equal(guard(fx, "python3 'sub/:(top)tool.py'").allow, false, 'pathspec magic name');
+  // An edit hidden from git status.
+  gitAs(fx.root, ['update-index', '--assume-unchanged', 'hidden.py']);
+  put(fx, 'hidden.py', SPAWN_PY);
+  assert.equal(guard(fx, 'python3 hidden.py').allow, false, 'assume-unchanged edit');
+});

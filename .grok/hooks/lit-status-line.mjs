@@ -12,7 +12,7 @@ import { MAX_LINE_CHARACTERS, ROLES, bandOf, brandStop, cellWidth, clipCells, cl
 import { blend, paintSunset } from './lit-sunset.mjs';
 import { readHudRecordForCwd, rememberedIconFont, writeContextRecord } from './litgrok-hud-state.mjs';
 import { readOtherSessions } from './session-rows.mjs';
-import { STAGES, readWorkflowState } from './workflow-stage.mjs';
+import { STAGES, readWorkflowState, rowNote } from './workflow-stage.mjs';
 
 const MAX_INPUT_BYTES = 64 * 1024;
 // Truecolor only: the 🔥 LIT chip runs from orange to pink, the current-stage chip from violet to the accent, and
@@ -280,7 +280,7 @@ export function planWait(text, parked, steps) {
   for (const line of String(text).split('\n')) {
     const row = /^- \[([ x])\] /u.exec(line);
     if (row) rows.push({ done: row[1] === 'x', blocked: false });
-    else if (/^\s+BLOCKED:/u.test(line) && rows.length > 0) rows.at(-1).blocked = true;
+    else if (rows.length > 0 && rowNote(line)) rows.at(-1).blocked = true;
   }
   const open = rows.filter((row) => !row.done);
   return { parked, open: open.length, blocked: open.filter((row) => row.blocked).length, runnable: Array.isArray(steps) ? steps.filter((step) => step && !step.hold).length : 0 };

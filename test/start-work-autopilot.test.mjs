@@ -10,7 +10,9 @@ import { GOAL_SELF_END, compileCondition } from '../.grok/skills/lit-plan/script
 import { proposeGoal } from '../.grok/skills/lit-plan/scripts/goal-propose.mjs';
 import { classifyCommand, isOutward, protectedHomes } from '../.grok/hooks/start-work-shell.mjs';
 import { pinAskMode } from './support/ask-mode.mjs';
-import { CONTEXT_CAP, GUARD_STOPPED, INBOX_ROWS, capContext, checkArgv, checkCap, codeSpan, groupRun, laneState, readRun, replayBudget, snapshotDigest, statePath, writeRun } from '../.grok/hooks/start-work-run.mjs';
+import { CONTEXT_CAP, GUARD_STOPPED, INBOX_ROWS, capContext, checkArgv, checkCap, codeSpan, groupRun, laneState, readPlan, readRun, replayBudget, snapshotDigest, statePath, writeRun } from '../.grok/hooks/start-work-run.mjs';
+import { planProgress } from '../.grok/hooks/plan-progress.mjs';
+import { planWait } from '../.grok/hooks/lit-status-line.mjs';
 
 // The start-work autopilot against the port-neutral scenario list (S-* ids): every case drives the shipped hook
 // scripts as Grok Build would (stdin event, GROK_* environment), in a throwaway project and HOME.
@@ -2290,4 +2292,56 @@ test('hygiene: a failed step stops only the later steps parked by the same promp
   assert.match(first, /`git ta[g] v1` \(failed: exit 128/u, 'every failed step is named');
   assert.match(first, /`git ta[g] v3` \(not reached/u);
   assert.deepEqual(run(fx).parked.map((step) => step.command).sort(), [`${GIT_TAG} v1`, `${GIT_TAG} v2`, `${GIT_TAG} v3`]);
+});
+
+// ---- hotfix: git add <folder> on the charter branch, and a marker after a finished sentence ----------------
+
+test('hotfix: git add <folder> on the charter branch runs; a folder holding a credential file does not', (t) => {
+  const fx = charterProject(t);
+  mkdirSync(join(fx.root, 'src', 'sub'), { recursive: true });
+  writeFileSync(join(fx.root, 'src', 'sub', 'b.mjs'), 'export const b = 2;\n');
+  for (const command of ['git add src', 'git add src/sub src/a.mjs', 'cd src && git add sub && git commit -m "add sub"']) {
+    const result = shell(fx, command);
+    assert.equal(result.status, 0, `${command}: ${result.stdout}`);
+  }
+  assert.equal(run(fx).parked.length, 0);
+  for (const name of ['.npmrc', '.netrc', 'credentials.json', 'server.key', 'x.p12', '.git-credentials', '.env']) {
+    const folder = `d-${name.replace(/\W/gu, '')}`;
+    mkdirSync(join(fx.root, folder), { recursive: true });
+    writeFileSync(join(fx.root, folder, 'ok.mjs'), 'export {};\n');
+    writeFileSync(join(fx.root, folder, name), 'secret\n');
+    const result = shell(fx, `git add ${folder}`);
+    assert.equal(result.status, 2, `${name}: ${result.stdout}`);
+    assert.match(result.json?.reason ?? '', /secret|credential/iu, name);
+  }
+});
+
+test('hotfix: listing a folder for git add runs no filter from the repository config', (t) => {
+  const fx = charterProject(t);
+  const marker = join(fx.root, 'FILTER_RAN');
+  spawnSync('git', ['config', 'filter.f.clean', `touch '${marker}'; cat`], { cwd: fx.root });
+  spawnSync('git', ['config', 'filter.f.smudge', 'cat'], { cwd: fx.root });
+  writeFileSync(join(fx.root, '.gitattributes'), '* filter=f\n');
+  mkdirSync(join(fx.root, 'lib'), { recursive: true });
+  writeFileSync(join(fx.root, 'lib', 'x.mjs'), 'export const x = 1;\n');
+  shell(fx, 'git add lib');
+  assert.equal(existsSync(marker), false, 'the guard ran a clean filter');
+});
+
+test('hotfix: a BLOCKED or IMPOSSIBLE marker after a finished sentence marks the row in the run, the compaction note and the HUD', (t) => {
+  const fx = project(t);
+  const marks = ['Committed 4e2775b. BLOCKED: waiting on the key', '- BLOCKED: waiting on the key', '* IMPOSSIBLE: no such API', 'Tried twice; IMPOSSIBLE: no such API',
+    'Checked (see log.) BLOCKED: needs the token', 'Ran `npm test`. BLOCKED: waiting on the key'];
+  const plain = ['If it fails, write BLOCKED: the reason', 'Failure branch: BLOCKED: the reason', 'Write a `BLOCKED:` line when stuck', 'Write a line, e.g. BLOCKED: the reason',
+    'Use a marker, i.e. BLOCKED: x', 'And so on, etc. BLOCKED: x', 'See the guide, cf. BLOCKED: x', 'Old vs. BLOCKED: x', '(notes) IMPOSSIBLE: x'];
+  const plan = join(fx.root, 'plans', 'p.md');
+  for (const [note, expected] of [...marks.map((note) => [note, true]), ...plain.map((note) => [note, false])]) {
+    writePlan(fx.root, ['First row', 'Second row'], { notes: { 1: note } });
+    const row = readPlan(fx.root, 'plans/p.md').rows[0];
+    assert.equal(Boolean(row.blocked || row.impossible), expected, `run: ${note}`);
+    assert.equal(planProgress(fx.root, 'plans/p.md', { waiting: true }).blocked.length, expected ? 1 : 0, `compaction note: ${note}`);
+    assert.equal(planWait(readFileSync(plan, 'utf8'), 0, []).blocked, expected ? 1 : 0, `HUD: ${note}`);
+  }
+  writePlan(fx.root, ['First row'], { notes: { 1: 'Committed abc. BLOCKED: run `npm login` first' } });
+  assert.equal(readPlan(fx.root, 'plans/p.md').rows[0].blocked, 'run `npm login` first', 'the reason keeps its code span');
 });

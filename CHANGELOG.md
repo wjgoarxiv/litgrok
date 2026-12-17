@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2 — 2026-12-18
+
+- A `start-work` run no longer treats a tracked script as written by the run when git already held its exact text before the run began, so a worktree checked out during a run no longer blocks its own scripts. An edited or untracked script is still stopped.
+- `git add <folder>` on the charter branch is now checked file by file, and it is refused when the folder holds a credential file.
+- A `BLOCKED:` or `IMPOSSIBLE:` note after a finished sentence, or after `- `, under a plan row now marks the row in the run, the HUD and the compaction note.
+
 ## 1.1.1 — 2026-12-17
 
 - With `lit-handoff auto on <N>`, the HUD's ctx percent and gauge now follow your handoff percent: yellow from N-10 and red from N, on the card, the one-line row and the light-background figures line. With automatic handoff off, the 70% and 90% bands stay as before. The `⚠ ctx` warning text and the handoff badge are unchanged.
