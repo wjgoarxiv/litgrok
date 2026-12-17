@@ -2,9 +2,10 @@
 
 // No completion-summary field is documented, so this records only the documented turn-end event and identity.
 import { appendSessionRecord, readLedgerRecords, recordPassiveEvent } from './record-passive-event.mjs';
-import { PLAN_GATE_SIGNAL, evaluatePlanGate } from './plan-gate.mjs';
+import { PLAN_GATE_SIGNAL, evaluatePlanGate, evaluateQualityGates } from './plan-gate.mjs';
 import { evaluateAutoHandoff } from './auto-handoff-gate.mjs';
 import { GOAL_SIGNAL, LOOP_SIGNAL, START_SIGNAL, closeGoalOwner, goalTurnEnd } from './lit-goal.mjs';
+import { litgoalTurnEnd } from './lit-loop-goal.mjs';
 import { planProgress } from './plan-progress.mjs';
 import { RUN_SIGNAL, activeRun, capContext, driveTurnEnd } from './start-work-run.mjs';
 import { SKILL_PLAN_SIGNAL, skillPlanTurnEnd } from './skill-plan.mjs';
@@ -13,6 +14,8 @@ import { readWorkflowState, updateWorkflowState, workflowStatePath } from './wor
 const observed = await recordPassiveEvent('Stop');
 if (observed) {
   let held = false;
+// A stop that closed the start-work run holds the turn only to relay its closing line; the workflow row still ends.
+let runClosed = false;
   // Plan gate: a planning turn must persist plans/<slug>.md; evaluated after the ledger record so a block is counted.
   let gate;
   try {
@@ -99,6 +102,8 @@ if (observed) {
         });
         if (drive.decision !== 'none') appendSessionRecord(observed.ledgerFile, observed.record, { signal: drive.block ? RUN_SIGNAL : 'start-work-quiet', decision: drive.decision });
         if (drive.decision === 'done') closeGoalOwner({ workspaceRoot: observed.environment.realWorkspaceRoot, sessionId: observed.environment.sessionId, why: 'start-work run complete' });
+        if (drive.decision === 'done' || drive.decision === 'ended') runClosed = true;
+        if (drive.decision === 'ended') closeGoalOwner({ workspaceRoot: observed.environment.realWorkspaceRoot, sessionId: observed.environment.sessionId, why: 'start-work run ended' });
         if (drive.block) {
           held = true;
           process.stdout.write(`${JSON.stringify({ decision: 'block', reason: capContext(drive.reason) })}\n`);
@@ -108,11 +113,44 @@ if (observed) {
       }
     }
   }
+  // The litgoal autoloop (lit-loop-goal.mjs): while a ledger goal of this session is open, capped at 8 holds or 30 min.
+  if (!held && observed.ledgerFile) {
+    try {
+      const loop = litgoalTurnEnd({ root: observed.environment.realWorkspaceRoot, sessionId: observed.environment.sessionId });
+      if (loop.warning) process.stderr.write(`${loop.warning}\n`);
+      if (loop.block) {
+        held = true;
+        appendSessionRecord(observed.ledgerFile, observed.record, { signal: 'litgoal-autoloop' });
+        process.stdout.write(`${JSON.stringify({ decision: 'block', reason: loop.reason })}\n`);
+      }
+    } catch (error) {
+      process.stderr.write(`LitGrok litgoal: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+  }
+  // The quality gates (receipt, verify reminder, interface probe): last, only when nothing above held the turn.
+  if (!held && observed.ledgerFile) {
+    try {
+      const gate = evaluateQualityGates({
+        event: observed.event,
+        records: readLedgerRecords(observed.ledgerFile, observed.environment.sessionId),
+        workspaceRoot: observed.environment.realWorkspaceRoot,
+        runActive: activeRun(observed.environment.realWorkspaceRoot, observed.environment.sessionId) !== null,
+      });
+      for (const signal of gate.signals ?? []) appendSessionRecord(observed.ledgerFile, observed.record, { signal });
+      if (gate.warning) process.stderr.write(`${gate.warning}\n`);
+      if (gate.block) {
+        held = true;
+        process.stdout.write(`${JSON.stringify({ decision: 'block', reason: gate.reason })}\n`);
+      }
+    } catch (error) {
+      process.stderr.write(`LitGrok quality gate: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+  }
   // The workflow row: a stop that ends the turn closes the current stage, a held one keeps it open.
   if (observed.ledgerFile) {
     try {
       updateWorkflowState(observed.ledgerFile, observed.environment.sessionId, {
-        ended: !held,
+        ended: !held || runClosed,
         plan: planProgress(observed.environment.realWorkspaceRoot, readWorkflowState(workflowStatePath(observed.ledgerFile), observed.environment.sessionId)?.planPath),
       });
     } catch (error) {

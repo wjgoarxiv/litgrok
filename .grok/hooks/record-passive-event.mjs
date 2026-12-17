@@ -501,6 +501,8 @@ export async function recordPassiveEvent(expectedEvent) {
     if (expectedEvent === 'Stop') record.signal = 'turn-ended';
     // A Stop that names a subagent type ends that subagent, not the main turn; only the mark is kept, never the type.
     if (expectedEvent === 'Stop' && event.subagentType !== undefined) record.subagent = true;
+    // A helper's compaction is kept apart the same way, so the automatic-handoff resume counts only the main one.
+    if ((expectedEvent === 'PreCompact' || expectedEvent === 'PostCompact') && (event.subagentType !== undefined || event.agentId !== undefined)) record.subagent = true;
     if (ledgerFile !== null) {
       appendRecord(ledgerFile, record);
       await noteWorkflow(ledgerFile, environment, expectedEvent, record, entry?.entry, selected, planPathFromPrompt(visiblePrompt));

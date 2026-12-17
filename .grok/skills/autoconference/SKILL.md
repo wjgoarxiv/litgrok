@@ -1,6 +1,6 @@
 ---
 name: autoconference
-description: Convene bounded, independent subagent lanes for evidence-based deliberation, rebuttal, and synthesis.
+description: Convene independent subagent lanes to deliberate, rebut and synthesize with evidence.
 user-invocable: true
 argument-hint: "<mode> <topic>"
 ---

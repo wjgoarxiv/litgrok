@@ -11,7 +11,7 @@
 // `Goal: /goal <condition>` under it, or, when no goal can be set, `Approve plan and start work? (yes / no)`
 // followed by `No goal set: <reason>`.
 // A plan it cannot offer at all (outside plans/, unreadable, goal: never) gets only `No goal set: <reason>`.
-// A question is followed by its answer guide (`goalGuide`), which the model shows under the line.
+// Its answer guide (`goalGuide`) follows; the model shows it under the line.
 // It never starts work or arms a goal; only the user's exact `yes` (work only) or `yes goal` (work and goal),
 // read by the prompt hook, does.
 
@@ -25,7 +25,7 @@ const noFollow = constants.O_NOFOLLOW ?? 0;
 
 // The goal state goes under the folder the script starts in. A skill folder LitGrok installed (`~/.grok/skills/<id>`
 // or a project's `.grok/skills/<id>`) or its npm package folder must stay clean, since the installer stops on a file
-// it did not ship. Same rule as `insideInstallFolder` in lit-adhd's project-state-root.mjs; a skill script ships alone.
+// it did not ship. Same rule as `insideInstallFolder` in lit-adhd's project-state-root.mjs.
 function insideInstallFolder(candidate) {
   const resolved = resolve(candidate);
   let real = resolved;
@@ -99,7 +99,7 @@ export function proposeGoal({ cwd, planArg, now = Date.now(), timeoutMs, run } =
   return { line, guide: goal.ok ? goalGuide('plan', goal.condition) : goalGuide('start'), consent };
 }
 
-// The goal half of the question: a condition that is lint-clean and false right now, or the reason there is none.
+// The goal half: a lint-clean condition that is false right now, or the reason there is none.
 function goalFor({ cwd, plan, planText, timeoutMs, run }) {
   const done = parseDoneWhen(planText);
   if (!done.ok) return { ok: false, reason: done.reason };
@@ -107,6 +107,8 @@ function goalFor({ cwd, plan, planText, timeoutMs, run }) {
   if (!built.ok) return { ok: false, reason: built.reason };
   const lint = lintCondition(built.condition, done.check);
   if (!lint.ok) return { ok: false, reason: lint.reasons.join('; ') };
+  const script = /^node (?!-)(\S+)/u.exec(done.check)?.[1];
+  if (script && relative(cwd, resolve(cwd, script)).startsWith('..')) return { ok: false, reason: 'the check script is outside the project' };
   const dry = falsify({ cwd, plan, planText, check: done.check, ...(timeoutMs ? { timeoutMs } : {}), ...(run ? { run } : {}) });
   if (!dry.ok) return { ok: false, reason: dry.reason };
   return { ok: true, condition: built.condition, id: built.id, check: done.check };

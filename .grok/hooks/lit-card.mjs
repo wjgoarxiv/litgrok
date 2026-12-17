@@ -5,7 +5,7 @@
 
 import { MIN_CARD_CELLS } from './lit-caps.mjs';
 import { rewindCellRgb } from './lit-mark.mjs';
-import { MAX_LINE_CHARACTERS, ROLES, bandOf, cellWidth, clipCells, clock, layoutLine, segment, sgr, width } from './lit-layout.mjs';
+import { BRAND_STOPS, MAX_LINE_CHARACTERS, ROLES, bandOf, cellWidth, clipCells, clock, layoutLine, segment, sgr, toneInk, width } from './lit-layout.mjs';
 import { blend, paintSunset } from './lit-sunset.mjs';
 
 const RESET = '\u001b[0m';
@@ -34,15 +34,23 @@ function fade(stops, share) {
   return blend(stops[Math.floor(at)], stops[Math.floor(at) + 1], at % 1);
 }
 
-/** A pill: the text on a gradient between two caps, or between two filled cells where caps are not drawn. */
-export function pill(text, stops, round, colourAt = null) {
+/**
+ * A pill: the text on a gradient between two caps, or between two filled cells where caps are not drawn. The text is
+ * dark ink, or with `inkOf` each step's own ink for its background (the brand pill's tone-on-tone letters).
+ */
+export function pill(text, stops, round, colourAt = null, inkOf = null) {
   const cells = [...(round ? text : ` ${text} `)];
   const last = PILL_STEPS - 1;
   const step = (index) => Math.min(last, Math.floor((index / cells.length) * PILL_STEPS));
   const colour = (at) => (colourAt ? colourAt(at, PILL_STEPS) : fade(stops, at / last));
+  // A step whose cells are all blank keeps the ink before it: Grok cuts a line at 1024 characters, escapes included.
+  const lettered = (at) => cells.some((cell, index) => step(index) === at && cell.trim() !== '');
   const body = cells.map((cell, index) => {
     if (index > 0 && step(index) === step(index - 1)) return cell;
-    return `${index === 0 ? `\u001b[1;38;2;${ROLES.ink.join(';')};48;2;${colour(0).join(';')}m` : sgr(colour(step(index)), 24, true)}${cell}`;
+    const back = colour(step(index));
+    if (index === 0) return `\u001b[1;38;2;${(inkOf ? inkOf(back) : ROLES.ink).join(';')};48;2;${back.join(';')}m${cell}`;
+    if (!inkOf || !lettered(step(index))) return `${sgr(back, 24, true)}${cell}`;
+    return `\u001b[38;2;${inkOf(back).join(';')};48;2;${back.join(';')}m${cell}`;
   }).join('');
   const cap = (glyph, at) => (round ? `\u001b[38;2;${colour(at).join(';')}m${glyph}${RESET}` : '');
   return `${cap('\ue0b6', 0)}${body}${RESET}${cap('\ue0b4', last)}`;
@@ -83,9 +91,9 @@ export function gauge(percent, cells, colour, round) {
 
 const pillSegment = (text, stops, round, options = {}) => {
   const inside = (value) => value.slice(1, -1);
-  const { colourAt = null, before = '', ...rest } = options;
+  const { colourAt = null, inkOf = null, before = '', ...rest } = options;
   const build = (value) => `${before} ${value} `;
-  return segment(build(text), (value) => `${dim(before)}${pill(inside(value.slice(before.length)), stops, round, colourAt)}`, {
+  return segment(build(text), (value) => `${dim(before)}${pill(inside(value.slice(before.length)), stops, round, colourAt, inkOf)}`, {
     ...rest, minCells: width(build('')) + 1, shrink: (cells) => build(clipCells(text, Math.max(1, cells - width(build(''))))),
   });
 };
@@ -196,7 +204,11 @@ function bottomSegments({ figures, round, glyphs }) {
   left.push(segment(`${model}${tail}`, (text) => `${white(text.slice(0, text.length - tail.length))}${dim(tail)}`, {
     drop: 0.5, clip: 2, minCells: width(tail) + 1, shrink: (cells) => `${clipCells(model, Math.max(1, cells - width(tail)), glyphs.ellipsis)}${tail}`,
   }));
-  if (handoff) left.push(segment(`handoff@${handoff}%`, (text) => `${dim('handoff@')}${white(text.slice('handoff@'.length))}`, { drop: 4 }));
+  if (handoff === 'warn') left.push(segment('handoff ⚠', (text) => fg(text, ROLES.yellow, true), { drop: 4 }));
+  else if (handoff) left.push(segment(`handoff@${handoff}%`, (text) => `${dim('handoff@')}${white(text.slice('handoff@'.length))}`, { drop: 4 }));
+  for (const extra of [figures.restart, figures.quiet && `${figures.quiet} · wake it?`]) {
+    if (extra) left.push(segment(extra, (text) => dim(text), { drop: 6 }));
+  }
   if (cost) left.push(segment(cost, (text) => white(text), { drop: 3 }));
   if (branch) left.push(segment(`${glyphs.git}${branch}`, (text) => `${dim(text.slice(0, glyphs.git.length))}${fg(text.slice(glyphs.git.length), ROLES.accent)}`, { drop: 5 }));
   return left;
@@ -258,7 +270,7 @@ function sessionSegment({ name, phase, failed, glyphs }) {
  * blank lines under it tell the next run whether the terminal has grown.
  */
 export function cardLines(card) {
-  const { glyphs, round, phase, activity, workflow, live, looks, discipline, warning, others, figures, notice, now, motion, running, version, shownLines, spinner, toolName } = card;
+  const { glyphs, round, phase, activity, workflow, live, looks, discipline, warning, others, figures, notice, now, motion, running, shownLines, spinner, toolName } = card;
   const W = Math.min(MAX_CARD_CELLS, card.maxCells);
   if (W < MIN_CARD_CELLS) return null;
   const ellipsis = glyphs.ellipsis;
@@ -280,7 +292,10 @@ export function cardLines(card) {
   const crumb = discipline ?? (workflow?.stage ? 'workflow' : phase.phase === 'running' ? 'session' : 'ready');
   const name = rewind ? `✺ REWIND ${crumb}` : clipCells(crumb, 32, ellipsis);
   const bright = tone === 'turn' ? AMBER : running ? ROLES.accent : WHITE;
-  const title = [pillSegment(label, [FLAME, ROLES.pink], round), segment(name, rewind ? rainbow : (text) => fg(text, bright, true), { clip: 0.5, minCells: 2 })];
+  // The brand: 🔥 LIT on the Tokyo Night stops, each letter in its own step's hue. The card shows no version. The
+  // rewind look's rainbow title leaves no room in Grok's 1024 characters for the per-step inks, so there the letters
+  // are the dark ink, which reads at 7:1 or better on every stop.
+  const title = [pillSegment(label, BRAND_STOPS, round, { inkOf: rewind ? null : toneInk }), segment(name, rewind ? rainbow : (text) => fg(text, bright, true), { clip: 0.5, minCells: 2 })];
   if (phase.timer) title.push(segment(phase.timer, dim, { drop: 4, lead: ' ', leadPainted: ' ' }));
   const status = [];
   if (activity && phase.phase !== 'idle' && activity.tools > 0) status.push(segment(glyphs.tools(activity.tools), dim, { drop: 6 }));
@@ -290,9 +305,10 @@ export function cardLines(card) {
     status.push(segment(`${dots} ${glyphs.agents(activity.agents)}`, (text) => `${fg(dots, ROLES.green)}${white(text.slice(dots.length))}`, { drop: 3 }));
   }
   if (warning && !looks.waiting) status.push(segment(`${glyphs.warn} ${warning[1]}`, (text) => fg(text, AMBER, true), { drop: 1 }));
+  if (looks.finish) status.push(segment(looks.finish, (text) => fg(text, ROLES.pink, true), { drop: 1 }));
   status.push(stateWord({ looks, phase, activity, workflow, glyphs, rainbow }));
   const top = edgeLine({ ...base, open: '╭', close: '╮', left: title, right: status });
-  const bottom = edgeLine({ ...base, open: '╰', close: '╯', left: bottomSegments({ figures, round, glyphs }), right: version ? [segment(`v${version}`, dim, { drop: 7 })] : [] });
+  const bottom = edgeLine({ ...base, open: '╰', close: '╯', left: bottomSegments({ figures, round, glyphs }), right: [] });
 
   const flight = live ? [segment(`${spinner} ${toolName} · ${clock(now - live.startedAt)}`, (text) => (
     `${fg(spinner, ROLES.accent, true)} ${white(toolName, true)}${dim(text.slice(`${spinner} ${toolName}`.length))}`), { drop: 1 })] : [];

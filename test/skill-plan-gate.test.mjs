@@ -310,8 +310,37 @@ const ledgerRecords = (fx) => {
     : [];
 };
 
+// Grok Build's plugin registry as `grok plugin install` leaves it: one repo per installed extension plugin.
+function installExtension(fx, id) {
+  const store = join(fx.home, '.grok', 'installed-plugins');
+  mkdirSync(store, { recursive: true });
+  const path = join(store, `${id}-0000abcd`);
+  const registry = { version: 1, repos: { [`${id}-0000abcd`]: { kind: { type: 'Local', source_path: `/shelf/variants/litgrok/${id}` }, path, plugins: { [id]: { version: '0.1.0' } } } } };
+  writeFileSync(join(store, 'registry.json'), JSON.stringify(registry));
+}
+
+test('QUIET-NO-LIT a prompt without lit offers no extension skill that is not installed, and says nothing at all', (t) => {
+  const fx = project(t);
+  prompt(fx, 'draw a flowchart of the login steps and save it as login.mmd');
+  const first = pre(fx);
+  assert.doesNotMatch(first.stdout, /skill suggestion/iu, 'an extension that is not installed is not advertised');
+  assert.doesNotMatch(first.stdout, /extensions install/u, 'no install line without lit');
+  assert.equal(first.stdout, '', 'nothing is left to offer, so the call carries no context');
+  assert.equal(ledgerRecords(fx).filter((record) => record.signal === 'skill-suggest').length, 0);
+  assert.equal(existsSync(planFile(fx)), false, 'no offer is written');
+});
+
+test('QUIET-NO-LIT a lit prompt still plans a moved skill that is not installed', (t) => {
+  const fx = project(t);
+  prompt(fx, 'lit draw a flowchart of the login steps');
+  const planned = pre(fx).json?.hookSpecificOutput?.additionalContext ?? '';
+  assert.match(planned, /Skill plan: 1 litwork \(lead\) → 2 lit-diagram-drawer/u);
+  assert.match(planned, /lit-diagram-drawer:lit-diagram-drawer/u);
+});
+
 test('D-O a prompt without lit that matches a rule gets one suggestion on the first tool call, with none, and one ledger record', (t) => {
   const fx = project(t);
+  installExtension(fx, 'lit-diagram-drawer');
   const sent = prompt(fx, 'draw a flowchart of the login steps and save it as login.mmd');
   assert.equal(sent.stdout, '', 'the prompt hook prints nothing, the host would drop it');
   const first = pre(fx);
@@ -320,6 +349,7 @@ test('D-O a prompt without lit that matches a rule gets one suggestion on the fi
   assert.match(context, /lit-diagram-drawer/u);
   assert.match(context, /\bnone\b/u, 'the model may decline');
   assert.match(context, /lit-diagram-drawer:lit-diagram-drawer/u, 'a moved skill is named as its extension skill');
+  assert.doesNotMatch(context, /extensions install/u, 'an installed extension needs no install line');
   assert.doesNotMatch(pre(fx).stdout, /skill suggestion/iu, 'the offer comes once a turn');
   const records = ledgerRecords(fx).filter((record) => record.signal === 'skill-suggest');
   assert.equal(records.length, 1, 'one record of the offer');
@@ -366,6 +396,7 @@ test('D-O the skill-suggest record is not a tool call: the status line still sho
   pre(control, 'inspect_widget', {});
   assert.match(status(control), /inspect_widget/u, 'the harness shows a tool in flight');
   const fx = project(t);
+  installExtension(fx, 'lit-diagram-drawer');
   prompt(fx, 'lit rename the helper in notes.md');
   prompt(fx, 'draw a flowchart of the login steps and save it as login.mmd');
   pre(fx, 'inspect_widget', {});
@@ -396,4 +427,22 @@ test('D-O the suggestion rules keep recall at 0.85 or more and near-miss false p
   assert.ok(falsePositives.length / nearMisses.length <= 0.10, `near misses offered: ${falsePositives.join(' | ')}`);
   assert.deepEqual(offered('lit draw a flowchart of the login steps'), [], 'a lit prompt is planned, never offered');
   assert.deepEqual(offered('lit-plan draw a flowchart of the login steps'), []);
+});
+
+test('a planned skill whose extension is not installed gets its install line and a skip, never a load order', (t) => {
+  const fx = project(t);
+  prompt(fx, PROMPT);
+  const note = pre(fx).json.hookSpecificOutput.additionalContext;
+  assert.match(note, /Not installed here: .*lit-pptx.*install line.*SKIP <id>: not installed/u);
+  post(fx, join(SKILLS, 'litwork', 'SKILL.md'));
+  const reason = stop(fx).json.reason;
+  assert.match(reason, /lit-pptx \(not installed here: give the user the install line from its note and write `SKIP lit-pptx: not installed`\)/u);
+  assert.doesNotMatch(reason, /from its installed extension/u);
+
+  const installed = project(t);
+  mkdirSync(join(installed.home, '.grok', 'installed-plugins'), { recursive: true });
+  writeFileSync(join(installed.home, '.grok', 'installed-plugins', 'registry.json'), JSON.stringify({ repos: { r: { plugins: { 'lit-pptx': {}, 'lit-scientific-visualization': {} } } } }));
+  prompt(installed, PROMPT);
+  assert.doesNotMatch(pre(installed).json.hookSpecificOutput.additionalContext, /Not installed here/u);
+  assert.match(stop(installed).json.reason, /lit-pptx \(as `lit-pptx:lit-pptx` from its installed extension/u);
 });

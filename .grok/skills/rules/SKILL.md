@@ -1,6 +1,6 @@
 ---
 name: rules
-description: Inspect and explain the project guidance an agent host loads (AGENTS-family files, Grok Build rules), its precedence, trust state, and project-config boundary.
+description: Explain the project guidance a host loads (AGENTS files, Grok Build rules) and its precedence.
 user-invocable: true
 ---
 

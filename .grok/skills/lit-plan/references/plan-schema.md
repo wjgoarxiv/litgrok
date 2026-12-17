@@ -40,7 +40,7 @@ Each step owns one outcome. `paths` must be precise enough to prevent sibling or
 
 The top-level `verification` separates fast feedback, full product gates, and the real host surface the user touches. Do not treat a unit test as a substitute for installation, pack, rendering, or runtime evidence when the plan changes those paths.
 
-`approval_state` is authoritative for execution. `draft` cannot be executed. `approved` permits only the recorded scope. `superseded` points to a newer plan. `blocked` names the missing authority or external state.
+`approval_state` is authoritative for execution. `draft` waits for the user: a typed `start-work` or `yes` approves it. `approved` permits only the recorded scope. `superseded` points to a newer plan. `blocked` names the missing authority or external state.
 
 ## Invariants
 

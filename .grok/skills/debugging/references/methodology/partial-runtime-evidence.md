@@ -214,8 +214,8 @@ If you're stuck debugging, do the Triple. If you have a deliverable and need it 
 
 ```bash
 # Proxy artifacts
-pkill -f mitmproxy 2>/dev/null
-rm -f ~/.mitmproxy/cache_* 2>/dev/null
+kill <PID>   # each PID the journal lists as started here; killing by name would end other sessions too
+# ~/.mitmproxy/cache_*: remove only files the journal lists
 
 # Debug log files
 rm -f /tmp/trace.log /tmp/*-debug-trace.log

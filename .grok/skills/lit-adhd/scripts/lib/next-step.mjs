@@ -6,12 +6,12 @@
 //   3. other work still running                               -> none, with `wait`
 //   4. this session's own running start-work                  -> continue (`go`)
 //   5. one open plan and nothing else running                 -> start-plan (`go`)
-//      (with several open, the one plan saved in the last 30 minutes wins)
+//      (with several open, the one plan saved in the last 2 hours wins)
 //   6. otherwise                                              -> none
 // `go` re-collects the brief and continues the offered step: no record is written, because the
 // model has no documented way to learn its session id and no hook could hand a record back to it.
 
-const JUST_SAVED_MS = 30 * 60_000;
+const JUST_SAVED_MS = 2 * 60 * 60_000;
 
 // Another live session, or a herdr agent that is working or blocked and is not this pane.
 const busyLanes = (data) => {

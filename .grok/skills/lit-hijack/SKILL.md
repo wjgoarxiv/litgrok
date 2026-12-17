@@ -1,6 +1,6 @@
 ---
 name: lit-hijack
-description: Port the mechanisms of someone else's published know-how (posts, articles, GitHub repos, gists, blog posts, PDFs, video transcripts) into your own skill or system, clean-room, with provenance, a licence gate and parity proof. Use for "hijack this", "port this technique", "find what my skill lacks from these posts", "take over this repo's construction principles".
+description: Hijack a published technique into your own skill with mechanism capture, licence gate, parity proof. 하이재킹.
 user-invocable: true
 argument-hint: "<urls or files> [into <target path or new skill name>]"
 ---

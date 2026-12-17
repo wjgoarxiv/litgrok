@@ -17,15 +17,16 @@ const BUTTON_CELLS = 15;
 const SETTLE_MS = 30;
 const PLAIN_TERMS = /^(?:ansi|cygwin|linux|rxvt|screen|vt\d+|xterm)$/u;
 
-// [r, g, b, 16-colour foreground code]
-const PINK = [255, 45, 149, 95];
-const VIOLET = [180, 140, 255, 94];
-const ACCENT = [255, 99, 55, 91];
-const ORANGE = [255, 143, 60, 93];
-const GREEN = [80, 230, 140, 92];
-const RED = [255, 85, 119, 91];
-const AMBER = [255, 176, 46, 93];
-const INK = [11, 14, 20, 30];
+// [r, g, b, 16-colour foreground code], Tokyo Night: magenta, blue, orange (the frame's accent end and the badge's
+// start), green, red, amber and the dark ink.
+const PINK = [187, 154, 247, 95];
+const VIOLET = [122, 162, 247, 94];
+const ACCENT = [255, 158, 100, 91];
+const ORANGE = [255, 158, 100, 93];
+const GREEN = [158, 206, 106, 92];
+const RED = [247, 118, 142, 91];
+const AMBER = [224, 175, 104, 93];
+const INK = [22, 22, 30, 30];
 const BORDER = Object.freeze([PINK, VIOLET, ACCENT]);
 
 const UNICODE = Object.freeze({

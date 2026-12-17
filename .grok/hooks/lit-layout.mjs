@@ -9,8 +9,56 @@ export const MAX_LINE_CHARACTERS = 1024;
 export const ROLES = {
   accent: [255, 99, 55], dim: [138, 138, 138], empty: [68, 68, 68], rail: [70, 80, 92],
   yellow: [215, 175, 0], red: [215, 95, 95], green: [95, 175, 95], ink: [11, 15, 20], pink: [255, 45, 149],
-  pillInk: [11, 14, 20],
 };
+
+// The family brand pill (the status line's [🔥LIT v…] and the card's 🔥 LIT) runs the Tokyo Night stops from cyan
+// through blue and magenta to red. Each letter takes its own cell's hue, deep enough to read at 4.5:1.
+export const BRAND_STOPS = Object.freeze([[125, 207, 255], [122, 162, 247], [187, 154, 247], [247, 118, 142]]);
+
+/** The brand pill's background at t in 0..1. */
+export function brandStop(t) {
+  const at = Math.max(0, Math.min(1, t)) * (BRAND_STOPS.length - 1);
+  const index = Math.min(BRAND_STOPS.length - 2, Math.floor(at));
+  return BRAND_STOPS[index].map((value, k) => Math.round(value + (BRAND_STOPS[index + 1][k] - value) * (at - index)));
+}
+
+const linear = (value) => {
+  const c = value / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+const luminance = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+/** WCAG 2 contrast between two RGB colours. */
+export function contrast(a, b) {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}
+
+function hueOf([r, g, b]) {
+  const [x, y, z] = [r / 255, g / 255, b / 255];
+  const max = Math.max(x, y, z);
+  const d = max - Math.min(x, y, z);
+  if (d === 0) return 0;
+  const h = max === x ? ((y - z) / d) % 6 : max === y ? (z - x) / d + 2 : (x - y) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+
+function fromHsl(h, s, l) {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return [f(0), f(8), f(4)];
+}
+
+/** Tone-on-tone ink for a pill cell: the cell's hue at saturation 0.95, darkened from `start` until it reads at 4.5:1. */
+export function toneInk(background, start = 0.4) {
+  for (let step = 0; step < 40; step += 1) {
+    const ink = fromHsl(hueOf(background), 0.95, start - step * 0.01);
+    if (contrast(ink, background) >= 4.5) return ink;
+  }
+  return [0, 0, 0];
+}
 const ANSI_16 = [[0, 0, 0], [205, 0, 0], [0, 205, 0], [205, 205, 0], [0, 0, 238], [205, 0, 205], [0, 205, 205], [229, 229, 229],
   [127, 127, 127], [255, 0, 0], [0, 255, 0], [255, 255, 0], [92, 92, 255], [255, 0, 255], [0, 255, 255], [255, 255, 255]];
 export function plainText(value, fallback) {

@@ -224,6 +224,7 @@ const REFERENCE_SETS = new Map([
     'page-format.md',
     'provenance-contract.md',
   ]],
+  ['litgrok', ['lit-route.md', 'reader-contract.md']],
 ]);
 
 const SHARED_ENTRY_REFERENCES = new Map([
@@ -231,6 +232,7 @@ const SHARED_ENTRY_REFERENCES = new Map([
     '../lit-plan/references/plan-schema.md',
     '../lit-plan/references/start-work-handoff-contract.md',
   ]],
+  ['litwork', ['../litgrok/references/lit-route.md']],
 ]);
 
 function source(path) {
@@ -468,4 +470,14 @@ test('wikify references define page format and provenance decisions', () => {
   assert.ok(tableBodyRows(provenance, 'Provenance decision table') >= 8, 'provenance contract needs eight decisions');
   assert.match(provenance, /unknown/i);
   assert.match(provenance, /conflict/i);
+});
+
+test('debugging cleanup never restores a whole file or deletes output it did not make', () => {
+  const directory = join(SKILLS_DIRECTORY, 'debugging');
+  for (const name of readdirSync(directory, { recursive: true }).filter((path) => String(path).endsWith('.md'))) {
+    const text = source(join(directory, String(name)));
+    // A whole-file restore also drops the edits the user had not committed.
+    assert.doesNotMatch(text, /git (?:checkout|restore) (?:<file>|src\/)/u, `${name} restores a whole file`);
+    assert.doesNotMatch(text, /^rm -rf (?:playwright-report|test-results|\/tmp\/_MEI)/mu, `${name} deletes a folder the session may not own`);
+  }
 });

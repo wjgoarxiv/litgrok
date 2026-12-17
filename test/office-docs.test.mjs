@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { ruleWithDetails } from './support/rule-text.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const banned = new Set([
@@ -34,7 +35,7 @@ test('the packed office notes ship and no excluded source file is packed', () =>
 });
 
 test('bare lit report and slides guidance is general and enrolled', () => {
-  const rule = readFileSync(join(root, '.grok/rules/00-litgrok.md'), 'utf8');
+  const rule = ruleWithDetails(join(root, '.grok'));
   const manifest = JSON.parse(readFileSync(join(root, '.grok-plugin/plugin.json'), 'utf8'));
   for (const [skill, words] of [
     ['lit-docx', ['기획서', 'report', 'Word']],

@@ -202,7 +202,7 @@ test('the agent hint takes an empty row of the first card only, and changes no h
 
 test('colour follows the terminal: 24-bit, 256, 16, none with ASCII borders', async () => {
   const shown = async (env) => (await answerOf(['n'], { env })).stdout.raw();
-  assert.match(await shown(ENV), /\u001b\[38;2;255;45;149m[\s\S]*\u001b\[38;2;255;99;55m/u, 'pink runs to LitGrok orange');
+  assert.match(await shown(ENV), /\u001b\[38;2;187;154;247m[\s\S]*\u001b\[38;2;255;158;100m/u, 'the frame runs from Tokyo Night magenta to orange');
   const indexed = await shown({ ...ENV, COLORTERM: '' });
   assert.match(indexed, /\u001b\[38;5;\d+m/u);
   assert.doesNotMatch(indexed, /[34]8;2;/u);
@@ -310,17 +310,17 @@ test('one blank row stands between blocks, values start in column 24, and the pi
   assert.match(screen.join('\n'), /^ {5}litgrok extensions install <skill> --yes$/mu);
 });
 
-test('colours: ink on the pill and the chip, a warning in amber, a stop in red on every side', async () => {
+test('colours (Tokyo Night): ink on the pill and the chip, a warning in amber, a stop in red on every side', async () => {
   const round = (await everyCard(ROUND, { columns: 100, rows: 60 })).raw();
-  assert.match(round, /\u001b\[38;2;255;143;60m\ue0b6\u001b\[0m\u001b\[1;38;2;11;14;20;48;2;/u, 'the step pill starts orange');
-  assert.match(round, /\u001b\[38;2;255;45;149m\ue0b6\u001b\[0m\u001b\[1;38;2;11;14;20;48;2;/u, 'the lit button starts pink');
-  assert.match(round, /\u001b\[38;2;180;140;255m\ue0b4/u, 'and ends violet');
-  assert.match(round, /\u001b\[1;38;2;255;176;46m!/u);
+  assert.match(round, /\u001b\[38;2;255;158;100m\ue0b6\u001b\[0m\u001b\[1;38;2;22;22;30;48;2;/u, 'the step pill starts orange (#ff9e64) with #16161e ink');
+  assert.match(round, /\u001b\[38;2;187;154;247m\ue0b6\u001b\[0m\u001b\[1;38;2;22;22;30;48;2;/u, 'the lit button starts magenta (#bb9af7)');
+  assert.match(round, /\u001b\[38;2;122;162;247m\ue0b4/u, 'and ends blue (#7aa2f7)');
+  assert.match(round, /\u001b\[1;38;2;224;175;104m!/u);
   const { stdout, ...io } = terminal({ columns: 100, rows: 60 });
   createCards({ ...io, stdout, env: ROUND, host: fakeHost() }).summary({ title: 'INSTALL STOPPED', failed: true, sections: [{ head: 'What happened', rows: [{ status: 'failed', label: 'Reason', value: 'it did' }] }] });
   const sides = stdout.raw().split('\n').filter((line) => /[│╭╰]/u.test(line));
-  for (const line of sides) assert.match(line, /^ \u001b\[38;2;255;85;119m[│╭╰]/u);
-  assert.match(stdout.raw(), /\u001b\[38;2;255;143;60m\ue0b6/u, 'the pill keeps its colour');
+  for (const line of sides) assert.match(line, /^ \u001b\[38;2;247;118;142m[│╭╰]/u);
+  assert.match(stdout.raw(), /\u001b\[38;2;255;158;100m\ue0b6/u, 'the pill keeps its colour');
 });
 
 test('a key press rewrites the buttons and the hint, not the whole card', async () => {

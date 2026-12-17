@@ -19,6 +19,7 @@ import {
   resolveTreeSubpath,
 } from "../.grok/skills/lit-hijack/scripts/hijack.mjs";
 import { isPublicAddress, safeFetch } from "../.grok/skills/lit-hijack/scripts/lib/safe-fetch.mjs";
+import { ruleWithDetails } from "./support/rule-text.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const skillsRoot = join(root, ".grok", "skills");
@@ -103,7 +104,7 @@ describe("lit-hijack enrollment", () => {
 // deliverable wins, then a trigger word selects the skill) so a rule edit that drops a trigger,
 // an owner or the precedence turns these tests red.
 describe("lit-hijack route", () => {
-  const rule = readFileSync(join(root, ".grok", "rules", "00-litgrok.md"), "utf8");
+  const rule = ruleWithDetails(join(root, ".grok"));
   const section = rule.split(/^## Mechanism ports$/mu)[1]?.split(/^## /mu)[0] ?? "";
   const triggers = (section.match(/Triggers: ([^.]*(\.\w[^.]*)*)\. /u)?.[1] ?? "").split(", ").map((word) => word.trim()).filter(Boolean);
   const owners = [

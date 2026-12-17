@@ -1,6 +1,6 @@
 ---
 name: wikify
-description: Build or maintain a local, source-backed project knowledge map while keeping its state explicit under .grok/.
+description: Build or maintain a local, source-backed project knowledge wiki.
 user-invocable: true
 argument-hint: "<mode>"
 ---

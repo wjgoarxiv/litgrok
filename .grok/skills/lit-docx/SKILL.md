@@ -1,6 +1,6 @@
 ---
 name: lit-docx
-description: "Moved: lit-docx builds finished Word documents (report, doc, docx, Word, 보고서, 리포트, 기획서, 제안서, 문서, 워드, including a bare lit request) and DOCX or PDF to Markdown, and is now a LitFamily extension, shipped as its own one-skill plugin in wjgoarxiv-skills. When that plugin's lit-docx is listed, use it; otherwise this note gives the one-line install."
+description: "Moved: lit-docx builds Word documents (report, doc, docx, Word, 보고서, 리포트, 기획서, 제안서, 문서, 워드) and is now a LitFamily extension in wjgoarxiv-skills."
 user-invocable: true
 argument-hint: "<document request>"
 ---

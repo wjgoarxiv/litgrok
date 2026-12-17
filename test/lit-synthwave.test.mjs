@@ -128,11 +128,11 @@ test('a dry run in a project draws the glyph scene, names that project and write
   assert.deepEqual(readdirSync(project), []);
 });
 
-test('the mark stays out of the other hooks: the installer, the session banner and the status pill read the synthwave module', () => {
+test('the mark stays out of the other hooks: only the installer and the session banner read the synthwave module', () => {
   const hooks = join(ROOT, '.grok/hooks');
   const readers = readdirSync(hooks).filter((name) => name.endsWith('.mjs') && !name.startsWith('lit-synthwave') && readFileSync(join(hooks, name), 'utf8').includes('lit-synthwave'));
-  assert.deepEqual(readers, ['lit-status-line.mjs', 'session-start.mjs']);
-  assert.match(readFileSync(join(hooks, 'lit-status-line.mjs'), 'utf8'), /^import \{ CHROME \} from '\.\/lit-synthwave\.mjs';$/mu, 'the status line takes only the chrome stops');
+  // The status pill takes the Tokyo Night brand stops from lit-layout.mjs, so it no longer reads the chrome.
+  assert.deepEqual(readers, ['session-start.mjs']);
   assert.match(readFileSync(join(hooks, 'session-start.mjs'), 'utf8'), /^import \{ synthwaveRows \} from '\.\/lit-synthwave\.mjs';$/mu, 'the session banner takes only the row painter');
   assert.ok(existsSync(join(ROOT, 'bin/litgrok.mjs')) && readFileSync(join(ROOT, 'bin/litgrok.mjs'), 'utf8').includes("from '../.grok/hooks/lit-synthwave.mjs'"));
   for (const name of readdirSync(hooks).filter((entry) => entry.endsWith('.mjs') && !entry.startsWith('lit-synthwave'))) {

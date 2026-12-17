@@ -16,8 +16,8 @@ Most sessions create some combination of these artifacts. The commands below are
 
 ```bash
 # --- Temporary source edits (instrumentation statements, debug prints) ---
-git checkout <file>                              # reverts only that file
-git diff <file>                                  # verify clean
+# Remove only the lines you added (the journal lists them); never restore the whole file, it may hold the user's edits
+git diff <file>                                  # verify: only the fix and the user's own edits are left
 
 # --- tmux sessions ---
 tmux kill-session -t <session-name>
@@ -28,12 +28,7 @@ rm -f /tmp/debug-*.*
 ls /tmp/debug-*.* 2>/dev/null                    # confirm gone (ls returns non-zero when no match)
 
 # --- Background processes (debugger-attached runtimes) ---
-pkill -f 'node --inspect' || true
-pkill -f 'python -m pdb' || true
-pkill -f 'debugpy' || true
-pkill -f 'dlv' || true
-pkill -f 'gdb' || true
-pkill -f 'lldb' || true
+kill <PID>   # each PID the journal lists as started here; killing by name would end other sessions too
 
 # --- Debug-relevant ports confirmed free ---
 lsof -iTCP:9229 -sTCP:LISTEN -nP 2>/dev/null     # Node inspector default
@@ -51,10 +46,10 @@ unset DEBUG
 # rm -rf ~/ghidra-projects/debug-scratch
 
 # --- Core dumps from debugging (if any) ---
-rm -f ./core ./core.* ~/core.*
+rm -f <core file>   # only dumps the journal lists; older ones are not yours
 
-# --- Playwright trace files ---
-rm -rf playwright-report/ test-results/
+# --- Playwright trace files: only those the journal says this session made ---
+# rm -rf playwright-report/ test-results/
 ```
 
 ### The verify command

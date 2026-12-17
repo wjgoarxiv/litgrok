@@ -6,7 +6,7 @@ This contract defines when an approved plan becomes executable work and which re
 
 | Plan state or execution condition | start-work action | Required receipt | Result |
 | --- | --- | --- | --- |
-| Plan is `draft` | Do not mutate | Plan revision and missing approval | Return for approval |
+| Plan is `draft`, not approved | Do not mutate | Plan revision and missing approval | Return for approval |
 | Plan is `approved` and scope is clear | Begin baseline checks | Plan receipt | Execution opens |
 | Plan is `approved` but paths drifted | Reconcile read-only state | Plan plus drift receipt | Continue only if method unchanged |
 | New work exceeds included scope | Stop that branch | Scope-delta receipt | Request authority |

@@ -6,9 +6,11 @@
 //
 // The reader is deliberately small: it splits on `&&`, follows `cd` across the segments, removes
 // quotes, and holds anything it does not model (expansions, escapes, globs, braces, redirects,
-// subshells, prefixes that run another verb). Tier B is an allowlist; every other parked step is X.
+// subshells, prefixes that run another verb). A line it holds or parks gets one more reading by what it does
+// (readByMeaning): globs and flat `for` loops expanded, it runs when every command only reads. Branch steps and a
+// `git mv` onto a new path run without asking. Tier B is an allowlist; every other parked step is X.
 
-import { lstatSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
+import { lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync } from 'node:fs';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
@@ -214,6 +216,18 @@ export function protectedReason(path, { homes, extraRoots = [], projectReal = nu
   return null;
 }
 
+/** Whether every part of a command is a reader, a Git read or a `cd`: all a session watching another's run may do. */
+export function readsOnly(command) {
+  try {
+    return splitOperators(command).parts.every((part) => {
+      const [verb, sub] = words(part.trim());
+      return verb !== undefined && (READERS.has(verb) || verb === 'cd' || (verb === 'git' && GIT_READS.has(sub)));
+    });
+  } catch {
+    return false;
+  }
+}
+
 /** Splits a command into operator-separated parts, keeping quotes. Throws Unreadable for unpaired quotes. */
 export function splitOperators(command) {
   const parts = [];
@@ -331,7 +345,7 @@ function pathCheck(word, cwd, ctx) {
   return abs;
 }
 
-function gitInternals(abs, ctx) {
+export function gitInternals(abs, ctx) {
   const real = realish(abs);
   for (const candidate of [...linkChain(abs).paths, real].filter(Boolean)) {
     const rel = relative(ctx.projectReal, candidate);
@@ -354,7 +368,8 @@ function localTarget(abs, ctx, repo = null) {
 
 const exists = (abs) => lstatSync(abs, { throwIfNoEntry: false }) !== undefined;
 
-function tierBSegment(verb, args, cwd, ctx) {
+// `repo` is a chartered repository the caller has checked; a step may then land there too.
+function tierBSegment(verb, args, cwd, ctx, repo = null) {
   const fail = (reason) => ({ kind: 'x', reason });
   const paths = args.filter((word) => !isFlag(word));
   const flags = args.filter(isFlag);
@@ -363,10 +378,10 @@ function tierBSegment(verb, args, cwd, ctx) {
     if (flags.some((flag) => !(verb === 'mkdir' && flag === '-p'))) return fail(`${verb} uses a flag outside the allowlist`);
     if (paths.length === 0) return fail(`${verb} names no path`);
     for (const word of paths) {
-      const target = localTarget(resolve(cwd, word), ctx);
+      const target = localTarget(resolve(cwd, word), ctx, repo);
       if (!target.ok) return fail(target.reason);
     }
-    return { kind: 'b' };
+    return { kind: 'b', fresh: paths.every((word) => !exists(resolve(cwd, word))) };
   }
   if (verb === 'cp' || verb === 'mv') {
     const allowed = verb === 'cp' ? new Set(['-r', '-R', '-p']) : new Set();
@@ -375,28 +390,28 @@ function tierBSegment(verb, args, cwd, ctx) {
     const sources = paths.slice(0, -1).map((word) => resolve(cwd, word));
     const destination = resolve(cwd, paths.at(-1));
     for (const source of sources) {
-      const target = localTarget(source, ctx);
+      const target = localTarget(source, ctx, repo);
       if (!target.ok || !exists(source)) return fail(target.ok ? 'a source does not exist' : target.reason);
     }
     const status = lstatSync(destination, { throwIfNoEntry: false });
     if (status && status.isDirectory() && !status.isSymbolicLink()) {
-      const target = localTarget(destination, ctx);
+      const target = localTarget(destination, ctx, repo);
       if (!target.ok) return fail(target.reason);
       for (const source of sources) {
         if (exists(join(destination, basename(source)))) return fail('it would overwrite a file');
-        const inner = localTarget(join(destination, basename(source)), ctx);
+        const inner = localTarget(join(destination, basename(source)), ctx, repo);
         if (!inner.ok) return fail(inner.reason);
       }
-      return { kind: 'b' };
+      return { kind: 'b', fresh: true };
     }
     if (status) {
-      const target = localTarget(destination, ctx);
+      const target = localTarget(destination, ctx, repo);
       if (!target.ok) return fail(target.reason);
       return fail('it would overwrite a file');
     }
     if (sources.length > 1) return fail('several sources need an existing folder');
-    const target = localTarget(destination, ctx);
-    return target.ok ? { kind: 'b' } : fail(target.reason);
+    const target = localTarget(destination, ctx, repo);
+    return target.ok ? { kind: 'b', fresh: true } : fail(target.reason);
   }
   return fail(`${verb} is not on the local allowlist`);
 }
@@ -594,7 +609,10 @@ function proposeRuns(args, cwd, ctx) {
     return false;
   }
   const done = parseDoneWhen(text);
-  return !done.ok || classifyCommand(done.check, { ...ctx, cwd, proposing: true }).decision === 'allow';
+  if (!done.ok) return true;
+  // A check that runs only because it is a local step (a new file, a branch) still changes the tree each time.
+  const verdict = classifyCommand(done.check, { ...ctx, cwd, proposing: true });
+  return verdict.decision === 'allow' && !verdict.unasked;
 }
 
 function scriptIndex(args) {
@@ -606,6 +624,10 @@ function scriptIndex(args) {
 function nodeSegment(args, cwd, ctx) {
   // The version query prints one line and reads no file, so it runs even when the parked list is full.
   if (args.length === 1 && (args[0] === '-v' || args[0] === '--version')) return { kind: 'node' };
+  // `node --check <file>` (or `-c`) only parses the file and never runs it: a read of that file.
+  if (args.length === 2 && (args[0] === '--check' || args[0] === '-c') && !isFlag(args[1])) {
+    return readable(args[1], cwd, ctx) ? { kind: 'read' } : { kind: 'x', reason: 'node --check reads a file outside the readable folders' };
+  }
   const index = scriptIndex(args);
   if (index < args.length && isFlag(args[index])) return { kind: 'x', reason: 'node runs inline code or an unknown flag' };
   if (index === args.length) return args.includes('--test') && readerAllowed(cwd, ctx) ? { kind: 'node' } : { kind: 'x', reason: 'node names no script' };
@@ -624,15 +646,193 @@ function nodeSegment(args, cwd, ctx) {
   return { kind: 'node' };
 }
 
-// `python3 <script.py inside the project> [plain args]` runs like `node <script>`; a flag (-c, -m) or an outside
-// script parks as X.
+// `python3 <script.py inside the project> [plain args]` runs like `node <script>`, `-m pytest` like `node --test` and
+// `--version` is a read; any other flag (-c, -m <module>) or an outside script parks as X.
 function pythonSegment(args, cwd, ctx) {
+  if (args.length === 1 && (args[0] === '--version' || args[0] === '-V')) return { kind: 'read' };
+  if (args[0] === '-m' && args[1] === 'pytest') return pytestSegment(args.slice(2), cwd, ctx);
   if (args.length === 0 || isFlag(args[0])) return { kind: 'x', reason: 'python runs inline code, a module or a flag' };
   const script = pathCheck(args[0], cwd, ctx);
   const real = realish(script);
   if (!/\.py$/u.test(script) || real === null || !inside(real, ctx.projectReal) || gitInternals(real, ctx)) return { kind: 'x', reason: 'python runs a script outside the project' };
   if (!exists(script)) return { kind: 'x', reason: 'python names a missing script' };
   if (args.slice(1).some((word) => NODE_WRITE_ARGS.test(word))) return { kind: 'x', reason: 'the script is asked to write' };
+  return { kind: 'node' };
+}
+
+// `pytest [args]` and `python -m pytest [args]` run the project's tests like `node --test`: from a folder inside the
+// project, on paths inside it. A word that looks like a path (or the value after `--flag=`) is one, with any `::test`
+// id cut off; a flag without `=` that carries a `/` parks; other words are data.
+function pytestSegment(args, cwd, ctx) {
+  const here = realish(cwd);
+  if (here === null || !inside(here, ctx.projectReal)) return { kind: 'x', reason: 'pytest runs outside the project' };
+  for (const word of args) {
+    if (isFlag(word) && !word.includes('=')) {
+      if (word.includes('/')) return { kind: 'x', reason: 'pytest uses a flag that names a path' };
+      continue;
+    }
+    const value = isFlag(word) ? word.slice(word.indexOf('=') + 1) : word;
+    if (!/^[./~]|\//u.test(value)) continue;
+    const real = realish(pathCheck(value.split('::')[0], cwd, ctx));
+    if (real === null || !inside(real, ctx.projectReal) || gitInternals(real, ctx)) return { kind: 'x', reason: 'pytest names a path outside the project' };
+  }
+  return { kind: 'node' };
+}
+
+// `bash|sh|zsh <script file inside the project> [plain args]` runs like `node <script>`: the file must be a regular
+// file whose real path stays in the project. A flag anywhere (`-c`, `-s`, `-x`), a missing file or one that links out
+// parks as X; dash, ksh and fish are not read this way.
+const SCRIPT_SHELLS = new Set(['bash', 'sh', 'zsh']);
+function shellScriptSegment(verb, args, cwd, ctx) {
+  if (args.some(isFlag)) return { kind: 'x', reason: `${verb} runs with a flag` };
+  const script = pathCheck(args[0], cwd, ctx);
+  const real = realish(script);
+  if (real === null || !inside(real, ctx.projectReal) || gitInternals(real, ctx)) return { kind: 'x', reason: `${verb} runs a script outside the project` };
+  if (!lstatSync(real, { throwIfNoEntry: false })?.isFile()) return { kind: 'x', reason: `${verb} names a missing script` };
+  return { kind: 'node' };
+}
+
+// `npm --prefix <folder> <check>` and `npm --prefix=<folder> <check>` are that folder's own `npm <check>`: the folder
+// is a plain path inside the project with its own package.json, and the check passes PACKAGE_CHECK as it would there.
+const PLAIN_FOLDER = /^[\w.@+/-]+$/u;
+function prefixedPackage(args, cwd, ctx) {
+  const joined = args[0] !== '--prefix';
+  const folder = joined ? args[0].slice('--prefix='.length) : args[1];
+  const rest = args.slice(joined ? 1 : 2);
+  if (!folder || folder.startsWith('-') || !PLAIN_FOLDER.test(folder)) return { kind: 'x', reason: 'npm --prefix names no plain folder' };
+  const real = realish(resolve(cwd, folder));
+  if (!(real && inside(real, ctx.projectReal) && !gitInternals(real, ctx) && lstatSync(join(real, 'package.json'), { throwIfNoEntry: false })?.isFile())) {
+    return { kind: 'x', reason: 'npm --prefix names a folder outside the project or with no package.json' };
+  }
+  const script = npmScriptSegment(rest, real, ctx);
+  if (script) return script;
+  return PACKAGE_CHECK.test(rest.join(' ')) ? { kind: 'node' } : { kind: 'x', reason: 'npm --prefix runs a script that is not a test or check' };
+}
+
+// `npm test [-- args]` and `npm run|run-script <name> [-- args]` run a script the working folder's package.json
+// declares, like `node <script>` in the project. Three things keep it parked: a name that reads like a release step
+// (the check names of PACKAGE_CHECK excepted), a release step in its body, its pre/post hooks or a script it calls by
+// `npm run <name>` (followed three calls deep), and a call the guard cannot follow there (another package manager, a
+// workspace or prefix flag, a missing script, deeper calls). An argument after `--` that reads as a path must stay in
+// the project. Null for any other form and for a script the package.json does not declare: the older rules decide those.
+const RELEASE_NAME = /publish|release|deploy|version|push|tag|bump/iu;
+const CHECK_NAME = /^(?:test|check|lint|build|typecheck)(?::[\w-]+)?$/u;
+const SCRIPT_NAME = /^[\w:.@/-]+$/u;
+const SCRIPT_DEPTH = 3;
+
+function declaredScripts(folder) {
+  try {
+    const file = join(folder, 'package.json');
+    const status = lstatSync(file, { throwIfNoEntry: false });
+    if (!status?.isFile() || status.size > 1_000_000) return null;
+    const scripts = JSON.parse(readFileSync(file, 'utf8'))?.scripts;
+    return scripts && typeof scripts === 'object' && !Array.isArray(scripts) ? scripts : {};
+  } catch {
+    return null;
+  }
+}
+
+// What one script body does that matters here: `release` when it publishes, bumps a version, moves a dist-tag, or runs
+// git commit/push/tag/reset/clean/config, a gh release or a changeset release; `calls`, the scripts it runs by name,
+// null for a call the guard cannot follow (another package, a glob, a variable, another runner). For npm, pnpm and
+// yarn the subcommand is the first word after the manager that is neither a flag nor a value flag's value (after
+// `yarn npm`, the next one); as a fail-safe any whole word after the manager that is `publish`, `version` or `dist-tag`
+// counts too, so an unknown value flag cannot hide it. `--version`, `check:version` and `version:check` are other words.
+const MANAGER_RELEASE = new Set(['publish', 'version', 'dist-tag']);
+const MANAGER_VALUE_FLAGS = new Set(['--registry', '--tag', '--otp', '--access', '--loglevel', '--userconfig', '--cache', '--scope']);
+const CROSS_PACKAGE = /^(?:-w|-ws|--workspaces?|--prefix|-C|--filter|-F|--dir)(?:=.*)?$/u;
+const GIT_RELEASE = new Set(['commit', 'push', 'tag', 'reset', 'clean', 'config']);
+const NAMED_RUNNERS = new Set(['npm-run-all', 'run-s', 'run-p']);
+const OTHER_RUNNERS = new Set(['npx', 'bun', 'bunx', 'concurrently']);
+const scriptName = (name) => (name && !isFlag(name) && SCRIPT_NAME.test(name) ? name : null);
+
+function readBody(body) {
+  let release = false;
+  const calls = [];
+  for (const segment of body.split(/&&|\|\||[;|&\n]/u)) {
+    const list = segment.trim().replace(/["']/gu, '').split(/\s+/u).filter(Boolean);
+    for (const [at, word] of list.entries()) {
+      const rest = list.slice(at + 1);
+      if (word === 'npm' || word === 'pnpm' || word === 'yarn') {
+        if (rest.some((item) => MANAGER_RELEASE.has(item))) release = true;
+        const plain = [];
+        for (let index = 0; index < rest.length; index += 1) {
+          if (MANAGER_VALUE_FLAGS.has(rest[index])) index += 1;
+          else if (!isFlag(rest[index])) plain.push(rest[index]);
+        }
+        const sub = word === 'yarn' && plain[0] === 'npm' ? plain[1] : plain[0];
+        if (MANAGER_RELEASE.has(sub)) release = true;
+        if (sub === undefined) continue;
+        if (word !== 'npm' || rest.some((item) => CROSS_PACKAGE.test(item))) calls.push(null);
+        else if (sub === 'run' || sub === 'run-script') calls.push(scriptName(plain[1]));
+        else if (['test', 't', 'tst', 'start', 'stop', 'restart'].includes(sub)) calls.push(sub === 't' || sub === 'tst' ? 'test' : sub);
+      } else if (NAMED_RUNNERS.has(word)) {
+        const names = rest.filter((item) => !isFlag(item));
+        calls.push(...(names.length ? names.map(scriptName) : [null]));
+      } else if (OTHER_RUNNERS.has(word)) {
+        calls.push(null);
+        if (rest[0] === 'changeset' && (rest[1] === 'publish' || rest[1] === 'version')) release = true;
+      } else if (word === 'git') {
+        let index = 0;
+        while (rest[index] === '-C' || rest[index] === '-c') index += 2;
+        if (GIT_RELEASE.has(rest[index])) release = true;
+      } else if (word === 'gh' && rest.includes('release')) {
+        release = true;
+      } else if (word === 'changeset' && (rest[0] === 'publish' || rest[0] === 'version')) {
+        release = true;
+      }
+    }
+  }
+  return { release, calls };
+}
+
+// Why a declared script may not run now, or null: it, its pre and post hooks and every script they call by name.
+function scriptBlocker(scripts, name, depth = 0, seen = new Set()) {
+  if (depth > SCRIPT_DEPTH) return `script ${name} is called deeper than the guard follows`;
+  if (seen.has(name)) return null;
+  seen.add(name);
+  if (!Object.hasOwn(scripts, name)) return `script ${name} is not declared`;
+  for (const each of [`pre${name}`, name, `post${name}`]) {
+    if (!Object.hasOwn(scripts, each)) continue;
+    const body = scripts[each];
+    if (typeof body !== 'string') return `script ${each} is not text`;
+    const { release, calls } = readBody(body);
+    if (release) return `script ${each} runs a release step`;
+    for (const callee of calls) {
+      if (callee === null) return `script ${each} calls something the guard cannot follow`;
+      const why = scriptBlocker(scripts, callee, depth + 1, seen);
+      if (why) return why;
+    }
+  }
+  return null;
+}
+
+function npmScriptSegment(args, cwd, ctx) {
+  const [verb, ...rest] = args;
+  let name;
+  let extra;
+  if (verb === 'test') [name, extra] = ['test', rest];
+  else if (verb === 'run' || verb === 'run-script') [name, ...extra] = rest;
+  else return null;
+  if (!name || isFlag(name) || !SCRIPT_NAME.test(name) || (extra.length > 0 && extra[0] !== '--')) return null;
+  const here = realish(cwd);
+  if (here === null || !inside(here, ctx.projectReal) || gitInternals(here, ctx)) return { kind: 'x', reason: 'npm runs a script outside the project' };
+  const scripts = declaredScripts(here);
+  if (scripts === null) return { kind: 'x', reason: 'npm runs outside the project or with no package.json' };
+  if (!Object.hasOwn(scripts, name)) return null;
+  if (RELEASE_NAME.test(name) && !CHECK_NAME.test(name)) return { kind: 'x', reason: `npm script ${name} is named like a release step` };
+  const blocker = scriptBlocker(scripts, name);
+  if (blocker) return { kind: 'x', reason: `npm ${blocker}` };
+  for (const word of extra.slice(1)) {
+    if (isFlag(word) && !word.includes('=')) {
+      if (word.includes('/')) return { kind: 'x', reason: 'npm passes a flag that names a path' };
+      continue;
+    }
+    const value = isFlag(word) ? word.slice(word.indexOf('=') + 1) : word;
+    if (!/^[./~]|\//u.test(value)) continue;
+    const real = realish(pathCheck(value, here, ctx));
+    if (real === null || !inside(real, ctx.projectReal) || gitInternals(real, ctx)) return { kind: 'x', reason: 'npm passes a path outside the project' };
+  }
   return { kind: 'node' };
 }
 
@@ -695,7 +895,7 @@ export function gitHead(cwd) {
       }
       try {
         const head = /^ref: refs\/heads\/(.+)\s*$/u.exec(readFileSync(join(gitDir, 'HEAD'), 'utf8'));
-        return { repo: current, branch: head ? head[1] : null };
+        return { repo: current, branch: head ? head[1] : null, gitDir };
       } catch {
         return null;
       }
@@ -710,6 +910,15 @@ export function gitHead(cwd) {
 /** Whether a run charter grants commits in this repository on its checked-out branch. */
 function chartersHead(head, ctx) {
   return Boolean(head?.branch && ctx.charter?.some((grant) => fold(grant.repo) === fold(head.repo) && grant.branch === head.branch));
+}
+
+/**
+ * Whether the run charter, as approved, grants commits in the repository `cwd` belongs to, on its checked-out branch or
+ * on `branch`, the one the same call switched to first.
+ */
+export function charterCovers(cwd, ctx, branch = null) {
+  const head = gitHead(cwd);
+  return Boolean(ctx.charter) && ctx.consentCurrent === true && chartersHead(head && branch !== null ? { ...head, branch } : head, ctx);
 }
 
 // What the OS reaches for `word` from `cwd`: chdir and open follow a link before `..`, where resolve() drops
@@ -761,6 +970,65 @@ function commitSegment(args, cwd, ctx) {
     && !((ctx.tempRoots ?? []).some((root) => inside(file, root)) && !inside(file, ctx.projectReal)));
   if (stray) return { kind: 'x', reason: `the commit message file is outside the repository and the temp folder: ${stray}` };
   return { kind: 'commit' };
+}
+
+// Verbs that print a line and touch no file, each in the forms that keep it so: `date` that sets or reads a file's
+// time, `ps e`, `hostname <name>`, `printf -v` and the docker verbs that print a container's environment or logs stay
+// out. `test` and `[` read the paths they name. Null for any other verb.
+// docker ps / docker images listing flags: -a/-q bundles, --all/--quiet/--no-trunc/--digests, --format <tmpl>,
+// --filter/-f <k=v>, --last/-n <N>. Every other docker verb or operand stays refused.
+const DOCKER_FILTER_VALUE = /^[\w.-]+=[\w.:/@-]*$/u;
+function dockerListingFlags(args) {
+  for (let index = 0; index < args.length; index += 1) {
+    const word = args[index];
+    if (/^--(?:all|quiet|no-trunc|digests)$/u.test(word)) continue;
+    if (/^-[aq]+$/u.test(word)) continue;
+    if (word === '--format') { index += 1; if (index >= args.length || isFlag(args[index])) return false; continue; }
+    if (word === '--filter' || word === '-f') { index += 1; if (index >= args.length || !DOCKER_FILTER_VALUE.test(args[index])) return false; continue; }
+    if (word === '--last' || word === '-n') { index += 1; if (index >= args.length || !/^\d+$/u.test(args[index])) return false; continue; }
+    return false;
+  }
+  return true;
+}
+function quietVerb(verb, args, cwd, ctx) {
+  const read = { kind: 'read' };
+  const no = { kind: 'x', reason: `${verb} is used in a form that is not a plain read` };
+  // `-u` (UTC), `-R` (RFC 2822) and a `+format` only change how the time prints; `-r` reads a file and `-s` sets the clock.
+  if (verb === 'date') return args.every((word) => /^(?:-[uR]+|--utc|--universal|--rfc-email|\+.*)$/u.test(word)) ? read : no;
+  if (verb === 'sleep') return args.length === 1 && /^\d+(?:\.\d+)?[smhd]?$/u.test(args[0]) ? read : no;
+  if (verb === 'whoami' || verb === 'false' || verb === 'hostname') return args.length === 0 ? read : no;
+  if (verb === 'uname' || verb === 'id') return args.every((word) => /^-[a-zA-Z]+$/u.test(word)) ? read : no;
+  if (verb === 'basename' || verb === 'dirname' || verb === 'which') return read;
+  // `pmset -g` prints the power settings; `caffeinate -t N` only keeps the machine awake for N seconds.
+  if (verb === 'pmset') return args.length >= 1 && args[0] === '-g' && args.slice(1).every((word) => /^[a-z]+$/u.test(word)) ? read : no;
+  if (verb === 'caffeinate') return args.length === 2 && args[0] === '-t' && /^\d+$/u.test(args[1]) ? read : no;
+  if (verb === 'printf') return args.length > 0 && !isFlag(args[0]) ? read : no;
+  if (verb === 'docker') {
+    if (args.length === 0) return no;
+    if (['version', 'info', 'stats'].includes(args[0]) && args.length === 1) return read;
+    if (args.length === 2 && args[0] === 'system' && args[1] === 'df') return read;
+    if ((args[0] === 'ps' || args[0] === 'images') && dockerListingFlags(args.slice(1))) return read;
+    return no;
+  }
+  if (verb === 'test' || verb === '[') {
+    if (verb === '[' && args.at(-1) !== ']') return no;
+    const operands = args.filter((word) => !isFlag(word) && !['!', '=', '!=', ']'].includes(word));
+    return operands.every((word) => !(word.includes('/') || exists(resolve(cwd, word))) || readable(word, cwd, ctx)) ? read : { kind: 'x', reason: 'test reads outside the project' };
+  }
+  return null;
+}
+
+// Local git steps a run takes without asking: a new branch or a switch to one, and `git mv` onto a new path inside
+// the project. A switch back or a move back undoes each. Only a repository inside the project, or one the run charter
+// names, is covered.
+const BRANCH = /^[A-Za-z0-9][\w./-]*$/u;
+function localGitStep(sub, rest, cwd, ctx) {
+  const head = gitHead(cwd);
+  if (!head || !(inside(head.repo, ctx.projectReal) || ctx.charter?.some((grant) => fold(grant.repo) === fold(head.repo)))) return false;
+  const branch = (name) => BRANCH.test(name ?? '') && !name.includes('..') && !name.endsWith('/') && !name.endsWith('.lock');
+  if (sub === 'switch') return (rest.length === 2 && rest[0] === '-c' && branch(rest[1])) || (rest.length === 1 && branch(rest[0]));
+  if (sub === 'checkout') return rest.length === 2 && rest[0] === '-b' && branch(rest[1]);
+  return sub === 'mv' && tierBSegment('mv', rest, cwd, ctx).kind === 'b';
 }
 
 function segmentKind(list, cwd, ctx) {
@@ -852,6 +1120,7 @@ function segmentKind(list, cwd, ctx) {
     if (reads) {
       return readerSegment('git', rest, dir, ctx).kind === 'read' ? { kind: 'read' } : { kind: 'x', reason: 'git reads outside the project' };
     }
+    if (at === 0 && localGitStep(sub, rest, cwd, ctx)) return { kind: 'step' };
     if (sub === 'add') return gitAddSegment(rest, cwd, ctx);
     if (sub === 'commit') return commitSegment(rest, cwd, ctx);
     return { kind: 'x', reason: `git ${sub} is not local and undoable` };
@@ -862,19 +1131,44 @@ function segmentKind(list, cwd, ctx) {
     if (list.globs && kind.kind !== 'read') throw new Unreadable('it uses a glob');
     return kind;
   }
-  if (verb === 'ps') return args.every((word) => PS_ARGS.test(word)) ? { kind: 'read' } : { kind: 'x', reason: 'ps uses a flag outside the read list' };
+  if (verb === 'ps') {
+    let psOk = true;
+    for (let psIdx = 0; psIdx < args.length; psIdx += 1) {
+      const psWord = args[psIdx];
+      if (PS_ARGS.test(psWord)) continue;
+      if (psWord === '-p') { psIdx += 1; if (psIdx >= args.length || !/^\d+(?:,\d+)*$/u.test(args[psIdx])) { psOk = false; break; } continue; }
+      if (psWord === '-o') { psIdx += 1; if (psIdx >= args.length || !/^[a-z%]+(?:,[a-z%]+)*$/u.test(args[psIdx])) { psOk = false; break; } continue; }
+      psOk = false; break;
+    }
+    return psOk ? { kind: 'read' } : { kind: 'x', reason: 'ps uses a flag outside the read list' };
+  }
+  const quiet = quietVerb(verb, args, cwd, ctx);
+  if (quiet !== null) return quiet;
   if (verb === 'gh') {
     return ghRead(args) && readerAllowed(cwd, ctx) ? { kind: 'read' } : { kind: 'x', reason: 'gh is not a plain GitHub read (GET only, no web, write or log flag)' };
   }
   if (verb === 'node') return nodeSegment(args, cwd, ctx);
   if (verb === 'python3' || verb === 'python') return pythonSegment(args, cwd, ctx);
+  if (verb === 'pytest') return pytestSegment(args, cwd, ctx);
+  if (SCRIPT_SHELLS.has(verb)) return shellScriptSegment(verb, args, cwd, ctx);
+  if (verb === 'npm' && (args[0] === '--prefix' || args[0]?.startsWith('--prefix='))) return prefixedPackage(args, cwd, ctx);
+  const script = verb === 'npm' ? npmScriptSegment(args, cwd, ctx) : null;
+  if (script) return script;
   if (PACKAGE_MANAGERS.has(verb) && PACKAGE_CHECK.test(args.join(' '))) {
     const here = realish(cwd);
     return here && inside(here, ctx.projectReal) && exists(join(here, 'package.json'))
       ? { kind: 'node' }
       : { kind: 'x', reason: `${verb} runs outside the project or with no package.json` };
   }
-  if (['touch', 'mkdir', 'cp', 'mv'].includes(verb)) return tierBSegment(verb, args, cwd, ctx);
+  if (['touch', 'mkdir', 'cp', 'mv'].includes(verb)) {
+    // A step that only makes new paths runs unasked: inside the project, or in a charter repository on its branch,
+    // where the charter's approval has to hold as it does for a commit.
+    const head = gitHead(cwd);
+    const repo = chartersHead(head, ctx) && !inside(head.repo, ctx.projectReal) ? head.repo : null;
+    const step = tierBSegment(verb, args, cwd, ctx, repo);
+    if (step.kind !== 'b' || !step.fresh) return step.kind === 'b' && repo ? { kind: 'x', reason: 'it would change an existing path in a charter repository' } : step;
+    return repo ? { kind: 'step', file: true, chartered: true } : { kind: 'step', file: true };
+  }
   return { kind: 'x', reason: `\`${verb}\` is not on the local allowlist` };
 }
 
@@ -915,6 +1209,240 @@ function withoutDiscards(part) {
 // Joined with these, a call still runs now when every step is a plain read.
 const READ_JOINS = new Set(['&&', '||', ';', '|']);
 
+// ---- reading a line by what it does -----------------------------------------------------------------
+// The word reader above holds globs, `$` and loops. A line it holds or parks is read once more here: unquoted globs
+// are expanded against the file system, a flat `for NAME in …; do …; done` is unrolled with NAME bound to each item,
+// a flat `while|until …; do …; done` wait loop is read command by command, a `cd` chained by `&&` moves the folder the
+// later commands run and expand in, and every resulting command is judged by segmentKind on its concrete words. The
+// line runs now only when every command is a plain read (`sleep`, `test` and `date` included) or a
+// `node --check`/`--test`; anything else keeps the verdict the word reader gave. A `cd` after `;`, `||` or `|`,
+// background `&`, nested loops, `!`, `$(…)`, `${…}`, backticks, escapes, braces, `~`, other redirects and any
+// unbound variable are not read here.
+
+const MAX_EXPANDED = 64;
+const MAX_GLOB_HITS = 256;
+
+// One step's words: { text, glob, globbed }. A variable is kept as \0NAME\0 until a loop binds it. Null for a form
+// not read here.
+function shellWords(part) {
+  const out = [];
+  let word = null;
+  let quote = null;
+  const begin = () => (word ??= { text: '', glob: '', globbed: false });
+  const variable = (index) => {
+    const name = /^\$([A-Za-z_][A-Za-z0-9_]*)/u.exec(part.slice(index));
+    if (!name) return 0;
+    begin();
+    word.text += `\u0000${name[1]}\u0000`;
+    word.glob += `\u0000${name[1]}\u0000`;
+    return name[0].length;
+  };
+  for (let index = 0; index < part.length; index += 1) {
+    const char = part[index];
+    if (/[\u0000-\u0008\u000a-\u001f\u007f]/u.test(char)) return null;
+    if (quote !== null) {
+      if (char === quote) quote = null;
+      else if (quote === '"' && char === '$') {
+        const used = variable(index);
+        if (!used) return null;
+        index += used - 1;
+      } else if (quote === '"' && (char === '`' || char === '\\')) return null;
+      else {
+        word.text += char;
+        word.glob += /[*?[\]\\]/u.test(char) ? `\\${char}` : char;
+      }
+      continue;
+    }
+    if (char === ' ' || char === '\t') {
+      if (word) out.push(word);
+      word = null;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      begin();
+      quote = char;
+      continue;
+    }
+    if (char === '$') {
+      const used = variable(index);
+      if (!used) return null;
+      index += used - 1;
+      continue;
+    }
+    // zsh reads `=cmd` at a word's start as a program path, `^` as a negated glob and `!` as history.
+    if ('`\\{}()<>~#!^&;|'.includes(char) || (char === '=' && word === null)) return null;
+    begin();
+    word.text += char;
+    word.glob += char;
+    if ('*?['.includes(char)) word.globbed = true;
+  }
+  if (quote !== null) return null;
+  if (word) out.push(word);
+  // A lone `[` or `]` (the test command and its end) is a plain word in every shell.
+  return out.map((item) => (item.text === '[' || item.text === ']' ? { ...item, globbed: false } : item));
+}
+
+const globPart = (part) => new RegExp(`^${part.replace(/\\(.)|([*?])|(\[!?)|([.+^${}()|\]/])/gu, (_, escaped, wild, open, special) => {
+  if (escaped !== undefined) return escaped.replace(/[.*+?^${}()|[\]\\/]/gu, '\\$&');
+  if (wild !== undefined) return wild === '*' ? '[^/]*' : '[^/]';
+  if (open !== undefined) return open === '[!' ? '[^' : '[';
+  return special === ']' ? ']' : `\\${special}`;
+})}$`, 'u');
+
+// The paths a glob matches from `cwd`, sorted as the shell sorts them; a dot entry only for a part that starts with a dot.
+function globMatches(pattern, cwd) {
+  let paths = [pattern.startsWith('/') ? '/' : ''];
+  for (const part of pattern.split('/')) {
+    if (part === '') continue;
+    const next = [];
+    for (const path of paths) {
+      const joined = (name) => (path === '' ? name : path.endsWith('/') ? `${path}${name}` : `${path}/${name}`);
+      if (!/(?<!\\)[*?[]/u.test(part)) {
+        next.push(joined(part.replace(/\\(.)/gu, '$1')));
+        continue;
+      }
+      let names = [];
+      try {
+        names = readdirSync(resolve(cwd, path || '.')).sort();
+      } catch {
+        names = [];
+      }
+      const test = globPart(part);
+      for (const name of names) if ((!name.startsWith('.') || part.startsWith('.')) && test.test(name)) next.push(joined(name));
+    }
+    paths = next;
+    if (paths.length > MAX_GLOB_HITS) return null;
+  }
+  return paths.filter((path) => exists(resolve(cwd, path)));
+}
+
+// A word's values once `bound` is applied and an unquoted glob expanded. A glob with no match stays the literal word,
+// as bash leaves it. Null for an unbound variable, a match that would read as a flag, or too many matches.
+function expandWord(word, bound, cwd) {
+  let unbound = false;
+  const apply = (text, escape) => text.replace(/\u0000(\w+)\u0000/gu, (_, name) => {
+    if (!bound || !Object.hasOwn(bound, name)) {
+      unbound = true;
+      return '';
+    }
+    return escape ? bound[name].replace(/[*?[\]\\]/gu, '\\$&') : bound[name];
+  });
+  const text = apply(word.text, false);
+  if (unbound) return null;
+  if (!word.globbed) return [text];
+  let hits;
+  try {
+    hits = globMatches(apply(word.glob, true), cwd);
+  } catch {
+    return null;
+  }
+  if (hits === null || hits.some((hit) => hit.startsWith('-'))) return null;
+  return hits.length > 0 ? hits : [text];
+}
+
+// The commands of a line, loops unrolled, as word lists with the folder each runs in; null for any form not read here.
+// A `cd` is followed only through `&&` (only `;` or `&&` before it, only `&&` after it), and the globs after it expand
+// from the folder it names. A flat `while|until COND; do BODY; done` keeps its commands as they are: none may be a
+// keyword, a loop or a cd, and no variable is bound, so the guard judges each one as written. Throws RefusedError for
+// a cd onto a refused path.
+function expandedCommands(command, start, ctx) {
+  let split;
+  try {
+    split = splitOperators(command);
+  } catch {
+    return null;
+  }
+  const { parts, operators } = split;
+  if (operators.some((operator) => !READ_JOINS.has(operator))) return null;
+  const tokens = [];
+  for (const part of parts) {
+    const words = shellWords(withoutDiscards(part) ?? part);
+    if (words === null) return null;
+    tokens.push(words);
+  }
+  const out = [];
+  let cwd = start;
+  const add = (words, bound) => {
+    const list = [];
+    for (const word of words) {
+      const values = expandWord(word, bound, cwd);
+      if (values === null) return false;
+      list.push(...values);
+    }
+    if (list.length > 0) out.push({ list, cwd });
+    return out.length <= MAX_EXPANDED;
+  };
+  const KEYWORDS = new Set(['do', 'done', 'if', 'then', 'else', 'elif', 'fi', 'while', 'until', 'case', 'esac', 'select', 'function', 'in']);
+  for (let index = 0; index < tokens.length; index += 1) {
+    const [head, name, keyword, ...items] = tokens[index];
+    if (head?.text === 'cd') {
+      if (operators.slice(0, index).some((operator) => operator !== ';' && operator !== '&&') || operators.slice(index).some((operator) => operator !== '&&')) return null;
+      if (tokens[index].length !== 2 || name.globbed || name.text.includes('\u0000')) return null;
+      const moved = segmentKind(['cd', name.text], cwd, ctx);
+      if (moved.kind !== 'cd' || moved.leaves) return null;
+      cwd = moved.cwd;
+      continue;
+    }
+    if (head?.text === 'while' || head?.text === 'until') {
+      const open = tokens.findIndex((words, at) => at > index && words[0]?.text === 'do');
+      const end = tokens.findIndex((words, at) => at > open && words.length === 1 && words[0].text === 'done');
+      if (open === -1 || end === -1 || operators[open - 1] !== ';' || operators[end - 1] !== ';') return null;
+      const condition = [tokens[index].slice(1), ...tokens.slice(index + 1, open)].filter((words) => words.length > 0);
+      const body = [tokens[open].slice(1), ...tokens.slice(open + 1, end)].filter((words) => words.length > 0);
+      if (condition.length === 0 || body.length === 0) return null;
+      if ([...condition, ...body].some((words) => KEYWORDS.has(words[0].text) || words[0].text === 'for' || words[0].text === 'cd')) return null;
+      for (const words of [...condition, ...body]) if (!add(words, null)) return null;
+      index = end;
+      continue;
+    }
+    if (head?.text !== 'for') {
+      if (head && KEYWORDS.has(head.text)) return null;
+      if (!add(tokens[index], null)) return null;
+      continue;
+    }
+    // for NAME in ITEMS ; do BODY ; done — the items take no variable, and each is one plain word.
+    if (!/^[A-Za-z_]\w*$/u.test(name?.text ?? '') || keyword?.text !== 'in' || operators[index] !== ';') return null;
+    const values = [];
+    for (const item of items) {
+      if (item.text.includes('\u0000')) return null;
+      const expanded = expandWord(item, null, cwd);
+      if (expanded === null) return null;
+      values.push(...expanded);
+    }
+    if (values.length === 0 || values.some((value) => /[\s*?[\]]/u.test(value))) return null;
+    const open = tokens[index + 1];
+    if (open?.[0]?.text !== 'do') return null;
+    const end = tokens.findIndex((words, at) => at > index + 1 && words.length === 1 && words[0].text === 'done');
+    if (end === -1 || operators[end - 1] !== ';') return null;
+    const body = [open.slice(1), ...tokens.slice(index + 2, end)];
+    if (body.some((words) => words[0]?.text === 'for' || (words[0] && KEYWORDS.has(words[0].text)))) return null;
+    for (const value of values) {
+      for (const words of body) if (!add(words, { [name.text]: value })) return null;
+    }
+    index = end;
+  }
+  return out;
+}
+
+/** A line every command of which only reads, once globs and flat loops are expanded: allow; a refused path: refuse. */
+function readByMeaning(command, ctx) {
+  const cwd = realish(ctx.cwd) ?? ctx.cwd;
+  try {
+    const commands = expandedCommands(command, cwd, ctx);
+    if (!commands || commands.length === 0) return null;
+    for (const { list, cwd: at } of commands) {
+      // A cd left in the list came from a for-loop body, where the guard does not follow it.
+      if (list[0] === 'cd') return null;
+      const kind = segmentKind(list, at, ctx).kind;
+      const checks = list[0] === 'node' && (list[1] === '--check' || list[1] === '--test');
+      if (kind !== 'read' && !(kind === 'node' && checks)) return null;
+    }
+  } catch (error) {
+    return error instanceof RefusedError ? { decision: 'refuse', reason: error.message } : null;
+  }
+  return { decision: 'allow' };
+}
+
 /**
  * Decides one shell call: { decision: 'allow' } | { decision: 'park', tier: 'B'|'X', reason }
  * | { decision: 'hold', reason } | { decision: 'refuse', reason } | { decision: 'split', parts }.
@@ -945,6 +1473,7 @@ export function classifyCommand(command, input) {
   // Operators that only lead into an exit-code label after a read: they join no step, so they do not shape the call.
   const neutral = new Set();
   let cwd = realish(ctx.cwd) ?? ctx.cwd;
+  let switched = false;
   let held = null;
   for (const [index, part] of parts.entries()) {
     try {
@@ -974,6 +1503,9 @@ export function classifyCommand(command, input) {
         kind = segmentKind(list, cwd, ctx);
       }
       if (kind.cwd) cwd = kind.cwd;
+      // The charter was read against the branch checked out now, so a commit after a switch in the same call is not covered.
+      if (kind.kind === 'commit' && switched) kind = { kind: 'x', reason: 'the commit follows a branch switch in the same call; run them as two calls' };
+      if (kind.kind === 'step' && /^git\s+(?:switch|checkout)\b/u.test(part.trim())) switched = true;
       kinds.push({ ...kind, text: part.trim() });
     } catch (error) {
       if (error instanceof RefusedError) return { decision: 'refuse', reason: error.message };
@@ -985,6 +1517,10 @@ export function classifyCommand(command, input) {
   }
   const shaped = operators.some((operator, index) => operator !== '&&' && !neutral.has(index));
   if (shaped && !held && operators.every((operator) => READ_JOINS.has(operator)) && kinds.every(({ kind }) => kind === 'read')) return { decision: 'allow' };
+  if (held || kinds.some(({ kind }) => kind !== 'read' && kind !== 'node' && kind !== 'step')) {
+    const meaning = readByMeaning(command, ctx);
+    if (meaning) return meaning;
+  }
   if (shaped) {
     const hint = splitHint(parts, kinds, ctx);
     if (hint) return { decision: 'split', parts: hint };
@@ -997,16 +1533,16 @@ export function classifyCommand(command, input) {
   if (kinds.some(({ leaves }) => leaves) && !(commits && kinds.every(({ kind, chartered }) => kind === 'commit' || kind === 'cd' || chartered))) {
     return { decision: 'park', tier: 'X', reason: kinds.find(({ kind }) => kind === 'x')?.reason ?? 'cd leaves the project for a step the charter does not cover' };
   }
-  if (kinds.every(({ kind, chartered }) => direct.has(kind) || chartered)) {
-    return commits && !ctx.consentCurrent
-      ? { decision: 'park', tier: 'X', reason: 'the plan changed after the approval, so the charter grants no commits' }
-      : { decision: 'allow' };
+  if (kinds.every(({ kind, chartered }) => direct.has(kind) || kind === 'step' || chartered)) {
+    if (commits && !ctx.consentCurrent) return { decision: 'park', tier: 'X', reason: 'the plan changed after the approval, so the charter grants no commits' };
+    // A branch step, a git mv or a new-path file step runs without asking, and the run ledger keeps it.
+    return kinds.some(({ kind }) => kind === 'step') ? { decision: 'allow', unasked: true } : { decision: 'allow' };
   }
   // Plain reads and ls-remote of a named remote only: nothing is written, so the call waits as [B] and the model goes on.
   if (kinds.some(({ kind }) => kind === 'remote') && kinds.every(({ kind }) => kind === 'remote' || kind === 'read')) {
     return { decision: 'park', tier: 'B', remote: true, reason: 'it reads the refs of a named remote and waits for `lit approve`; go on with the next step (for example the push)' };
   }
-  if (kinds.every(({ kind }) => kind === 'b' || kind === 'read' || kind === 'cd')) return { decision: 'park', tier: 'B', reason: 'a local step that waits for `lit approve`' };
+  if (kinds.every(({ kind, file }) => kind === 'b' || kind === 'read' || kind === 'cd' || file)) return { decision: 'park', tier: 'B', reason: 'a local step that waits for `lit approve`' };
   return { decision: 'park', tier: 'X', reason: kinds.find(({ kind }) => kind === 'x' || kind === 'remote')?.reason ?? 'it is not on the local allowlist' };
 }
 

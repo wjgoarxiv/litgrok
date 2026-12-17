@@ -1,6 +1,6 @@
 ---
 name: lit-adhd
-description: Answer "where was I" across every recent agent session of this repository with a six-line verdict card, what changed since the last look, the one next step and exactly what to type, why, what waits next and how much was read. "detail" shows the full KPI board with the roadmap and session cards; "recap [session]" is the session recap that replaced lit-recap.
+description: Where was I, as a verdict card across recent sessions, the next step and what to type; "detail" adds the roadmap board, "recap [session]" the recap. 어디까지, 브리핑.
 user-invocable: true
 argument-hint: "[detail | recap [session]] [--en]"
 goal: never
@@ -172,7 +172,7 @@ Sessions waiting on the user come first, then active, idle, done and ended ones,
 2. A start-work boundary waiting on the user: say `lit approve`. It is not automatic.
 3. Other work still running: `none`. The card says to leave this session until it finishes.
 4. This session's own running start-work: continue it. Say `go`.
-5. Exactly one open plan in this worktree and nothing else running: start it. Say `go`. With several open, the one saved in the last 30 minutes wins.
+5. Exactly one open plan in this worktree and nothing else running: start it. Say `go`. With several open, the one saved in the last 2 hours wins.
 6. Otherwise `none`: say so.
 
 Grok Build keeps no workflow stack on disk. The collector leaves those lists empty unless a record supplies them. Herdr's agent list is read when `HERDR_ENV=1`.

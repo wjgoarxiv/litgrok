@@ -162,7 +162,7 @@ test('litgoal sets and keeps the finish line and its route name equals its skill
   assert.match(text, /^name: litgoal$/mu);
   assert.match(text, /\/litgoal/u);
   assert.match(read('docs', 'skills.md'), /<code>litgoal<\/code><br \/><sub><code>\/litgoal /u);
-  assert.match(text, /LitGrok stores no goal record/u, 'the real mechanics stay honest: no ledger, no runtime');
+  assert.match(text, /LitGrok keeps one goal ledger per project, written only by `litgrok litgoal …`/u, 'the real mechanics stay honest: the CLI writes the ledger, the host owns /goal');
   assert.match(text, /\/goal <objective>/u);
 });
 

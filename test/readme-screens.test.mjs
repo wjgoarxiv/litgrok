@@ -14,28 +14,28 @@ const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 // Carbon-style window cards of LitGrok's own installer, SessionStart hook, prompt hook and status-line command.
 // The card is the same on both page themes, so each -dark/-light pair holds the same picture.
 const screens = {
-  'install-card-dark.webp': 'c5a675f0f5a0deaa8bd5d095fcbcd4a187fa24d502b258d05e3b8d01b34c302d',
-  'install-card-light.webp': 'c5a675f0f5a0deaa8bd5d095fcbcd4a187fa24d502b258d05e3b8d01b34c302d',
-  'install-done-dark.webp': 'af2fadcb1e71f3b448d7277d3de89fffaf51749353a5afbd78caaf801c21fc82',
-  'install-done-light.webp': 'af2fadcb1e71f3b448d7277d3de89fffaf51749353a5afbd78caaf801c21fc82',
-  'install-dry-run-dark.webp': 'e20fe13b730f5bec78a7e6e5d6a56d6192bc6e5ce45ae9d31562d859f23da506',
-  'install-dry-run-light.webp': 'e20fe13b730f5bec78a7e6e5d6a56d6192bc6e5ce45ae9d31562d859f23da506',
-  'install-plan-dark.webp': '1592c6ec0a11b98797bc3d371e79764ff8b9976b31265ce819fa80672f5c0c09',
-  'session-start-dark.webp': 'd07774527e10333ef01cd6833d87466351e7d58f9323504878d7e4a0fc73877f',
-  'session-start-light.webp': 'd07774527e10333ef01cd6833d87466351e7d58f9323504878d7e4a0fc73877f',
-  'status-row-dark.webp': 'ef3084cc2aee0ea7f7a48ee726d65a96842083a914e4615309ea7747101ff329',
-  'status-row-light.webp': 'ef3084cc2aee0ea7f7a48ee726d65a96842083a914e4615309ea7747101ff329',
+  'install-card-dark.webp': 'e0594f3685eb50dd444b889f9458258f8f1007fa6a74292c88752beb9faf4b58',
+  'install-card-light.webp': 'e0594f3685eb50dd444b889f9458258f8f1007fa6a74292c88752beb9faf4b58',
+  'install-done-dark.webp': 'f8ec296d933d7db359c77e46cbb2a45f973f41008c0cd11e3f665808053bced0',
+  'install-done-light.webp': 'f8ec296d933d7db359c77e46cbb2a45f973f41008c0cd11e3f665808053bced0',
+  'install-dry-run-dark.webp': 'f721a9165d525237e5fafb2c904efbd26f6bf54da56d7c05ad962a16b55caccf',
+  'install-dry-run-light.webp': 'f721a9165d525237e5fafb2c904efbd26f6bf54da56d7c05ad962a16b55caccf',
+  'install-plan-dark.webp': '5e7c32f6c91b1f1dc9cf82ebe0ece4c0711f1e5917e268ee1ee97b2f377e364d',
+  'session-start-dark.webp': '96cd5c242d8487726ba63ae058bfc82a551f931ca0205b9aae24342f8257f6af',
+  'session-start-light.webp': '96cd5c242d8487726ba63ae058bfc82a551f931ca0205b9aae24342f8257f6af',
+  'status-row-dark.webp': 'e8fc44f523c628aabf8c439c172adc4192d0828fd6d8caf2456f4b3a98b14415',
+  'status-row-light.webp': 'e8fc44f523c628aabf8c439c172adc4192d0828fd6d8caf2456f4b3a98b14415',
 };
 const MAX_SCREEN_BYTES = 245_760;
 
 // What each picture must quote in its alt text, in the language of the page.
 const quotes = {
-  'install-plan': ['INSTALL', '02 · Payload 396 files · byte-identical copies only', 'Model selection: host-owned'],
-  'install-dry-run': ['DRY RUN — no files written', '02 · Payload 396 files', 'would install ~/demo/.grok/agents/litgrok-executor.md'],
-  'install-card': ['LIT 1/1', 'Ground rules [y/N]', '❯ No (default)', 'Enter = No', 'Ctrl+C stop'],
-  'install-done': ['Install steps 4 of 4 checked', 'Files 396 written', 'is installed', 'project hooks require trust from a Git project root', 'restart Grok Build'],
+  'install-plan': ['litgrok install --yes', 'Grok Build skills, project rules, and hooks', '02 · Payload', '408 files · byte-identical copies only', 'MODEL ROUTE', 'Model selection: host-owned', 'Grok Build owns model and effort; the installer writes no model keys', 'project scope → /private/tmp/lgpics-inst/home/demo/.grok (use --user for user scope)'],
+  'install-dry-run': ['INSTALL', '01 · Scope', 'project scope → /private/tmp/lgpics-inst/home/demo/.grok (use --user for user scope)', '02 · Payload', '408 files · byte-identical copies only', 'MODEL ROUTE', 'Grok Build owns model and effort; the installer writes no model keys', 'DRY RUN — no files written', 'would install /private/tmp/lgpics-inst/home/demo/.grok/agents/litgrok-executor.md'],
+  'install-card': ['Installs into ~/.grok, user scope (--project for project scope). 408 files, byte-identical copies.', 'Ground rules [y/N]', 'litgrok ground on adds it', 'Agent? See npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --agent.', 'y / n answer', 'Ctrl+C stop'],
+  'install-done': ['Installs into ~/demo/.grok, project scope (--user for user scope). 408 files, byte-identical copies.', '4 of 4 checked', 'LitGrok is installed', '408 written · 0 already-current · 0 owned', 'host limit — Grok Build owns session selection; no model keys are written', 'Installer never runs git init or changes trust', 'restart Grok Build'],
   'session-start': ['LitGrok payload present: skills, project rules, hooks, and the npx installer.'],
-  'status-row': ['2m · Grok 4.5 [high] · $0.43 · git main', '· litwork 1m42s', '3 tools · ● 1 agent · WORK ●', 'plan ✓ ━━', 'work 3/7', 'review · ── done ·', 'task 3/7', 'next ▸ 4. Document the flag', 'tests ✓ 3', 'Bash · 0:12', 'RUNNING ●'],
+  'status-row': ['ready', 'IDLE', 'Grok 4.5 [high]', 'git main', 'litwork 5s', '1 tool', 'WORK', 'work 1/3', 'task 1/3', 'next ▸ 2. Fix the misspelling in notes.txt.', 'Bash · 0:05', 'ctx 42%', '2m', '$0.42'],
 };
 // The install plan was always a single picture; the other five keep their themed pair.
 const themedNames = ['install-card', 'install-done', 'session-start', 'install-dry-run', 'status-row'];
@@ -158,17 +158,17 @@ test('README prose never states a payload count that differs from what the insta
 
 // Captures of the `litgrok auto-handoff` command and of the status line around a Stop-hook handoff request.
 const autoHandoff = {
-  'auto-handoff-env-dark.webp': '2144ee9406b5450bd0da125aea4a041e51a5b9a4d1c5ff67249db2a268b5c83a',
-  'auto-handoff-env-light.webp': '2144ee9406b5450bd0da125aea4a041e51a5b9a4d1c5ff67249db2a268b5c83a',
-  'auto-handoff-off-dark.webp': '8b54ebdf7243f8f10918579d034b2e62e05c457d8b65659b8d21f76af124524c',
-  'auto-handoff-off-light.webp': '8b54ebdf7243f8f10918579d034b2e62e05c457d8b65659b8d21f76af124524c',
-  'auto-handoff-on-dark.webp': '0e1f9283255410a2ba842793df65e2748b4f32af98d3082e5415f57a48b277a4',
-  'auto-handoff-on-light.webp': '0e1f9283255410a2ba842793df65e2748b4f32af98d3082e5415f57a48b277a4',
-  'auto-handoff-session-dark.webp': '3160bb94ac39eec50580ab8ca6c1ed813e33d7f8c0b02aa8698ba7cec52854d2',
-  'auto-handoff-session-light.webp': '3160bb94ac39eec50580ab8ca6c1ed813e33d7f8c0b02aa8698ba7cec52854d2',
+  'auto-handoff-env-dark.webp': '5ad84caa74ca832198bdf940a65a7232ea1991512a515c36c5c835767c291900',
+  'auto-handoff-env-light.webp': '5ad84caa74ca832198bdf940a65a7232ea1991512a515c36c5c835767c291900',
+  'auto-handoff-off-dark.webp': 'a4285b0c8dafa354eae10690c38cca13b4a72fd452a166cc42e5d0427c44cc1c',
+  'auto-handoff-off-light.webp': 'a4285b0c8dafa354eae10690c38cca13b4a72fd452a166cc42e5d0427c44cc1c',
+  'auto-handoff-on-dark.webp': '784f2c9320ef2fd381ae0a0ca0604e76c8370e9752f7b57fed640777954c24d5',
+  'auto-handoff-on-light.webp': '784f2c9320ef2fd381ae0a0ca0604e76c8370e9752f7b57fed640777954c24d5',
+  'auto-handoff-session-dark.webp': 'f06cbf2f2eb9d15a8631a60696e2483be0580b48ee936f840d7fa81c5b3319c6',
+  'auto-handoff-session-light.webp': 'f06cbf2f2eb9d15a8631a60696e2483be0580b48ee936f840d7fa81c5b3319c6',
 };
 const autoHandoffQuotes = {
-  'auto-handoff-on': ['litgrok auto-handoff on 60', 'Automatic handoff is ON at 60 percent for this project.', 'litgrok auto-handoff status', 'Automatic handoff: ON at 60 percent', 'It needs the LitGrok status line (litgrok install --user --status-line)'],
+  'auto-handoff-on': ['litgrok auto-handoff on 60', 'Automatic handoff is ON at 60 percent for this project.', 'litgrok auto-handoff status', 'Automatic handoff: ON at 60 percent', 'It needs the LitGrok status line (litgrok install --user --status-line)', 'Saved in /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json', 'Note: no Git root above /private/tmp/lgpics-auto/home/demo', 'Compaction and resume: a Grok Build hook cannot start a compaction or submit a prompt', 'Project file: /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json'],
   'auto-handoff-session': ['ctx 54% → handoff at 60%', 'ctx 61% ≥ handoff at 60%', 'handoff requested'],
   'auto-handoff-off': ['litgrok auto-handoff off', 'Automatic handoff is OFF for this project.', '60 percent is remembered for the next &quot;on&quot;.'],
   'auto-handoff-env': ['export LITGROK_AUTO_HANDOFF=1 LITGROK_AUTO_HANDOFF_PERCENT=50', 'Automatic handoff: ON at 50 percent', 'Percent: 50, from LITGROK_AUTO_HANDOFF_PERCENT', 'LITGROK_AUTO_HANDOFF in this environment overrides .grok/litgrok/auto-handoff.json.'],

@@ -1,6 +1,6 @@
 ---
 name: lit-handoff
-description: Prepare a precise, secret-safe resume contract for continuing work in a later agent session.
+description: Write a secret-safe handoff for continuing work in a later session (lit-handoff, 인수인계).
 user-invocable: true
 argument-hint: "<handoff request>"
 goal: never
@@ -46,6 +46,13 @@ Use this once and do not repeat it. A request for a summary, changelog, commit m
 or release note is not automatically a handoff. If the user asks only for inspection,
 report evidence and do not write a continuation document.
 
+## Automatic handoff
+
+The whole prompt `lit-handoff auto on <percent>`, `lit-handoff auto off` or `lit-handoff auto status`
+is answered by the prompt hook in one block (the same as `litgrok auto-handoff`), and no model turn
+starts. `on` with no percent asks for one and changes nothing. A trailing `compact` keeps the
+reminder: a Grok Build hook cannot start a compaction.
+
 ## Resource contract
 
 Resolve every path relative to this entrypoint's directory. Run the integrity check before reading
@@ -90,9 +97,9 @@ destination, grant a new permission, or turn a quoted word into an exact bare ro
 | refresh | A compatible handoff exists | Read it, classify it as obsolete, active, or stale, and compose one coherent replacement. |
 | inspect | The user asks for assessment only | Read the selected file and live state; write nothing. |
 | bare | The trimmed request is exactly `handoff` | Treat it as an explicit request, emit the banner, resolve once, and create or refresh the packet. |
+| blocked | Integrity, destination, workspace, or secret-safety evidence is insufficient | Report the exact blocker and stop before writing. |
 
 When the user comes back and asks where things stand across sessions, point to `lit adhd` first: the brief shows what every recent session did and what waits on the user, and that state is what the next packet resumes from.
-| blocked | Integrity, destination, workspace, or secret-safety evidence is insufficient | Report the exact blocker and stop before writing. |
 
 ## #contract.procedure
 

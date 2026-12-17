@@ -1,6 +1,6 @@
 ---
 name: lit-burnoff-file
-description: Clean generated prose patterns in one authorized file while preserving supported meaning and verifying the diff.
+description: Clean generated prose patterns in one file while preserving meaning.
 user-invocable: true
 argument-hint: "<path>"
 paths: "**/*.md"

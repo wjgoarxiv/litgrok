@@ -123,6 +123,18 @@ function resultText(result) {
   return { text: parts.join('\n').slice(-RESULT_TAIL_CHARACTERS), exitCode };
 }
 
+// An interface probe: a browser check of a rendered page. Its verdict is the exit code, and a BLOCKED line fails it.
+const PROBE_COMMAND = /(?:^|[\s;&|(/])(?:playwright|agent-browser|lighthouse|pa11y|axe|interface-probe|visual-qa)\b/u;
+
+/** The verdict of an interface probe run ('pass' or 'fail'), or null when the call was no probe or has no exit code. */
+export function probeVerdict({ toolInput, toolResult }, failed = false) {
+  const command = toolInput?.command ?? toolInput?.cmd;
+  if (typeof command !== 'string' || command.length > 16 * 1024 || !PROBE_COMMAND.test(commandWords(command))) return null;
+  const { text, exitCode } = resultText(toolResult);
+  if (failed || /^\s*BLOCKED\b/mu.test(text)) return 'fail';
+  return exitCode === null ? null : exitCode === 0 ? 'pass' : 'fail';
+}
+
 /**
  * The verdict of a test run, or null when the tool call was not a test run or its outcome cannot be
  * read. Returns { verdict: 'pass' | 'fail', count? }: the passing count for a pass, the failing count

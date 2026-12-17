@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { ruleWithDetails } from './support/rule-text.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const read = (path) => readFileSync(join(root, path), 'utf8');
@@ -84,7 +85,7 @@ const NEGATIVE = [
 ];
 
 function motionSection() {
-  const rule = read('.grok/rules/00-litgrok.md');
+  const rule = ruleWithDetails(join(root, '.grok'));
   const start = rule.indexOf('## New film selection');
   assert.ok(start >= 0, 'the rule has no motion section');
   const end = rule.indexOf('\n## ', start + 5);

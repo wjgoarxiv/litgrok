@@ -96,7 +96,7 @@ function assertRound({ lines }, label) {
   assert.doesNotMatch(stripVTControlCharacters(text), /[▯▮░▒▓▐]|ctx \[/u, `${label}: a square or textured gauge`);
   assert.equal((text.match(/\ue0b6/gu) ?? []).length, (text.match(/\ue0b4/gu) ?? []).length, `${label}: caps come in pairs`);
   // The sun's slits are the only fill without caps.
-  const bodies = text.replace(/\u001b\[48;2;26;16;48m[^\n]*?\u001b\[0m/gu, '');
+  const bodies = text.replace(/\u001b\[48;2;26;27;38m[^\n]*?\u001b\[0m/gu, '');
   for (const [, before, after] of bodies.matchAll(/(.|^)\u001b\[0?m?(?:\u001b\[[\d;]*m)*\u001b\[[\d;]*48;2;[\d;]+m[^\u001b]*(?:\u001b\[(?:38|48);2;[\d;]+m[^\u001b]*)*\u001b\[0m(?:\u001b\[[\d;]+m)?(.)/gu)) {
     assert.ok(before === '\ue0b6' && after === '\ue0b4', `${label}: a fill between "${before}" and "${after}"`);
   }

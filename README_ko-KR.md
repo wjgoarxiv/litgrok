@@ -83,11 +83,10 @@ Grok Build에서는 시작하는 방식이 조금 다릅니다. Grok Build는 �
 `lit`만 보내거나 `lit.`처럼 뒤에 문장부호만 붙이면 아무것도 묻지 않습니다. 스킬을 고를 때 프로젝트 규칙은 여전히
 맨 앞의 `lit`을 봅니다. 어떤 스킬이 돌지 확실히 하고 싶다면 `lit`을 앞에 쓰거나 `/litwork`를 쓰세요.
 
-`lit` 없이 보낸 프롬프트는 평소의 Grok Build 턴으로 흘러갑니다. 프로젝트 규칙에는 이런 프롬프트에 자주 맞는 스킬을
-적은 고정된 줄이 하나 있습니다. 요청이 막연하면 `deep-interview`, 고치기 전에 계획이 필요하면 `lit-plan`, diff를
-봐야 하면 `review-work` 같은 식입니다. 맞는 스킬이 있으면 Grok이 "none"과 함께 권할 수 있고, 직접 고르기 전에는
-아무것도 불러오지 않습니다. 이 줄이 매 턴 똑같은 까닭은 Grok Build가 프롬프트 훅의 출력을 버려서, 프롬프트마다
-따로 쓴 제안이 Grok에게 닿지 않기 때문입니다.
+`lit` 없이 보낸 프롬프트는 평소의 Grok Build 턴으로 흘러가고, LitGrok은 여기에 아무것도 붙이지 않습니다. 예외는
+다이어그램, 데이터 그림, 장비 도면, 영상을 만들어 달라는 요청뿐입니다. 이때는 그 턴의 첫 도구 호출이 해당 스킬을
+"none"과 함께 권하고, 직접 고르기 전에는 아무것도 불러오지 않습니다. 제안이 도구 호출을 기다리는 까닭은 Grok
+Build가 프롬프트 훅의 출력을 버리기 때문입니다.
 
 **본격적으로.** 큰 작업은 한 단계씩 나아갑니다. 각 단계의 결과를 다음 단계가 이어받고, 필요 없는 단계는 건너뛰면
 됩니다. 단계마다 스킬 이름 앞에 슬래시를 붙여 부릅니다.
@@ -119,6 +118,7 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
 | 압축 뒤에도 이어서 일하기 | 자동 핸드오프 켜기 | [자동 핸드오프](#자동-핸드오프) |
 | Grok Bot에서 쓰기 | Cursor 마켓플레이스 추가 | [Grok Bot과 Cursor에서 LitGrok 쓰기](#grok-bot과-cursor에서-litgrok-쓰기) |
 | 발표자료, 문서, 그림 만들기 | 확장 설치 | [확장 스킬](#확장-스킬) |
+| 설정 바꾸기, 실행 되돌리기 | `litgrok config`, `start-work restore` | [명령과 설정](#명령과-설정) |
 | LitGrok 업데이트, 제거 | `doctor`, `install`, `uninstall` | [필요한 것, 업데이트, 제거](#필요한-것-업데이트-제거) |
 
 ## 30초 설치
@@ -128,6 +128,8 @@ Node.js와 Grok Build가 있으면 됩니다. 써 보고 싶은 프로젝트의 
 ```bash
 npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
 ```
+
+전역 `npm install -g @litfamily/litgrok`은 패키지만 내려받고 아무것도 설치하지 않습니다. postinstall이 `litgrok install` 줄을 출력하지만 기본 npm 실행은 postinstall 출력을 숨기므로(`--foreground-scripts`를 붙이면 보입니다), 위 줄은 직접 실행해야 합니다.
 
 설치 프로그램은 LitGrok의 스킬, 에이전트, 프로젝트 규칙, 훅을 `<project>/.grok/`에 복사하고 다른 곳은 건드리지
 않습니다. 마지막 카드에 `LitGrok … is ready`(`--yes`면 `Status: Ready`)가 있어야 하고, 사용자만 할 수 있는 두 단계([빠른 시작](#빠른-시작) 1단계)도
@@ -139,7 +141,7 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
 | `--round` | 아이콘 글꼴이 없을 때 상태 행의 둥근 끝을 위한 작은 글꼴을 추가함 | 상태 행의 끝이 네모일 때 |
 | `--user` | `~/.grok/`에 설치해 어느 프로젝트에서나 스킬과 규칙이 있게 함 | 모든 프로젝트에서 쓰고 싶을 때 |
 | `--user`에 붙인 `--status-line` | LIT 상태 행을 켬 | Grok은 상태 행을 사용자 설정에서만 읽음 |
-| `@latest` 자리의 `--package @litfamily/litgrok@1.0.56` | 이 릴리스로 고정 | 팀 전체가 같은 파일을 쓰게 하고 싶을 때 |
+| `@latest` 자리의 `--package @litfamily/litgrok@1.1.0` | 이 릴리스로 고정 | 팀 전체가 같은 파일을 쓰게 하고 싶을 때 |
 
 <details>
 <summary>같은 패키지를 두는 곳: 이 프로젝트, 사용자 계정, Grok Bot</summary>
@@ -193,6 +195,7 @@ xAI Grok Build용 스킬 묶음인 LitGrok을 이 프로젝트에 설치해 줘.
    - 턴이 끝나면 터미널 알림을 보낼까? 기본값: 아니요. --user --notify: 예.
    - LitGrok 규칙 파일에 짧은 기본 규칙(ground rules)을 넣을까? 기본값: 예. --no-ground: 아니요.
    - 상태 행의 끝을 어떻게 그릴까? 기본값: auto 또는 전에 저장한 선택. --glyphs: 옵션 뒤에 round, square, auto 가운데 하나.
+   - 이 설치가 기록할 권한 모드는? 기본값: safe. --permission-mode --yolo: 첫 옵션 뒤에는 safe, balanced, yolo 가운데 하나, 두 번째 옵션만 쓰면 yolo.
    - 자동 핸드오프는 꺼진 채로 시작해. 나중에 내가 npm exec --yes --package @litfamily/litgrok@latest -- litgrok auto-handoff on <percent>로 켤 수 있어.
    - 아이콘 글꼴: --round는 이 컴퓨터에 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을 ~/Library/Fonts(macOS)나 ${XDG_DATA_HOME:-~/.local/share}/fonts(Linux)에 추가해. Windows에서는 글꼴을 추가하지 않아.
 3. 내가 예라고 할 때까지 기다려. 이 패키지만 쓰고 다른 소스를 추가하지 마. 훅 승인, 신뢰, 로그인은 나 대신 하지 마.
@@ -261,8 +264,8 @@ LitGrok만으로는 슬라이드, 보고서, 그림을 만들지 않습니다. L
 신뢰와 재시작)이 나옵니다.
 
 <table>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-banner.webp" width="820" alt="터미널에서 실행한 litgrok install: 줄무늬 노을 위의 픽셀 LIT 마크, 버전과 Grok Build skills, project rules, hooks가 적힌 litgrok 줄, Installs into ~/.grok와 user scope 안내, 그리고 LIT 1/1 Ground rules 카드에 Yes 버튼과 No (default) 버튼, 키 안내 y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · 첫 질문</td></tr>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-done.webp" width="820" alt="마무리 카드: LitGrok is installed. Installed: scope ~/.grok, files 400 written, status line configured, ground rules in your user rule. Settings: model route host-owned, model picker and output styles left to Grok Build. Next: project hooks require trust from a Git project root; restart Grok Build." /><br /><b>litgrok install</b> · 설치 결과</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-banner.webp" width="820" alt="터미널에서 실행한 litgrok install: 줄무늬 노을 위의 픽셀 LIT 마크, 현재 버전과 Grok Build skills, project rules, hooks가 적힌 litgrok 줄, Installs into ~/.grok, user scope, 408 files, byte-identical copies 안내, 그리고 LIT 1/1 Ground rules 카드에 Yes 버튼과 No (default) 버튼, 키 안내 y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · 첫 질문</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-done.webp" width="820" alt="마무리 카드: LitGrok 설치 완료. Installed: scope ~/.grok, files 408 written, status line configured, ground rules in your user rule. Settings: model route host-owned, model picker and output styles left to Grok Build. Next: project hooks require trust from a Git project root; restart Grok Build." /><br /><b>litgrok install</b> · 설치 결과</td></tr>
 </table>
 
 ### 일하는 모습 지켜보기
@@ -272,10 +275,10 @@ LitGrok만으로는 슬라이드, 보고서, 그림을 만들지 않습니다. L
 상태에 따라 바뀝니다. 사용자를 기다릴 때는 금색이고, 쉴 때는 어두워집니다.
 
 <table>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-working.webp" width="820" alt="Grok Build 세션의 LitGrok 상태 카드: 윗변에 LIT 알약과 litwork 1m40s, 1 tool, 2 agents, WORK. 단계 지도에서 plan에 체크, work 3/7이 켜져 있고, task 3/7 옆에 next, 4. Keep escaped quotes inside a field. 스킬 litwork와 tests passing 12, context 42%, 2m, Grok 4.5 [high], $0.43, git main. 오른쪽에는 별과 함께 반쯤 잠긴 해." /><br /><b>상태줄</b> · 작업이 진행 중일 때</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-working.webp" width="820" alt="Grok Build 세션의 LitGrok 상태 카드: 윗변에 파랑에서 분홍으로 이어지는 Tokyo Night 그라디언트 LIT 알약과 litwork 5s, 1 tool, WORK. 단계 지도에서 work 1/3이 켜져 있고, task 1/3 옆에 next, 2. Fix the misspelling in notes.txt. 스킬 litwork. Bash 0:05. context 42%, 2m, Grok 4.5 [high], $0.42, git main. 오른쪽에는 별과 함께 청록·파랑·보라로 반쯤 잠긴 해." /><br /><b>상태줄</b> · 작업이 진행 중일 때</td></tr>
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-your-turn.webp" width="820" alt="같은 카드의 윗변에 YOUR TURN과 question, 실행 중인 도구로 Ask 0:03, 금색 해." /><br /><b>상태줄</b> · 질문이 사용자를 기다릴 때</td></tr>
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-handoff.webp" width="820" alt="같은 카드의 윗변과 스킬 줄에 경고 context 54% at or above 50%, 아랫변에 handoff@50%." /><br /><b>상태줄</b> · 컨텍스트가 핸드오프 지점을 넘었을 때</td></tr>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-done.webp" width="820" alt="끝난 review-work의 카드: plan, work, review, done이 모두 체크, task 7/7, 리뷰 레인 behavior, test 12, safety, integration, documentation, regression, 윗변에 별이 있는 DONE, 초록 테두리." /><br /><b>상태줄</b> · 끝났을 때</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-done.webp" width="820" alt="끝난 review-work의 카드: plan, work, review, done이 모두 체크, task 7/7, 리뷰 레인 behavior, test, safety, integration, documentation, regression, 윗변에 별이 있는 DONE, 초록 테두리." /><br /><b>상태줄</b> · 끝났을 때</td></tr>
 </table>
 
 ### 목표로 시작해 목록으로 끝내기
@@ -284,14 +287,22 @@ LitGrok만으로는 슬라이드, 보고서, 그림을 만들지 않습니다. L
 끝났다는 목표입니다. Grok Build는 프롬프트 훅이 출력한 글을 버리므로, 질문은 첫 도구 호출에 실려 가고 Grok이 사용자에게 보여 줍니다.
 `yes`라고 답하면 목표가 켜집니다.
 
-계획한 실행(`lit plan` 다음 `yes`) 동안 Grok은 사용자 없이 계속 일합니다. 되돌릴 수 없거나 내 컴퓨터 밖으로 나가는 일, 예컨대 버전
-올리기, 태그, 배포, 푸시는 실행하지 않고 보류합니다. 할 수 있는 만큼 끝나면 단계를 하나씩 풀어 쓴 목록과, 정리하는 데 필요한 몇 가지
-답이 한 번에 나옵니다. 모든 행에 체크가 들어가고 계획의 자체 확인이 통과하면 실행이 스스로 닫힙니다.
+계획한 실행(`lit plan` 다음 `yes`) 동안 Grok은 아무것도 묻지 않고 계속 일합니다. 첫 단계 전에 LitGrok이 프로젝트의 스냅샷을
+`.grok/litgrok/` 아래 비공개 폴더에 저장합니다. 그다음에는 로컬 호출이 모두 실행됩니다. 거절하는 것은 몇 가지뿐입니다.
+푸시, 태그, 배포, 버전 올리기, 계획에 이름이 없는 커밋, git 기록을 지우는 호출, 비밀과 설정, `.git`이나 프로젝트 밖에 쓰기,
+내려받은 것을 바로 셸로 넘기기, `sudo`입니다. 거절한 일은 마지막 보고 한 번에 적히고, 실행을 되돌리는 줄도 함께 나옵니다.
+`litgrok start-work restore <run id>`는 실행이 시작될 때의 모습으로 파일을 되돌리고, `--exact`를 붙이면 그 뒤에 생긴 파일도
+지웁니다. 스냅샷에서는 `.env`와 키 파일, `node_modules`, 5MB가 넘는 파일, 자기 git 저장소를 가진 폴더가 빠지고, 최근 다섯 번의 실행을
+남깁니다. 모든 행에 체크가 들어가고 계획의 자체 확인이 통과하면 실행이 스스로 닫힙니다.
+
+대신 묻는 실행을 쓰려면 `litgrok start-work autonomy ask`(또는 `litgrok config autonomy ask`)를 실행하세요. `zero-touch`로 바꾸면 기본으로
+돌아갑니다. Git이 없는 폴더나 500MB 또는 파일 5만 개를 넘는 프로젝트는 ask 모드로 실행되고, 그렇다고 한 번 알려 줍니다. ask 모드에서는
+이런 단계를 보류했다가, 단계를 하나씩 풀어 쓴 목록과 정리하는 데 필요한 몇 가지 답을 아래처럼 한 번에 보여 줍니다.
 
 <table>
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/goal-question.webp" width="820" alt="lit loop make the CSV parser keep commas inside quoted fields를 입력한 뒤: Set goal for this lit-loop: /goal npm test exits 0 and this is done: make the CSV parser keep commas inside quoted fields (yes / no). yes는 목표를 켜고 붙여 넣을 /goal 줄을 주며, no는 목표 없이 계속 일합니다." /><br /><b>lit loop</b> · 목표 질문<br /><code>lit loop make the CSV parser keep commas inside quoted fields</code></td></tr>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="실행 끝 목록: 계획이 사용자를 기다립니다. 기다리는 행 4(bump to 0.3.1, tag and publish), 보류된 단계 네 개 npm version patch, git tag v0.3.1, npm publish --access public, git push origin main --tags, 그리고 답 lit approve x, lit deny, lit skip-row, lit pause." /><br /><b>start-work</b> · 실행 끝 목록</td></tr>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/done.webp" width="820" alt="계획이 끝났습니다. 모든 행에 체크가 들어갔고 node ok.mjs가 통과했습니다. 사용자의 마지막 답 lit deny가 보류된 단계 4개를 버렸고, 그 명령들은 이 실행에서 계속 거부됩니다." /><br /><b>start-work</b> · 실행이 스스로 닫힘</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="실행 끝 목록: 계획이 사용자를 기다립니다. 기다리는 행 4(Bump, tag and publish; BLOCKED: the bump, tag, publish and push wait for the user), 최신순 보류 단계 네 개 git push origin main --tags, npm publish --access public, git tag v0.3.1, npm version patch. 답하면 보류된 순서대로 실행됩니다. 답은 lit approve x, lit deny, lit clear, lit skip-row, lit pause 중 하나입니다." /><br /><b>start-work</b> · 실행 끝 목록</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/done.webp" width="820" alt="계획이 끝났습니다. 모든 행에 체크가 들어갔고 node ok.mjs가 통과했습니다. 사용자의 마지막 답 lit deny가 보류된 단계 4개를 정리했고, 아무것도 실행되지 않았으며 그 정확한 명령들은 이 실행에서 계속 거부됩니다." /><br /><b>start-work</b> · 실행이 스스로 닫힘</td></tr>
 </table>
 
 ### 쉬었다 돌아온 뒤
@@ -364,12 +375,17 @@ go
 - **`/lit-plan`과 `/start-work`**는 큰 변경에 맞습니다. 계획을 읽고 승인해야 `/start-work`가 실행합니다.
   그다음에는 자리를 비워도 됩니다. 턴이 끝날 때마다 LitGrok이 계획을 보고, 열린 행이 있으면 Grok이 계속 일하게 합니다.
   모든 행에 체크가 있고 계획의 `## Done when` 확인이 통과하면 실행이 스스로 닫히고, Grok이 한 줄로 알려 줍니다.
-  push처럼 프로젝트 밖으로 나갈 수 있는 단계는 실행하지 않고 미뤄 두며, 돌아오면 기다리는 일을 짧은 목록 하나로
-  보여 줍니다. 로컬 단계는 `lit approve`, 바깥으로 나가는 단계는 `lit approve x`(이것만 정확히), 버리려면 `lit deny`,
+  기본 실행은 아무것도 묻지 않습니다. 스냅샷을 먼저 저장하고 로컬 호출을 모두 실행하며, 위에 적은 몇 가지만 거절합니다.
+  push처럼 거절한 단계는 `litgrok start-work restore <run id>` 줄과 함께 마지막 보고에 적히고, 그 줄이 프로젝트를 되돌립니다.
+  ask 모드(`litgrok start-work autonomy ask`)에서는 이런 단계를 미뤄 두고, 돌아오면 기다리는 일을 짧은 목록 하나로
+  보여 줍니다. 로컬 단계는 `lit approve`, 바깥으로 나가는 단계는 `lit approve x`(이것만 정확히), 버리고 계속 거절하려면 `lit deny`,
+  거절하지 않고 목록만 비우려면 `lit clear`(`lit 비우기`),
   할 수 없는 행은 `lit skip-row`, 멈추고 다시 시작하려면 `lit pause`와 `lit resume`으로 답합니다. 목록에는 답으로
   실행할 수 있는 단계만 번호를 달고 나오며, 로컬 `[B]`가 바깥 `[X]`보다 앞서고 번호가 곧 실행 순서입니다. 가드가 멈춘
   호출은 첫 줄에서 일부러 멈췄다고 밝히므로 고장처럼 읽히지 않습니다. `Run charter:` 줄에는 프로젝트 밖의 저장소도 적을
-  수 있고, 실행은 그 저장소의 그 브랜치에 이름을 댄 파일을 커밋합니다.
+  수 있고, 실행은 그 저장소의 그 브랜치에 이름을 댄 파일을 커밋합니다. 프롬프트 전체가 `lit check-back`이면 모델 턴을 시작하지
+  않고 실행이 어디쯤인지 알려 줍니다. 대화가 idle일 때 `/compact`를 실행한 뒤에는 `continue`를 입력하세요. Grok Build는 훅이
+  압축을 시작하거나 프롬프트를 대신 입력하게 하지 않습니다.
 - **`/review-work`**는 있는 것을 보고 대상을 고릅니다. 브랜치나 diff, 체크된 계획 항목이 있으면 변경을, 체크된 항목이
   없는 계획만 있으면 계획을 검토하고, `/review-work plan`과 `/review-work work`로 직접 정할 수도 있습니다.
   `review-plan <계획>`이나 `lit 계획 리뷰`로 시작해도 계획 검토가 열립니다. 변경 사항은 읽기 전용 검토 레인 여섯 개로
@@ -401,7 +417,7 @@ go
   보고합니다.
 - **`/lit-plan`은 질문 하나로 작업까지 시작합니다.** 계획 끝에 확인 명령을 적으면 승인 질문이
   `Approve plan and start work? (yes / yes goal / edit / no)`가 되고, 그 아래 줄에 `Goal: /goal <condition>`이 붙습니다.
-  정확히 `yes`라고 하면 `start-work`가 목표 없이 그 계획으로 시작되고, `yes goal`이라고 하면 시작과 함께 끝 지점도
+  `go`만 입력해도 두 시간 동안은 `yes`와 똑같이 답합니다. 정확히 `yes`라고 하면 `start-work`가 목표 없이 그 계획으로 시작되고, `yes goal`이라고 하면 시작과 함께 끝 지점도
   목표로 걸립니다. 쓸 만한 확인 명령이 없으면
   `Approve plan and start work? (yes / no)`라고 묻고 목표가 없는 이유를 말합니다. Grok Build의 `/goal`은 사용자만 입력할
   수 있으므로, LitGrok은 붙여 넣을 줄을 건네고 턴이 끝날 때마다 같은 조건을 확인합니다. 질문 바로 위 줄에는 먼저 한 번
@@ -425,25 +441,30 @@ LitGrok 스킬을 부르는 프롬프트가 나오기 전까지는 컨텍스트 
   단계에는 불이 들어오고 계획에서 체크한 작업 수가 붙습니다. 오른쪽에는 지금 돌고 있는 도구가 나옵니다.
 - **작업:** 계획이 얼마나 왔는지 보여 주는 게이지와 다음에 할 작업입니다.
 - **스킬:** 알약 모양의 스킬 이름, 마지막 테스트 결과, 경고가 나옵니다.
-- **아랫변:** 컨텍스트 게이지, 모델, 비용, 브랜치, 버전이 남습니다. 게이지의 채워지는 칸은 1퍼센트마다 움직이고, 색이
+- **아랫변:** 컨텍스트 게이지, 모델, 비용, 브랜치가 남습니다. 게이지의 채워지는 칸은 1퍼센트마다 움직이고, 색이
   없거나 ASCII일 때는 옆에 찍힌 퍼센트가 정확한 값을 알려 줍니다.
 
-어두운 배경의 truecolor 터미널에서 보이는 카드입니다. 터미널이나 설치된 Nerd Font가 그릴 수 있으면 알약과 게이지의
-끝이 모두 둥글고, 아니면 모두 네모입니다. `litgrok install --glyphs round`나 `square`로 선택을 저장할 수도 있습니다. 색을 적게
-쓰거나 아예 쓰지 않는 터미널과 좁은 화면에서는 같은 내용을 테두리 없는 줄로 보여 줍니다.
+어두운 배경의 truecolor 터미널에서 보이는 카드입니다. LIT 알약은 Tokyo Night 색을 지나고, 카드에는 버전 번호가 없습니다.
+터미널이나 설치된 Nerd Font가 그릴 수 있으면 알약과 게이지의 끝이 모두 둥글고, 아니면 모두 네모입니다.
+`litgrok install --glyphs round`나 `square`로 선택을 저장할 수도 있습니다. 256색 터미널은 가장 가까운 색과 네모 끝으로 같은 카드를
+받습니다. 16색이나 색이 없는 터미널, 밝은 배경, 좁은 화면에서는 같은 내용을 테두리 없는 줄로 보여 줍니다.
 
 노을도 있습니다. truecolor 터미널에서는 카드에서 글자가 쓰지 않는 자리에 반쯤 잠긴 해와 별 몇 개, 해에서 바깥으로
 반짝이며 흐르는 바다가 그려집니다. 턴이 도는 동안에는 Grok이 화면을 다시 그릴 때마다 한 단계씩 움직여서 일이 진행 중이라는
 것을 한눈에 알 수 있고, 턴과 턴 사이에는 멈춰 있습니다. 글자를 가리거나 줄을 늘리는 일은 없고, 화면이 좁으면
-작아지거나 나오지 않습니다. `LITGROK_HUD_MOTION=off`는 움직임을 멈추고, `LITGROK_HUD_COLOR=256`은 노을을 뺍니다. 밝은
-테마에서도 256을 쓰면 됩니다. 사진과 다른 스위치는 [가이드](./docs/guide_ko-KR.md#상태-행-켜기-선택)에 있습니다.
+작아지거나 나오지 않습니다. `LITGROK_HUD_MOTION=off`는 움직임을 멈추고, `litgrok config motion off`는 그 선택을 저장합니다.
+밝은 테마에서 테두리 없는 줄을 보려면 `LITGROK_HUD_COLOR=16`을 설정하세요. 사진과 다른 스위치는 [가이드](./docs/guide_ko-KR.md#상태-행-켜기-선택)에 있습니다.
 
 턴이 끝나면 카드는 `DONE ✓`을 보여 준 뒤 옅어지면서 `IDLE ○`이 되고, 작업이 어디까지 왔는지는 그대로 남습니다. 계획 턴이
-계획을 아직 저장하지 않았을 때, 핸드오프를 요청했을 때, 컨텍스트가 정해 둔 핸드오프 퍼센트에 가까워졌을 때처럼 손봐야 할
-일이 생기면 호박색으로 알려 줍니다.
+계획을 아직 저장하지 않았을 때, 핸드오프를 요청했을 때, 컨텍스트가 정해 둔 핸드오프 퍼센트에 가까워졌을 때, 실행이 단계를
+보류했거나(`YOUR TURN · 2 parked · lit approve`) 사용자를 기다리는 행만 남았을 때처럼 손봐야 할 일이 생기면 호박색으로
+알려 줍니다. 카드는 아무것도 승인하지 않으니 답은 직접 입력합니다. 도우미가 10분 이상 말이 없으면 침묵한 분 수와 함께
+`quiet for 12m`이 나오고, 설치된 LitGrok이 이 세션이 불러온 것보다 새 버전이면 `restart to <version>`이 나옵니다. 턴의 토큰
+무게와 캐시 비율은 Grok이 토큰 수를 보낼 때만 카드에 나오는데, 지금은 보내지 않습니다.
 
 턴이 끝날 때마다 Grok의 터미널 알림도 받고 싶다면 같은 설치 명령에 `--notify`를 붙이세요. 화면을 보고 있을 때도 알림이
-오고, 두 기능 모두 직접 켜기 전에는 꺼져 있습니다.
+오고, 두 기능 모두 직접 켜기 전에는 꺼져 있습니다. `litgrok config notify finish`는 3분 넘게 걸린 턴이 끝난 뒤 카드에
+`finished` 표시를 붙입니다.
 [가만히 있을 때와 일할 때의 모습, 색과 글리프를 바꾸는 설정](./docs/guide_ko-KR.md#화면에-나오는-모습)
 
 ## 자동 핸드오프
@@ -464,13 +485,13 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok auto-handoff on 60
 
 그다음 `auto-handoff status`를 실행하면 설정을 다시 읽어 보여 주고, 각 값이 어디서 왔는지와 동작을 막을 만한 문제가 있는지 알려 줍니다.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-on-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-on-light.webp" width="960" alt="demo — zsh라는 제목의 터미널 카드. litgrok auto-handoff on 60 명령이 Automatic handoff is ON at 60 percent for this project., When a turn ends with the context at or above that percent, the model is asked to write a handoff and then to tell you to run /compact., Saved in ~/demo/.grok/litgrok/auto-handoff.json을 출력합니다. 이어서 litgrok auto-handoff status가 Automatic handoff: ON at 60 percent, Set by: .grok/litgrok/auto-handoff.json, Percent: 60, from .grok/litgrok/auto-handoff.json, Grok's own auto-compact point: not reported yet (the status line reports it while automatic handoff is ON; Grok's documented default is 85 percent), It needs the LitGrok status line (litgrok install --user --status-line) to see how full the context is. Without it, nothing happens., Project file: ~/demo/.grok/litgrok/auto-handoff.json을 출력합니다." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-on-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-on-light.webp" width="960" alt="demo — zsh라는 제목의 터미널 카드. litgrok auto-handoff on 60 명령이 Automatic handoff is ON at 60 percent for this project., When a turn ends with the context at or above that percent, the model is asked to write a handoff and then to tell you to run /compact.; during a start-work run or lit-loop goal it writes the handoff and goes on., Saved in /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json.에 대한 Note: no Git root above /private/tmp/lgpics-auto/home/demo, so this setting belongs to that folder alone.를 출력합니다. 이어서 litgrok auto-handoff status가 Automatic handoff: ON at 60 percent, Set by: .grok/litgrok/auto-handoff.json, Percent: 60, from .grok/litgrok/auto-handoff.json, Grok's own auto-compact point: not reported yet (the status line reports it while automatic handoff is ON; Grok's documented default is 85 percent), It needs the LitGrok status line (litgrok install --user --status-line) to see how full the context is. Without it, nothing happens., Compaction and resume: a Grok Build hook cannot start a compaction or submit a prompt, Project file: /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json을 출력합니다." /></picture></p>
 
 ### 세션에서 보이는 것
 
 컨텍스트가 정한 퍼센트의 10포인트 안으로 들어오면 상태 행에 노란 경고가 붙어 얼마나 가까운지 보여 줍니다. 턴이 끝났을 때 컨텍스트가 정한 퍼센트 이상이면 Stop 훅이 모델에게 한 단계 더 작업을 시키고 `lit-handoff` 절차대로 인수인계 문서를 쓰라고 한 번 요청하고, 카드에는 `⚠ handoff requested`가 뜹니다.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-session-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-session-light.webp" width="960" alt="demo — grok status line이라는 제목의 터미널 카드. /litwork 턴 동안의 상태 카드 세 장이 있습니다. 카드마다 테두리가 분홍에서 보라를 거쳐 주황으로 이어지고, 윗변에 주황에서 분홍으로 물든 알약 🔥 LIT, · litwork 1m04s가, 오른쪽 끝에 2 tools와 WORK ●가 있습니다. 안에는 plan ✓, work, review, done 단계 지도에서 work가 켜져 있고, 스킬 litwork가 분홍에서 보라로 물든 알약으로 있으며, 아랫변은 게이지가 붙은 ctx 54% 또는 61%, 2m, Grok 4.5 [high], handoff@60%입니다. 오른쪽에는 금색, 주황, 분홍으로 반쯤 잠긴 해와 별, 점점이 바다가 있습니다. 54%일 때 경고는 ctx 54% → handoff at 60%, 61%일 때는 ctx 61% ≥ handoff at 60%입니다. Stop 훅이 핸드오프를 요청한 뒤에는 handoff requested가 됩니다." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-session-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-session-light.webp" width="960" alt="demo — grok status line이라는 제목의 터미널 카드. /litwork 턴 동안의 상태 카드 세 장이 있습니다. 카드마다 테두리가 분홍에서 보라를 거쳐 주황으로 이어지고, 윗변에 파랑에서 분홍으로 이어지는 Tokyo Night 그라디언트 알약 🔥 LIT, · litwork 1m40s가, 오른쪽 끝에 1 tool와 WORK ●가 있습니다. 안에는 plan ✓, work, review, done 단계 지도에서 work가 켜져 있고, 스킬 litwork가 분홍에서 보라로 물든 알약으로 있으며, 아랫변은 게이지가 붙은 ctx 54% 또는 61%, 2m, Grok 4.5 [high], handoff@60%입니다. 오른쪽에는 청록, 파랑, 보라로 반쯤 잠긴 해와 별과 바다가 있습니다. 54%일 때 경고는 ctx 54% → handoff at 60%, 61%일 때는 ctx 61% ≥ handoff at 60%입니다. Stop 훅이 핸드오프를 요청한 뒤에는 handoff requested가 됩니다." /></picture></p>
 
 문서가 저장되면 모델은 "Handoff saved. Run /compact now." 한 줄로 마무리합니다. 훅으로는 Grok의 압축을 시작할 수 없으니 이때 `/compact`를 직접 입력하세요. 그다음 턴이 끝날 때 LitGrok은 저장된 인수인계 문서를 모델에게 알려 주고, 현재 파일을 확인한 뒤 문서에 적힌 다음 단계부터 이어 가라고 요청합니다.
 
@@ -480,7 +501,7 @@ Grok도 설정을 바꾸지 않았다면 85퍼센트에서 스스로 압축하�
 
 `auto-handoff off`는 프로젝트에서 기능을 끄고 퍼센트는 기억해 둡니다. 나중에 숫자 없이 `auto-handoff on`만 실행해도 같은 숫자로 다시 켜집니다.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-off-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-off-light.webp" width="960" alt="demo — zsh라는 제목의 터미널 카드. litgrok auto-handoff off 명령이 Automatic handoff is OFF for this project., 60 percent is remembered for the next &quot;on&quot;., Saved in ~/demo/.grok/litgrok/auto-handoff.json을 출력합니다." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-off-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-off-light.webp" width="960" alt="demo — zsh라는 제목의 터미널 카드. litgrok auto-handoff off 명령이 Automatic handoff is OFF for this project., 60 percent is remembered for the next &quot;on&quot;., Saved in /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json을 출력합니다." /></picture></p>
 
 Grok Build를 시작하는 환경에서 정할 수도 있습니다. 셸 하나나 스크립트에서만 다르게 쓰고 싶을 때 편합니다.
 
@@ -488,7 +509,7 @@ Grok Build를 시작하는 환경에서 정할 수도 있습니다. 셸 하나�
 - **`LITGROK_AUTO_HANDOFF_PERCENT`**는 퍼센트를 정하며 저장된 값보다 우선합니다.
 - **`status`**는 환경 변수가 프로젝트 파일을 덮어쓰고 있으면 알려 줍니다.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-env-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-env-light.webp" width="960" alt="demo — zsh라는 제목의 터미널 카드. export LITGROK_AUTO_HANDOFF=1 LITGROK_AUTO_HANDOFF_PERCENT=50 다음에 litgrok auto-handoff status 명령이 Automatic handoff: ON at 50 percent, Set by: LITGROK_AUTO_HANDOFF, Percent: 50, from LITGROK_AUTO_HANDOFF_PERCENT, LITGROK_AUTO_HANDOFF in this environment overrides .grok/litgrok/auto-handoff.json.을 출력하고, 이어서 자동 압축 지점과 상태 행 안내, Project file: ~/demo/.grok/litgrok/auto-handoff.json이 나옵니다." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-env-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-env-light.webp" width="960" alt="demo — zsh라는 제목의 터미널 카드. export LITGROK_AUTO_HANDOFF=1 LITGROK_AUTO_HANDOFF_PERCENT=50 다음에 litgrok auto-handoff status 명령이 Automatic handoff: ON at 50 percent, Set by: LITGROK_AUTO_HANDOFF, Percent: 50, from LITGROK_AUTO_HANDOFF_PERCENT, LITGROK_AUTO_HANDOFF in this environment overrides .grok/litgrok/auto-handoff.json., 그 뒤에 auto-compact와 상태줄, compaction 안내와 Project file: /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json을 출력합니다." /></picture></p>
 
 [단계별 동작 전체, 오래됐거나 다른 세션이 쓴 인수인계 문서를 어떻게 다루는지까지](./docs/guide_ko-KR.md#자동-핸드오프-자세히)
 
@@ -511,12 +532,70 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok ground on
 `install --no-ground`는 그 한 번만 건너뜁니다. 저장소 하나에만 두고 싶다면, 승인한 lit-init이 `litgrok ground project`로
 같은 약속을 프로젝트 파일 `.grok/rules/10-litgrok-ground.md`에 둘 수 있습니다.
 
+## 알아서 쓰는 스킬과 helper
+
+프롬프트를 `lit`으로 시작하면 LitGrok이 맞는 스킬을 고르고, 각 스킬의 핵심 단계를 Grok에게 줍니다. 그래서 모델이 스킬 파일을
+하나하나 열어 보지 않아도 됩니다. 이렇게 핵심 단계가 함께 가는 스킬은 일곱 개입니다. `debugging`, `refactor`,
+`structural-search`, `litresearch`, `lit-humanizer`, `lit-crucible`, `review-work`입니다. Grok은 첫 파일을 고치기 전에
+`Skills: debugging use`처럼 선택을 한 줄로 밝히거나 `<skill> skip: <이유>`를 쓰고, 그 단계를 따릅니다. "근본 원인을 찾아 줘",
+"동작은 그대로 두고 리팩터링해 줘" 같은 평범한 말이면 충분합니다. 직접 고르려면 `lit` 뒤에 스킬을 적으세요. `lit +debug 로그인
+충돌`, `lit +refactor src/dates.js`, `lit +viz +ui 대시보드 만들어줘`처럼 쓰며, 이름 하나만 적어도 됩니다. 계획에는 리드 곁에
+스킬이 여덟 개까지 붙습니다.
+
+일이 크거나 위험하면 helper도 부릅니다. 어떤 helper를 쓸지는 프롬프트의 말만 보고 정하며, 다섯 단의 사다리 위에 있습니다.
+
+- `single`: 작은 수정은 한 번에 끝냅니다.
+- `explore`: 저장소 전체를 살피는 일은 읽기만 하는 탐색 helper가 먼저 봅니다.
+- `parallel`: 이름을 댄 여러 패키지에 걸친 일은 패키지마다 helper를 하나씩 두고, 파일을 쓰는 helper는 각자 worktree에서 일합니다.
+- `fan-out`: 비슷한 항목이 수십 개면 먼저 크기와 비용을 알려 주고 한 번 묻습니다.
+- `review`: 마이그레이션, 로그인·토큰 코드, 릴리스 같은 위험한 변경은 끝내기 전에 새 검토 helper가 봅니다. 검토 helper의 지시서에는
+  5분 안팎의 제한이 들어가고, 가장 있을 법한 실패부터 보게 합니다.
+
+`litgrok why "<프롬프트>"`는 어떤 프롬프트든 그 단, 스킬 계획, 그것을 고른 규칙을 보여 주고 아무것도 바꾸지 않습니다.
+`lit` 없는 프롬프트에는 아무것도 붙지 않습니다. Grok Build는 이 안내를 그 차례의 첫 도구
+호출 때 건네므로, 도구를 쓰지 않는 답에는 붙지 않습니다.
+
+## 명령과 설정
+
+LitGrok은 대부분 명령 없이 씁니다. `lit`을 치고 일하면 됩니다. 나머지를 돌보는 명령은 아래와 같습니다. 모두 프로젝트
+폴더에서 `npm exec --yes --package @litfamily/litgrok@latest -- litgrok <명령>`으로 실행하고, 패키지를 전역으로 설치했다면
+그냥 `litgrok <명령>`으로 실행합니다.
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `litgrok config` | 모든 설정의 값과 고를 수 있는 값을 보여 줍니다. `litgrok config <키> <값>`은 설정 하나를 바꾸고, 다음 턴이나 다음 명령부터 적용됩니다. 키는 `autonomy`, `receiptGate`, `verifyNudge`, `mark`, `agentFile`, `attribution`, `notify`, `glyphs`, `motion`, `look`, `club`, `band`, `autoUpdate`, `permissionMode`입니다. 지금은 `autonomy`, `receiptGate`, `verifyNudge`, `notify`, `glyphs`, `motion`, `agentFile`이 LitGrok의 동작을 바꾸고, 나머지는 아직 아무것도 읽지 않는 저장된 선택입니다. 설정은 `~/.grok/` 아래 LitGrok 자신의 파일에 저장되고, Grok Build의 설정은 바꾸지 않습니다. |
+| `litgrok start-work autonomy [ask or zero-touch]` | 계획 실행 방식을 보거나 바꿉니다. 기본은 묻지 않고 끝까지 가는 실행이고, 다른 하나는 묻는 실행입니다. `config autonomy`와 같은 스위치입니다. |
+| `litgrok start-work restore <run id> [--exact]` | 그 실행이 시작될 때의 모습으로 프로젝트를 되돌립니다. `--exact`를 붙이면 그 뒤에 생긴 파일도 지웁니다. |
+| `litgrok start-work lane-finalize [--session-id <id>]` | 정지 이벤트가 오지 않아 실행을 붙잡고 있는 도우미 레인을 닫습니다. |
+| `litgrok why "<프롬프트>"` | 프롬프트가 어느 워크플로, 규칙, 단계, 스킬 계획으로 가는지 보여 줍니다. 아무것도 바꾸지 않습니다. |
+| `litgrok sessions` | 이 프로젝트에서 살아 있는 LitGrok 세션을 최신순으로 보여 줍니다. |
+| `litgrok evidence` | 세션 기록에 있는 목표 기준, 도우미 레인, 품질 게이트 신호를 보여 줍니다. 아무것도 바꾸지 않습니다. |
+| `litgrok prune` | `AGENTS.md`와 `.grok/rules/*.md`에서 토큰을 쓰지만 줄여도 되는 줄을 알려 줍니다. 파일은 고치지 않습니다. |
+| `litgrok litgoal create-goals`, `status`, `criteria`, `record-evidence`, `checkpoint`, `steer`, `complete` 등 | 프로젝트마다 목표 하나와 그 기준, 근거, 열린 질문을 기록합니다. 동사는 `litgoal` 스킬에 있습니다. |
+| `litgrok wikify capture`, `save`, `review`, `query`, `config` | `.grok/litgrok/wikify/` 아래 프로젝트 안에서만 쓰는 지식 저장소입니다. |
+| `litgrok public-read <url>` | 공개 페이지를 SSRF 검사와 함께 읽고, 가져온 결과가 얼마나 믿을 만한지(`strong`, `auth-required`, `not-found`, `rate-limited`, `blocked`, `fetch-error`) 알려 줍니다. |
+| `litgrok workflow-check`, `litgrok workflow-stage <family> <stage>` | 훅, 규칙, 스킬이 제자리에 있는지 확인하고 세션의 단계를 옮깁니다. |
+| `litgrok update` | 레지스트리의 최신 버전을 출력한 뒤, 넘긴 플래그 그대로 설치를 다시 실행합니다. LitGrok은 스스로 업데이트를 시작하지 않으며, `litgrok doctor`가 더 새 버전과 설치 명령을 알려 줍니다. |
+| `litgrok path`, `litgrok run -- <grok 인자>` | 설치된 `.grok` 폴더를 출력하거나, 설치가 있을 때 Grok Build를 시작합니다(`--dry-run`은 명령만 출력합니다). |
+| `litgrok style eli5`, `eli5-ko`, `off` | 쉬운 말로 설명하라는 짧은 안내를 출력합니다. Grok Build에는 출력 스타일 스위치가 없어서 호스트에서는 아무것도 바뀌지 않습니다. |
+| `litgrok invite [@<github-id>]` | 초대한 사람을 내 컴퓨터에만 기록합니다. 밖으로 보내지 않습니다. |
+| `litgrok extensions prune-versions` | 오래된 확장 버전 캐시를 보여 주고, `--yes`를 붙일 때만 지웁니다. |
+
+세션 안에서는 프롬프트 전체로 치는 말도 있습니다. `go`는 계획 승인 질문에 두 시간 동안 `yes`와 똑같이 답합니다. `lit approve`,
+`lit approve x`, `lit deny`, `lit clear`, `lit skip-row`는 ask 모드의 목록에 답합니다. `lit pause`와 `lit resume`(또는
+`pause`, `stop here`, `잠깐`, `멈춰`)은 멈추고 다시 이어 갑니다. `lit cancel`은 어느 세션에서든 프로젝트의 실행을 끝내고,
+`lit check-back`은 실행이 어디쯤인지 알려 줍니다. `lit-handoff auto on 60`은 자동 핸드오프를 켭니다.
+[동사와 플래그, 결과를 모두 보려면](./docs/guide_ko-KR.md#cli-명령과-설정)
+
 ## Grok Bot과 Cursor에서 LitGrok 쓰기
 
 Grok Build를 따로 설치하지 않아도, Grok Bot 안에서 같은 계획과 검토 습관을 쓸 수 있습니다. Grok Bot과 Cursor가 함께
 읽는 Cursor 형식 매니페스트 `.cursor-plugin/plugin.json`이 `.grok/skills`의 스킬 43개를 가리킵니다. "lit-plan으로 이
 변경의 계획을 잡아 줘"나 "litwork로 할 일 목록을 만들어 줘"처럼 폴더 이름과 할 일을 같이 적으면, Bot은 그 스킬을 읽고
 이미 가진 도구로 일을 진행합니다.
+
+LitGrok에는 앱을 위한 별도의 작은 판이 없습니다. 이 스킬 전용 매니페스트가 앱으로 들어가는 유일한 다른 길입니다. 같은 스킬을
+불러오고, 훅이 필요한 것은 아래 표처럼 Grok Build에만 남습니다.
 
 Grok Bot의 **Connect apps**는 Cursor Marketplace를 읽으므로, 이 저장소에서 LitGrok을 그곳에 추가합니다.
 
@@ -603,7 +682,7 @@ LitGrok 옆에 설치하면 LitFamily를 온전히 다 쓸 수 있고, 나머지
 설치 한 줄을 알려 줍니다. 어떤 스킬이 어디에 있는지, `litgrok extensions install`이 확장 하나를 다시 들이는 네 단계가
 무엇인지 그림으로 정리했습니다.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.ko.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.ko.light.png" width="960" alt="LitGrok의 코어와 확장을 그린 도식. litgrok install은 .grok/skills에 스킬 폴더 42개를 복사한다. 왼쪽은 이것만으로 완결되는 코어 33개를 다섯 묶음으로 보여 준다. 계획·구현·리뷰: litwork, lit-plan, start-work, review-work, deep-interview, lit-brainstorm, lit-crucible, litgoal, lit-team, ultra-brainstorm. 리서치: litresearch, autoresearch, autoconference, lit-hijack, browser-drive, lit-comprehend. 코드: lit-code, lit-commit, debugging, refactor, structural-search, lsp, lsp-setup, comment-checker, lit-burnoff, lit-burnoff-file, lit-init, rules. 이어서 일하기: lit-handoff, lit-adhd, wikify. 문장과 호스트: lit-humanizer, litgrok. 가운데는 같은 이름의 안내 9개로, 각각 화살표로 wjgoarxiv-skills의 variants/litgrok/ 폴더를 가리킨다: lit-pptx, lit-docx, lit-diagram-drawer, lit-schematic, lit-scientific-visualization, frontend-ui-ux, visual-qa, lit-typographic-motion, readme-studio. 아래는 litgrok extensions install skill --yes가 확장 하나를 다시 들이는 네 단계다. 1, 확인: grok plugin list --json과 스킬 폴더 8곳을 보고, 개인 사본이 있으면 멈춘다. 2, 옮겨 두기: 저장소의 사본을 통째로 ~/.grok/extension-backups의 날짜 폴더에 둔다. 3, 복사: grok plugin uninstall 다음 grok plugin install folder --trust. 4, 설치 기록: Grok Build의 registry.json을 grok plugin list --json으로 읽으며, 소스와 저장소 경로와 시각이 남는다. 덧붙인 카드: 다른 동사는 litgrok extensions list, check, update, remove, prune-backups이고, 손으로 할 때는 각 안내에 git clone과 설치 줄이 그대로 있다." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.ko.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.ko.light.png" width="960" alt="LitGrok의 코어와 확장을 그린 도식. litgrok install은 .grok/skills에 스킬 폴더 43개를 복사한다. 왼쪽은 이것만으로 완결되는 코어 33개를 다섯 묶음으로 보여 준다. 계획·구현·리뷰: litwork, lit-plan, start-work, review-work, deep-interview, lit-brainstorm, lit-crucible, litgoal, lit-team, ultra-brainstorm. 리서치: litresearch, autoresearch, autoconference, lit-hijack, browser-drive, lit-comprehend. 코드: lit-code, lit-commit, debugging, refactor, structural-search, lsp, lsp-setup, comment-checker, lit-burnoff, lit-burnoff-file, lit-init, rules. 이어서 일하기: lit-handoff, lit-adhd, wikify. 문장과 호스트: lit-humanizer, litgrok. 가운데는 같은 이름의 안내 10개로, 각각 화살표로 wjgoarxiv-skills의 variants/litgrok/ 폴더를 가리킨다: lit-pptx, lit-docx, lit-diagram-drawer, lit-schematic, lit-scientific-visualization, frontend-ui-ux, visual-qa, lit-typographic-motion, readme-studio, lit-xlsx. 아래는 litgrok extensions install skill --yes가 확장 하나를 다시 들이는 네 단계다. 1, 확인: grok plugin list --json과 스킬 폴더 8곳을 보고, 개인 사본이 있으면 멈춘다. 2, 옮겨 두기: 저장소의 사본을 통째로 ~/.grok/extension-backups의 날짜 폴더에 둔다. 3, 복사: grok plugin uninstall 다음 grok plugin install folder --trust. 4, 설치 기록: Grok Build의 registry.json을 grok plugin list --json으로 읽으며, 소스와 저장소 경로와 시각이 남는다. 덧붙인 카드: 다른 동사는 litgrok extensions list, check, update, remove, prune-backups이고, 손으로 할 때는 각 안내에 git clone과 설치 줄이 그대로 있다." /></picture></p>
 
 Grok Build용 확장은 스킬마다 `variants/litgrok/` 아래 자기 폴더가 있고, 그 폴더 하나가 필요한 파일을 모두 담은 스킬
 하나짜리 플러그인입니다. 프로젝트 루트에서 실행하세요. 첫 줄은 계획만 보여 주고, `--yes`를 붙이면 실제로 합니다.

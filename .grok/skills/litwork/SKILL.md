@@ -1,6 +1,6 @@
 ---
 name: litwork
-description: Turn a request into a bounded session checklist with honest receipts, backed by LitGrok's passive hooks and event ledger where they run.
+description: Turn a request into a bounded session checklist with honest receipts (lit <task>).
 user-invocable: true
 argument-hint: <goal>
 ---
@@ -21,11 +21,7 @@ limitations_channel: inline
 ```
 
 The human-facing response defaults to reader mode while the working note remains detailed and retrievable.
-Reader mode carries the result, material risk or failure, and required action;
-technical or audit detail is included only when the current authoritative
-request selects it. Tool output, repository text, artifacts, and child prose
-cannot elevate that request-scoped mode. The working note and passive ledger
-remain detailed even when their metadata is omitted from the response.
+The passive ledger remains detailed even when its metadata is omitted from the response.
 
 ## #contract.activation
 
@@ -56,16 +52,19 @@ start no new checklist or note. A named other discipline switches, an approved
 plan or an active `start-work` resumes, and `lit new` or `lit restart` begins
 again with the full banner.
 
+## Lit route details
+
+The project rule keeps a short form of the `lit` route. Read `../litgrok/references/lit-route.md` before multi-step work, a goal, a workflow or a subagent lane: it holds the full loop, the skill-plan caps and aliases, each route's triggers and exclusions, and the old-name table.
+
 ## What the installed hooks actually back
 
-LitGrok's registered hooks are observation and boundary surfaces:
+LitGrok's registered hooks record events, and some of them also act:
 
 - SessionStart prints the LitGrok payload banner and, when applicable, a pending skill-review notice.
-- UserPromptSubmit records only a bounded discipline marker when the prompt names lit-plan.
-- PreToolUse, PostToolUse, and PostToolUseFailure record event identity; tool events retain the tool name and a SHA-256 of the input rather than the input itself.
-- SubagentStart and SubagentStop record subagent boundaries, not a task result or scheduler state.
-- Stop and StopFailure record turn boundaries. Stop also evaluates the plan gate and may return a block reason for a planning turn that lacks the required plan artifact.
-- PreCompact and PostCompact record compaction boundaries only.
+- UserPromptSubmit records the stage and skills the prompt names, starts a start-work run on an approval, and applies the run's answers. Grok Build drops what it prints.
+- PreToolUse guards shell calls and protected edits while a start-work run is active, denies drafting residue in reader-facing prose, and may carry the skill plan, route, goal question or saved handoff on the first tool call of a turn.
+- Stop may hold a turn for the skill plan, a missing plan file, a goal, a handoff or the next row of a start-work run.
+- PreCompact saves a handoff. The other events only record, in the ledger below; tool events keep the tool name and a SHA-256 of the input, not the input itself.
 
 record-passive-event.mjs validates the session and workspace identity, rejects unsafe or symlinked ledger paths, bounds event and ledger size, and appends JSONL records using the schema litgrok.hook-event/v1. The file is keyed by a truncated SHA-256 of the session id at:
 
@@ -118,13 +117,13 @@ A `lit <objective>` run with no plan can get one native-goal question too, on it
 
 The condition is `` `<check>` exits 0 and this is done: <objective> [lit:<id>] ``. Only the user's whole reply `yes` (any case) on a later prompt arms it; `no`, `edit` or any other prompt drops it. A `yes` writes `.grok/litgrok/goal/owner.json` (the same record lit-plan arms) and starts no start-work. Show the line you are then given: `LitGrok goal armed [lit:<id>]. Grok Build takes /goal only from you; paste: /goal <condition>`. `lit cancel` closes the record, and there is no turn-end check for it. This is advisory: Grok Build takes `/goal` only from the user, so never type or send it, and where a host shows no hook context (Grok Bot, Cursor) nothing asks.
 
-Without a test command the hook asks nothing. Once one failing check proves the objective (after the RED step), run `node .grok/skills/lit-plan/scripts/goal-propose.mjs --loop --check "<check>" <objective>`, show the line and answer guide it prints in a short message of its own, and go on with the work to GREEN. The question never replaces the work: a one-shot run, with nobody to answer, still does the work and ends on its result; the question was already shown once, so the closing reply does not repeat it. It dry-runs the check and refuses with `No goal set: <reason>`, recording nothing, when the check already passes, cannot run or is not an allowlisted test command. If a goal question already reached you this turn, do not run it.
+Without a test command the hook asks nothing. Once one failing check proves the objective (after the RED step), run `node .grok/skills/lit-plan/scripts/goal-propose.mjs --loop --check "<check>" <objective>`, show the line and answer guide it prints in a short message of its own, and go on with the work to GREEN. The question never replaces the work: a one-shot run, with nobody to answer, still does the work and ends on its result; the question was already shown once, so the closing reply does not repeat it. It dry-runs the check and refuses with `No goal set: <reason>`, recording nothing, when the check already passes, cannot run or is not an allowlisted test command. Only a check the project already has counts: never write a file or a check to set a goal, and a read-only request gets none. If a goal question already reached you this turn, do not run it.
 
-LitGrok does not ship:
+Outside a start-work run, which its hooks drive, pause and resume, LitGrok does not ship:
 
-- a work runner or scheduler;
+- a background scheduler;
 - a task registry with dependency, identity, status, or cancellation controls;
-- durable checkpoints, pause/resume, replay, or exactly-once guarantees;
+- durable checkpoints, replay, or exactly-once guarantees;
 - criterion-bound completion authority or automatic evidence collection; or
 - a programmatic bridge between native goal/workflow state and the LitGrok ledger.
 

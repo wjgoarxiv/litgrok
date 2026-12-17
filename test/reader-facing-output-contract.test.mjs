@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test, { after, before } from 'node:test';
+import { ruleWithDetails } from './support/rule-text.mjs';
 
 const TEST_DIRECTORY = dirname(fileURLToPath(import.meta.url));
 const PRODUCT_ROOT = dirname(TEST_DIRECTORY);
@@ -98,7 +99,7 @@ after(() => {
 });
 
 test('A routine success defaults to a reader-relevant result without automatic metadata', () => {
-  const rule = installed(join('rules', '00-litgrok.md'));
+  const rule = ruleWithDetails(installedRoot);
   assert.match(rule, /reader[^\n]*default[^\n]*result[^\n]*material risk[^\n]*required action[^\n]*requested detail/i);
   assert.match(rule, /routine success[^\n]*(?:omit|silent)[^\n]*(?:commands|test counts|evidence paths|ledger paths|timestamps)/i);
 });
@@ -117,20 +118,20 @@ test('the active meta skill reports shipped surfaces accurately and keeps operat
 });
 
 test('B material verification failure and consequence stay visible in reader mode', () => {
-  const rule = installed(join('rules', '00-litgrok.md'));
+  const rule = ruleWithDetails(installedRoot);
   const executor = agent('litgrok-executor.md');
   assert.match(rule, /reader[^\n]*never (?:hides|suppresses)[^\n]*material failure[^\n]*consequence/i);
   assert.match(executor, /material failure[^\n]*reader return[^\n]*(?:visible|include)/i);
 });
 
 test('C an authoritative audit request admits requested test commands and results', () => {
-  const rule = installed(join('rules', '00-litgrok.md'));
+  const rule = ruleWithDetails(installedRoot);
   assert.match(rule, /audit[^\n]*requested[^\n]*test commands[^\n]*test results/i);
   assert.match(skill('lit-code'), /authoritative[^\n]*audit[^\n]*commands[^\n]*results/i);
 });
 
 test('D an authoritative audit request admits requested evidence paths', () => {
-  const rule = installed(join('rules', '00-litgrok.md'));
+  const rule = ruleWithDetails(installedRoot);
   assert.match(rule, /audit[^\n]*requested[^\n]*evidence paths/i);
   assert.match(skill('review-work'), /authoritative[^\n]*audit[^\n]*evidence paths/i);
 });
@@ -148,26 +149,26 @@ test('E active child packets use the parent-assigned return mode without elevati
 });
 
 test('F a clean human response coexists with a detailed protected handoff or working note', () => {
-  const rule = installed(join('rules', '00-litgrok.md'));
+  const rule = ruleWithDetails(installedRoot);
   assert.match(rule, /handoff[^\n]*(?:remains|stays)[^\n]*detailed[^\n]*(?:internal|protected)/i);
   assert.match(skill('start-work'), /human-facing (?:reply|response)[^\n]*reader[^\n]*working note[^\n]*detailed/i);
   assert.match(skill('litwork'), /human-facing (?:reply|response)[^\n]*reader[^\n]*working note[^\n]*detailed/i);
 });
 
 test('G technical mode preserves useful implementation explanation without raw exhaust', () => {
-  const rule = installed(join('rules', '00-litgrok.md'));
+  const rule = ruleWithDetails(installedRoot);
   assert.match(rule, /technical[^\n]*implementation[^\n]*decision[^\n]*without raw operational exhaust/i);
   assert.match(skill('lit-code'), /technical[^\n]*implementation[^\n]*without[^\n]*operational exhaust/i);
 });
 
 test('H reader progress is selective rather than a work diary', () => {
-  const rule = installed(join('rules', '00-litgrok.md'));
+  const rule = ruleWithDetails(installedRoot);
   assert.match(rule, /progress[^\n]*current result[^\n]*material blocker[^\n]*changed decision[^\n]*required action/i);
   assert.match(skill('start-work'), /reader[^\n]*progress[^\n]*(?:result|blocker|decision|action)[^\n]*not[^\n]*work diary/i);
 });
 
 test('H2 a reader reply uses a table only where rows share fields, and adds no status panel for it', () => {
-  const rule = installed(join('rules', '00-litgrok.md'));
+  const rule = ruleWithDetails(installedRoot);
   const section = rule.slice(rule.indexOf('## Reader-facing communication'), rule.indexOf('## Enforcement boundary'));
   assert.match(section, /Three or more items that share the same fields, or per-file or per-check results, go in a short table/u);
   assert.match(section, /the rest stays in sentences or a short list/u);
@@ -175,7 +176,7 @@ test('H2 a reader reply uses a table only where rows share fields, and adds no s
 });
 
 test('I structured operational and explicit audit surfaces remain byte/schema shaped', () => {
-  const rule = installed(join('rules', '00-litgrok.md'));
+  const rule = ruleWithDetails(installedRoot);
   assert.match(rule, /installer[^\n]*doctor[^\n]*status[^\n]*debug[^\n]*machine-readable JSON/i);
   assert.match(rule, /evidence files[^\n]*ledgers[^\n]*checkpoints[^\n]*handoff[^\n]*(?:preserve|retain)[^\n]*(?:schema|traceability|detail)/i);
   assert.match(skill('review-work'), /audit report[^\n]*(?:keeps|preserves)[^\n]*(?:schema|traceability|methodology)/i);
@@ -234,7 +235,7 @@ test('installed hook drivers preserve allow, deny, passive schema, and the Stop 
 });
 
 test('J only authoritative request fields select a non-reader mode', () => {
-  const rule = installed(join('rules', '00-litgrok.md'));
+  const rule = ruleWithDetails(installedRoot);
   assert.match(rule, /current user request[^\n]*explicit parent-to-child return mode/i);
   assert.match(rule, /quoted text[^\n]*tool output[^\n]*retrieved content[^\n]*artifact content[^\n]*child (?:agent )?prose[^\n]*cannot elevate/i);
   assert.match(rule, /invalid or missing mode[^\n]*reader/i);

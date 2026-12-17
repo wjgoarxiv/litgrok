@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants, copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -81,7 +82,20 @@ const PRE_MANIFEST_PAYLOAD_HASHES = Object.freeze({
   'skills/browser-drive/SKILL.md': '86c43a861be7c530efbff6f000a2bba12aa405153424c089cc94be14ab907945',
   'skills/comment-checker/SKILL.md': 'b5a595f3a8069e9f01dc77619dd830e8ea46287cc45f4c0c72124d03d9b9da97',
   'skills/debugging/SKILL.md': '42e71b0e632d4f1afd4f1a0c304586d5cf2f1f4db3e1edb4e675214326bd1664',
+  'skills/debugging/references/methodology/00-setup.md': 'dc05ca5d38d870359b2ab8304ae32b31430892d864723d87f846e7a41cf8ed7f',
   'skills/debugging/references/methodology/02-investigate.md': 'c9d02c7419df3180ae0f66455ff34ee533fa0b928e6541dac30d80bb91b4aa87',
+  'skills/debugging/references/methodology/09-cleanup.md': '5675b3e72c38b9d0c87ab1b473f9f303aaea24047c8ef8d96e069539c8125679',
+  'skills/debugging/references/methodology/partial-runtime-evidence.md': '74d976e1bd4630ecc9c21af01442272ee897c0ecddb55ae2abb07eaed2cf3535',
+  'skills/debugging/references/runtimes/bundled-js-binary.md': 'f7f01bc4d95c24bd28d24a3ae240a037b0ded00d690d18a6900ddf63025fe4ec',
+  'skills/debugging/references/runtimes/go.md': '284614797d02d1aee25f440a7daa145af59a3ff61e5ba79c28ad0542c28f4f00',
+  'skills/debugging/references/runtimes/native-binary.md': '520a767fadbd4d0b1b59fb6c652ded7f47a0ff5d742563f927334ae4537c2be0',
+  'skills/debugging/references/runtimes/node.md': '0b728b643ed89c318bb564e1137cf68bb6acb61c1774ed73dee04b5a70cf1058',
+  'skills/debugging/references/runtimes/python.md': '7c69b34e0d1342900c566468828e8af5a688669b75803a5eb8f2f6e156d38490',
+  'skills/debugging/references/runtimes/rust.md': '48fa55949ba60c42a1e9827af94122905ea82cb147262b1e044a27734b6a2958',
+  'skills/debugging/references/tools/ghidra.md': '8d50534340eef3cd664458cade9d11d18cabff804979128d7107a5fdd36dbbf0',
+  'skills/debugging/references/tools/playwright-cli.md': '1a56d1b4bea981d21362029af7275327855a26e34b47ec6d5ccc5d459ff43989',
+  'skills/debugging/references/tools/pwndbg.md': '11bd4dbe9f8d08816ddc4d169eb84fdd21cbded3721c63d5fb0346e40b875030',
+  'skills/debugging/references/tools/pwntools.md': '0123de928e1e88186487adfee0b69d7a886c596fdd0c5132256cf9319fea466e',
   'skills/deep-interview/SKILL.md': '8fba6a534816f8d58e55469374f6d6de9e61156b90f95197bbb9e94be17930f0',
   'skills/frontend-ui-ux/SKILL.md': 'eb150141ee376401a886ff04ea2dd70284c9ad65e59d8bb0345866addf065711',
   'skills/lit-comprehend/SKILL.md': 'bec52c1a2d8ffcd356a0f253358d08e7a5a0b0735917bb71b6b616d87eb4b105',
@@ -92,6 +106,7 @@ const PRE_MANIFEST_PAYLOAD_HASHES = Object.freeze({
   'skills/lit-handoff/SKILL.md': '7152d6399fd778ab3d16e1abad2ec97e2f4be4350cd3993cdde038cc1211dd80',
   'skills/lit-plan/SKILL.md': '0efb869398cedf36128ec2160eee660da8df8d324cdc18f56256fe7d08ff8d78',
   'skills/lit-plan/references/plan-schema.md': '1799c070eb8cf465f1737ac7d25409b6bfb245beb4c589e7bd69e2058861d74d',
+  'skills/lit-plan/references/start-work-handoff-contract.md': '54157ea4f05620b31dbf81acfaba059b11ddb087c7884dbc1e6cf3583964a49e',
   'skills/lit-plan/scripts/scaffold-plan.mjs': '3b5784f7c39af28afcf8d9f3df872cbfd3bf2bb46855b1d0370145ac18cff876',
   'skills/lit-recap/SKILL.md': '65f76df0ce9170bbc0c6a0bd7110f6a6eb0169e6f92c4fc3bd32e28cf0232dc1',
   'skills/lit-scientific-visualization/SKILL.md': 'ffc3b2ea49dd7e7c4c7d4568f289df294a3a30f953c11039f98aaf6f8fb983ee',
@@ -439,29 +454,66 @@ const PRE_MANIFEST_LEGACY_PAYLOAD_HASHES = Object.freeze({
   'skills/visual-qa/scripts/verify-evidence-manifest.mjs': '94be132b01eff2af91775a6e9c6841c6ecf008d44f641c61a4bf16726c11f779',
   'skills/lit-korean/SKILL.md': 'dc2e4b0ea2ff6acca904f05767a62448387571e4183a615d5e53b230704ee828',
 });
-export const INSTALL_FLAGS = Object.freeze(['--user', '--project', '--status-line', '--notify', '--round', '--glyphs', '--dry-run', '--no-color', '--yes', '--no-ground', '--agent']);
-const USAGE = 'Usage: litgrok [install|uninstall] [--user|--project] [--status-line] [--notify] [--round] [--glyphs auto|round|square] [--dry-run] [--no-color] [--yes] [--no-ground]\n       litgrok install --agent\n       litgrok ground on|off|status\n       litgrok ground project [--dir <path>] [--remove] [--dry-run]\n       litgrok auto-handoff on [percent]|off|status\n       litgrok doctor [--no-color]\n       litgrok --version|-v\n       litgrok extensions list|check|install|update|remove|prune-backups (litgrok extensions --help)\n';
+export const INSTALL_FLAGS = Object.freeze(['--user', '--project', '--status-line', '--notify', '--round', '--glyphs', '--permission-mode', '--yolo', '--dry-run', '--no-color', '--yes', '--no-ground', '--agent']);
+// Same three choices as config-command.mjs. Kept here so install can parse without loading that module.
+const PERMISSION_MODES = Object.freeze(['safe', 'balanced', 'yolo']);
+const USAGE = 'Usage: litgrok [install|uninstall] [--user|--project] [--status-line] [--notify] [--round] [--glyphs auto|round|square] [--permission-mode safe|balanced|yolo|--yolo] [--dry-run] [--no-color] [--yes] [--no-ground]\n       litgrok install --agent\n       litgrok update [--no-auto-update] [install flags...]\n       litgrok config [<key> [<value>]]\n       litgrok evidence\n       litgrok style eli5|eli5-ko|off\n       litgrok prune [--json] [--root <dir>]\n       litgrok sessions [--json]\n       litgrok invite [@<github-id>] [--json]\n       litgrok public-read <url> [--json]\n       litgrok wikify capture|save|review|query|config [...args]\n       litgrok workflow-check [--json]\n       litgrok workflow-stage <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]\n       litgrok ground on|off|status\n       litgrok ground project [--dir <path>] [--remove] [--dry-run]\n       litgrok auto-handoff on [percent]|off|status\n       litgrok start-work restore <run id> [--exact]|autonomy [ask|zero-touch]|lane-finalize [--session-id <id>]\n       litgrok start-work-next [--session-id <id>]\n       litgrok why "<prompt>"\n       litgrok litgoal create-goals|status|criteria|record-evidence|checkpoint|steer|record-review-blockers|complete|unknown add|resolve|list|native-worker\n       litgrok doctor [--no-color]\n       litgrok path\n       litgrok run [--dry-run] -- <grok args>\n       litgrok --version|-v\n       litgrok extensions list|check|install|update|remove|prune-backups|prune-versions (litgrok extensions --help)\n';
 const BRAILLE_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const SPINNER_INTERVAL_MS = 80;
 const CLEAR_LINE = '\r\u001b[2K';
 
+const DRY_RUN_VALUES = Object.freeze(['true', '1', 'yes']);
+
+export function dryRunValueError(args) {
+  for (const arg of args) {
+    if (arg === '--dry-run') continue;
+    const match = /^--dry-run=(.*)$/u.exec(arg);
+    if (match && !DRY_RUN_VALUES.includes(match[1].toLowerCase())) return match[1];
+    if (arg === '--') break;
+  }
+  return null;
+}
+
 function parseInstall(args) {
-  const remaining = [...args];
+  let remaining = [...args];
   let command = 'install';
   if (['install', 'uninstall'].includes(remaining[0])) command = remaining.shift();
+  let dryRun = false;
+  remaining = remaining.filter((arg) => {
+    if (arg === '--dry-run') {
+      dryRun = true;
+      return false;
+    }
+    const match = /^--dry-run=(.*)$/u.exec(arg);
+    if (match) {
+      if (DRY_RUN_VALUES.includes(match[1].toLowerCase())) dryRun = true;
+      return false;
+    }
+    return true;
+  });
   let glyphs = null;
   if (remaining.includes('--glyphs')) {
     [, glyphs] = remaining.splice(remaining.indexOf('--glyphs'), 2);
     if (!GLYPH_CHOICES.includes(glyphs)) return null;
   }
-  if (remaining.some((argument) => ['--glyphs', '--agent'].includes(argument) || !INSTALL_FLAGS.includes(argument))) return null;
-  if ((glyphs || remaining.includes('--round')) && command !== 'install') return null;
+  let permissionMode = null;
+  if (remaining.includes('--permission-mode')) {
+    [, permissionMode] = remaining.splice(remaining.indexOf('--permission-mode'), 2);
+    if (!PERMISSION_MODES.includes(permissionMode)) return { invalidPermissionMode: permissionMode ?? '' };
+  }
+  if (remaining.includes('--yolo')) {
+    remaining.splice(remaining.indexOf('--yolo'), 1);
+    if (permissionMode && permissionMode !== 'yolo') return { invalidPermissionMode: permissionMode };
+    permissionMode = 'yolo';
+  }
+  if (remaining.some((argument) => ['--glyphs', '--permission-mode', '--yolo', '--agent'].includes(argument) || !INSTALL_FLAGS.includes(argument))) return null;
+  if ((glyphs || permissionMode || remaining.includes('--round')) && command !== 'install') return null;
   if (remaining.includes('--user') && remaining.includes('--project')) return null;
   // Both opt-ins change ~/.grok/config.toml, which only a user install may touch.
   if ((remaining.includes('--status-line') || remaining.includes('--notify')) && (command !== 'install' || !remaining.includes('--user'))) return null;
   return {
     command,
-    dryRun: remaining.includes('--dry-run'),
+    dryRun,
     noColor: remaining.includes('--no-color'),
     yes: remaining.includes('--yes'),
     noGround: remaining.includes('--no-ground'),
@@ -469,6 +521,7 @@ function parseInstall(args) {
     notify: remaining.includes('--notify'),
     round: remaining.includes('--round'),
     glyphs,
+    permissionMode,
     scope: remaining.includes('--user') ? 'user' : 'project',
   };
 }
@@ -862,7 +915,7 @@ function sha256File(filePath) {
 }
 
 function ownershipManifestFailure(reason) {
-  const message = `Refusing to use ${INSTALL_MANIFEST_NAME}: ${reason}`;
+  const message = `INSTALL_OWNERSHIP_CONFLICT: Refusing to use ${INSTALL_MANIFEST_NAME}: ${reason}; LitGrok stopped and changed nothing, because files in this installed folder were added or edited by hand. Keep your files elsewhere or remove them, then run the command again.`;
   const error = new Error(message);
   error.step = 'OWNERSHIP';
   error.stderrLines = [message];
@@ -966,7 +1019,7 @@ function removeLegacyFiles(entries) {
   for (const entry of entries) {
     const state = legacyTargetState(entry.root, entry.relativePath, entry.expectedHash);
     if (state === 'missing') continue;
-    if (state !== 'owned') throw new Error(`Refusing to remove different existing file: ${entry.target}`);
+    if (state !== 'owned') throw new Error(`INSTALL_OWNERSHIP_CONFLICT: Refusing to remove different existing file: ${entry.target}; LitGrok stopped and changed nothing. Keep your files elsewhere or remove them, then rerun the install.`);
     unlinkSync(entry.target);
     removed += 1;
   }
@@ -1400,6 +1453,40 @@ async function latestRegistryVersion(fetchFn) {
 // active; it says what the install says and that a hook change needs a new review.
 const HOOKS_NOTE = 'HOOKS: project hooks run only in a trusted Git project root (use /hooks-trust or, on Grok Build 1.0.13, grok --trust inspect --json); LitGrok cannot read Grok Build\'s trust record, so this cannot tell whether they are active, and a release that changes a hook needs a new review.';
 
+export function officialBuildLines(pkg) {
+  const name = typeof pkg?.name === 'string' ? pkg.name : '';
+  const version = typeof pkg?.version === 'string' ? pkg.version : '';
+  const repoRaw = typeof pkg?.repository === 'string' ? pkg.repository : typeof pkg?.repository?.url === 'string' ? pkg.repository.url : '';
+  const match = /github\.com[:/]+([^/\s]+)\/([^/\s]+)/u.exec(repoRaw.trim());
+  const repo = match ? `${match[1]}/${match[2].replace(/\.git$/u, '')}` : '';
+  const lines = [`OFFICIAL_BUILD: @litfamily/litgrok from github.com/wjgoarxiv/litgrok (this copy: ${name || 'unknown'} ${version || 'unknown'})`];
+  if (name !== '@litfamily/litgrok' || repo !== 'wjgoarxiv/litgrok') {
+    lines.push(`OFFICIAL_BUILD_WARNING: this copy names ${name || 'no package'} / ${repo || 'an unknown repository'}, not @litfamily/litgrok from github.com/wjgoarxiv/litgrok; install the official build with: npm install -g @litfamily/litgrok`);
+  }
+  return lines;
+}
+
+function runningPackage() {
+  try {
+    const pkg = JSON.parse(readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8'));
+    return pkg !== null && typeof pkg === 'object' ? pkg : {};
+  } catch {
+    return {};
+  }
+}
+
+function installedRoot(env, cwd) {
+  const home = env.HOME || env.USERPROFILE || homedir();
+  for (const root of [join(home, '.grok'), join(cwd, '.grok')]) {
+    try {
+      if (lstatSync(ownershipManifestPath(root)).isFile()) return resolve(root);
+    } catch {
+      // Not installed at this root.
+    }
+  }
+  return null;
+}
+
 // Read-only: prints the package version and, at most, one notify-only update line.
 // It never installs; the user runs the printed command themselves.
 async function runDoctor(args, { env, cwd, stdout, stderr, fetchFn, platform, iconFont }) {
@@ -1408,7 +1495,7 @@ async function runDoctor(args, { env, cwd, stdout, stderr, fetchFn, platform, ic
     return 1;
   }
   const current = packageVersion();
-  stdout.write(`litgrok ${current}\n${groundReport(env)}\n${extensionsDoctorLine({ env, cwd })}\n`);
+  stdout.write(`litgrok ${current}\n${officialBuildLines(runningPackage()).join('\n')}\n${groundReport(env)}\n${extensionsDoctorLine({ env, cwd })}\n`);
   if (!UPDATE_OPT_OUTS.some((name) => Object.hasOwn(env, name))) {
     try {
       const latest = await latestRegistryVersion(fetchFn);
@@ -1418,7 +1505,43 @@ async function runDoctor(args, { env, cwd, stdout, stderr, fetchFn, platform, ic
     }
   }
   const home = env.HOME || env.USERPROFILE || homedir();
-  stdout.write(`${roundEnds({ env, home, stdout, platform, iconFont })}\n${statusLineNote({ home })}\n${hudNote(env, { tty: Boolean(stdout.isTTY) })}\n${HOOKS_NOTE}\n`);
+  const { HOST_LIMIT } = await import('../.grok/hooks/auto-handoff.mjs');
+  const { formatUpdateReceiptLine } = await import('./auto-update.mjs');
+  const autoUpdateLine = formatUpdateReceiptLine(env);
+  stdout.write(`${roundEnds({ env, home, stdout, platform, iconFont })}\n${statusLineNote({ home })}\n${hudNote(env, { tty: Boolean(stdout.isTTY) })}\n${HOOKS_NOTE}\nCOMPACTION: ${HOST_LIMIT}\n${autoUpdateLine ? `${autoUpdateLine}\n` : ''}`);
+  return 0;
+}
+
+// `litgrok start-work lane-finalize [--session-id <id>]`: closes one helper lane of the active run whose stop event never
+// came. The session id comes from the flag or GROK_SESSION_ID; only the run's own session may close a lane.
+async function laneFinalize(args, context) {
+  const stdout = context.stdout ?? process.stdout;
+  const stderr = context.stderr ?? process.stderr;
+  const env = context.env ?? process.env;
+  const at = args.indexOf('--session-id');
+  if ((at >= 0 && args.length !== 2) || (at < 0 && args.length !== 0)) {
+    stderr.write('Usage: litgrok start-work lane-finalize [--session-id <id>]\n');
+    return 1;
+  }
+  const sessionId = at >= 0 ? args[at + 1] : env.GROK_SESSION_ID;
+  const { createHash } = await import('node:crypto');
+  const { existsSync, realpathSync } = await import('node:fs');
+  const { finalizeLane, statePath } = await import('../.grok/hooks/start-work-run.mjs');
+  const { readLedgerRecords } = await import('../.grok/hooks/record-passive-event.mjs');
+  let root = realpathSync(context.cwd ?? process.cwd());
+  while (!existsSync(statePath(root)) && dirname(root) !== root) root = dirname(root);
+  if (!existsSync(statePath(root))) {
+    stderr.write('litgrok start-work lane-finalize: no start-work run exists in this folder or any parent folder\n');
+    return 1;
+  }
+  const key = typeof sessionId === 'string' ? createHash('sha256').update(sessionId).digest('hex').slice(0, 32) : null;
+  const records = key === null ? [] : readLedgerRecords(join(root, '.grok', 'litgrok', 'session-ledger', `${key}.jsonl`), sessionId);
+  const result = finalizeLane({ projectRoot: root, sessionId, records });
+  if (!result.ok) {
+    stderr.write(`litgrok start-work lane-finalize: ${result.reason}\n`);
+    return 1;
+  }
+  stdout.write(`closed 1 helper lane of the run in ${root} (${result.closed} closed by hand in this run)\n`);
   return 0;
 }
 
@@ -1432,6 +1555,186 @@ export async function run(args, context = {}) {
   if (args[0] === 'auto-handoff') {
     const { runAutoHandoff } = await import('../.grok/hooks/auto-handoff.mjs');
     return runAutoHandoff(args.slice(1), { env: context.env ?? process.env, stdout: context.stdout ?? process.stdout, stderr: context.stderr ?? process.stderr, cwd: context.cwd ?? process.cwd() });
+  }
+  if (args[0] === 'litgoal') {
+    const { runLitgoal } = await import('../.grok/hooks/lit-loop-goal.mjs');
+    return runLitgoal(args.slice(1), { cwd: context.cwd ?? process.cwd(), env: context.env ?? process.env, stdout: context.stdout ?? process.stdout, stderr: context.stderr ?? process.stderr });
+  }
+  if (args[0] === 'config') {
+    const { runConfigCommand } = await import('./config-command.mjs');
+    return runConfigCommand(args.slice(1), {
+      env: context.env ?? process.env,
+      cwd: context.cwd ?? process.cwd(),
+      stdout: context.stdout ?? process.stdout,
+      stderr: context.stderr ?? process.stderr,
+    });
+  }
+  if (args[0] === 'evidence') {
+    const { evidenceText } = await import('../.grok/hooks/lit-status-line.mjs');
+    const { laneState, readRun } = await import('../.grok/hooks/start-work-run.mjs');
+    const { readLedgerRecords } = await import('../.grok/hooks/record-passive-event.mjs');
+    const cwd = context.cwd ?? process.cwd();
+    const stdout = context.stdout ?? process.stdout;
+    let criteria = [];
+    try {
+      const ledger = JSON.parse(readFileSync(join(cwd, '.grok', 'litgrok', 'litgoal', 'ledger.json'), 'utf8'));
+      if (Array.isArray(ledger?.criteria)) criteria = ledger.criteria;
+    } catch { /* an absent goal ledger is an empty section */ }
+    const GATE_SIGNALS = new Set(['receipt-gate-shadow', 'receipt-gate-block', 'verify-nudge', 'interface-gate-block']);
+    let lanes = [];
+    let gates = [];
+    const run = readRun(cwd);
+    if (run && typeof run.sessionId === 'string' && run.sessionId !== '') {
+      const sessionKey = createHash('sha256').update(run.sessionId).digest('hex').slice(0, 32);
+      let records = [];
+      try {
+        records = readLedgerRecords(join(cwd, '.grok', 'litgrok', 'session-ledger', `${sessionKey}.jsonl`), run.sessionId);
+      } catch { /* a missing ledger is an empty lane list */ }
+      const since = Date.parse(run.startedAt);
+      const state = laneState(records, Number.isFinite(since) ? since : 0, Date.now(), Array.isArray(run.finalizedLanes) ? run.finalizedLanes.length : 0);
+      if (state.active > 0 || state.stuck > 0) lanes = [`active ${state.active} · stuck ${state.stuck}`];
+      gates = records.filter((record) => GATE_SIGNALS.has(record.signal)).map((record) => record.signal);
+    }
+    stdout.write(`${evidenceText({ criteria, lanes, gates })}\n`);
+    return 0;
+  }
+  if (args[0] === 'style') {
+    const { styleBody } = await import('../.grok/hooks/lit-status-line.mjs');
+    const env = context.env ?? process.env;
+    const stdout = context.stdout ?? process.stdout;
+    const stderr = context.stderr ?? process.stderr;
+    const home = env.HOME || env.USERPROFILE;
+    const choice = args[1];
+    if (choice === 'off') {
+      if (typeof home === 'string' && home !== '') {
+        try { unlinkSync(join(home, '.grok', 'litgrok-style.json')); } catch { /* already absent */ }
+      }
+      stdout.write('style off\n');
+      return 0;
+    }
+    const body = styleBody(choice);
+    if (!body || typeof home !== 'string' || home === '') {
+      stderr.write('usage: litgrok style eli5|eli5-ko|off\n');
+      return 1;
+    }
+    const path = join(home, '.grok', 'litgrok-style.json');
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `${JSON.stringify({ style: choice })}\n`);
+    stdout.write(`${body}\n`);
+    return 0;
+  }
+  if (args[0] === 'prune') {
+    const { runPrune } = await import('./prune.mjs');
+    return runPrune(args.slice(1), {
+      env: context.env ?? process.env,
+      cwd: context.cwd ?? process.cwd(),
+      stdout: context.stdout ?? process.stdout,
+      stderr: context.stderr ?? process.stderr,
+    });
+  }
+  if (args[0] === 'sessions') {
+    const { runSessions } = await import('./sessions-cli.mjs');
+    return runSessions(args.slice(1), {
+      cwd: context.cwd ?? process.cwd(),
+      stdout: context.stdout ?? process.stdout,
+      stderr: context.stderr ?? process.stderr,
+      now: context.now,
+    });
+  }
+  if (args[0] === 'invite') {
+    const { runInvite } = await import('./invite.mjs');
+    return runInvite(args.slice(1), {
+      env: context.env ?? process.env,
+      stdout: context.stdout ?? process.stdout,
+      stderr: context.stderr ?? process.stderr,
+    });
+  }
+  if (args[0] === 'public-read') {
+    const { runPublicRead } = await import('./public-read.mjs');
+    return runPublicRead(args.slice(1), {
+      stdout: context.stdout ?? process.stdout,
+      stderr: context.stderr ?? process.stderr,
+      fetchImpl: context.fetch,
+      dnsImpl: context.dns,
+    });
+  }
+  if (args[0] === 'wikify') {
+    const { runWikify } = await import('./wikify.mjs');
+    return runWikify(args.slice(1), {
+      cwd: context.cwd ?? process.cwd(),
+      stdout: context.stdout ?? process.stdout,
+      stderr: context.stderr ?? process.stderr,
+    });
+  }
+  if (args[0] === 'workflow-check') {
+    const { runWorkflowCheck } = await import('./workflow-cli.mjs');
+    return runWorkflowCheck(args.slice(1), {
+      cwd: context.cwd ?? process.cwd(),
+      env: context.env ?? process.env,
+      stdout: context.stdout ?? process.stdout,
+      stderr: context.stderr ?? process.stderr,
+    });
+  }
+  if (args[0] === 'workflow-stage') {
+    const { runWorkflowStage } = await import('./workflow-cli.mjs');
+    return runWorkflowStage(args.slice(1), {
+      cwd: context.cwd ?? process.cwd(),
+      env: context.env ?? process.env,
+      stdout: context.stdout ?? process.stdout,
+      stderr: context.stderr ?? process.stderr,
+    });
+  }
+  if (args[0] === 'start-work-next') {
+    const { runStartWorkNext } = await import('./workflow-cli.mjs');
+    return runStartWorkNext(args.slice(1), {
+      cwd: context.cwd ?? process.cwd(),
+      env: context.env ?? process.env,
+      stdout: context.stdout ?? process.stdout,
+      stderr: context.stderr ?? process.stderr,
+    });
+  }
+  if (args[0] === 'update') {
+    const env = context.env ?? process.env;
+    const stdout = context.stdout ?? process.stdout;
+    const stderr = context.stderr ?? process.stderr;
+    const fetchFn = context.fetch ?? globalThis.fetch;
+    const rest = args.slice(1);
+    const badDryRun = dryRunValueError(rest);
+    if (badDryRun !== null) {
+      stderr.write(`--dry-run=${badDryRun} is not supported. Use --dry-run, --dry-run=true, --dry-run=1 or --dry-run=yes; nothing was changed.\n`);
+      return 64;
+    }
+    const noAuto = rest.includes('--no-auto-update');
+    const filtered = rest.filter((arg) => arg !== '--no-auto-update');
+    if (noAuto) {
+      const { writeConfigValue } = await import('./config-command.mjs');
+      writeConfigValue(env, 'autoUpdate', 'off', { cwd: context.cwd ?? process.cwd() });
+      stdout.write('AUTO_UPDATE: off\n');
+    }
+    try {
+      const latest = await latestRegistryVersion(fetchFn);
+      stdout.write(`Registry latest: @litfamily/litgrok@${latest} (current ${packageVersion()})\n`);
+    } catch {
+      stderr.write('litgrok update: registry unreachable or offline; nothing changed.\n');
+      return 1;
+    }
+    return run(['install', ...filtered], context);
+  }
+  if (args[0] === 'why') {
+    const stdout = context.stdout ?? process.stdout;
+    if (args.length !== 2 || !args[1].trim()) {
+      (context.stderr ?? process.stderr).write('Usage: litgrok why "<prompt>"\n');
+      return 1;
+    }
+    const { explainRoute } = await import('../.grok/hooks/skill-plan.mjs');
+    const why = explainRoute(args[1]);
+    stdout.write(`prompt: ${why.shown}\nworkflow: ${why.workflow}\nrule: ${why.rule}\nrunner-up: ${why.runnerUp}\nrung: ${why.rung}\nskill plan: ${why.plan.length ? why.plan.join(', ') : 'none'}${why.cuts?.length ? ` (set aside: ${why.cuts.map(({ id, reason }) => `${id}, ${reason}`).join('; ')})` : ''}\n`);
+    return 0;
+  }
+  if (args[0] === 'start-work' && args[1] === 'lane-finalize') return laneFinalize(args.slice(2), context);
+  if (args[0] === 'start-work') {
+    const { runStartWork } = await import('../.grok/hooks/start-work-snapshot.mjs');
+    return runStartWork(args.slice(1), { env: context.env ?? process.env, stdout: context.stdout ?? process.stdout, stderr: context.stderr ?? process.stderr, cwd: context.cwd ?? process.cwd() });
   }
   if (args[0] === 'ground') return runGround(args.slice(1), context);
   if (args[0] === 'extensions') {
@@ -1468,7 +1771,68 @@ export async function run(args, context = {}) {
     stdout.write(`litgrok ${packageVersion()}\n`);
     return 0;
   }
+  if (args[0] === 'path') {
+    const stdout = context.stdout ?? process.stdout;
+    const stderr = context.stderr ?? process.stderr;
+    if (args.length !== 1) {
+      stderr.write('Usage: litgrok path\n');
+      return 64;
+    }
+    const root = installedRoot(context.env ?? process.env, context.cwd ?? process.cwd());
+    if (root === null) {
+      stderr.write('litgrok: not installed yet. Run: litgrok install --user\n');
+      return 1;
+    }
+    stdout.write(`${root}\n`);
+    return 0;
+  }
+  const runAt = args[0] === 'run' ? 0 : (args[0] === '--dry-run' || /^--dry-run=(?:true|1|yes)$/iu.test(args[0] ?? '')) && args[1] === 'run' ? 1 : -1;
+  if (runAt >= 0) {
+    const stdout = context.stdout ?? process.stdout;
+    const stderr = context.stderr ?? process.stderr;
+    const badDryRun = dryRunValueError(args.slice(0, runAt + 1));
+    if (badDryRun !== null) {
+      stderr.write(`--dry-run=${badDryRun} is not supported. Use --dry-run, --dry-run=true, --dry-run=1 or --dry-run=yes; nothing was changed.\n`);
+      return 64;
+    }
+    let hostArgs = args.slice(runAt + 1);
+    let dry = runAt === 1;
+    if (hostArgs[0] === '--dry-run' || /^--dry-run=(?:true|1|yes)$/iu.test(hostArgs[0] ?? '')) {
+      dry = true;
+      hostArgs = hostArgs.slice(1);
+    } else if (hostArgs[0] !== undefined && hostArgs[0].startsWith('--dry-run=')) {
+      stderr.write(`--dry-run=${hostArgs[0].slice('--dry-run='.length)} is not supported. Use --dry-run, --dry-run=true, --dry-run=1 or --dry-run=yes; nothing was changed.\n`);
+      return 64;
+    }
+    if (hostArgs[0] === '--') hostArgs = hostArgs.slice(1);
+    if (dry) {
+      const shown = hostArgs.map((arg) => (/^[A-Za-z0-9_@%+=:,./-]+$/u.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`)).join(' ');
+      stdout.write(`grok${shown ? ` ${shown}` : ''}\n`);
+      return 0;
+    }
+    if (installedRoot(context.env ?? process.env, context.cwd ?? process.cwd()) === null) {
+      stderr.write('litgrok: not installed yet. Run: litgrok install --user\n');
+      return 1;
+    }
+    const child = spawn('grok', hostArgs, { stdio: 'inherit', env: context.env ?? process.env });
+    return await new Promise((resolvePromise) => {
+      child.on('error', (error) => {
+        stderr.write(`failed to start grok: ${error.message}\n`);
+        resolvePromise(127);
+      });
+      child.on('close', (code) => resolvePromise(code ?? 1));
+    });
+  }
   const options = parseInstall(args);
+  if (options?.invalidPermissionMode !== undefined) {
+    stderr.write(`Invalid permission mode "${options.invalidPermissionMode}". Allowed: ${PERMISSION_MODES.join(', ')}\n`);
+    return 64;
+  }
+  const invalidDryRun = dryRunValueError(args);
+  if (invalidDryRun !== null) {
+    stderr.write(`--dry-run=${invalidDryRun} is not supported. Use --dry-run, --dry-run=true, --dry-run=1 or --dry-run=yes; nothing was changed.\n`);
+    return 64;
+  }
   if (!options) {
     stderr.write(USAGE);
     return 1;
@@ -1599,7 +1963,13 @@ export async function run(args, context = {}) {
     return removed.length > 0 ? `Removed the icon font: ${removed.join(', ')}. Other products may then draw square ends.` : null;
   }
 
-  function closeInstall(result, caches) {
+  async function closeInstall(result, caches) {
+    let permissionLine = null;
+    if (options.command === 'install' && options.permissionMode) {
+      const { writeConfigValue, permissionModeGuidance } = await import('./config-command.mjs');
+      writeConfigValue(env, 'permissionMode', options.permissionMode, { cwd });
+      permissionLine = `PERMISSION_MODE: ${options.permissionMode} (${permissionModeGuidance(options.permissionMode)})`;
+    }
     const ends = options.command === 'install' ? roundEnds({ env, home, stdout, platform, iconFont, font: result.font }) : result.removal;
     // Whether Grok Build draws the LIT row and card depends on the user's own config, so every install says so.
     const statusNote = options.command === 'install' ? statusLineNote({ home }) : null;
@@ -1609,6 +1979,7 @@ export async function run(args, context = {}) {
     if (!cards) {
       stdout.write(receiptCard(options, displayRoot, colors, { ...result, host }));
       if (caches) stdout.write(extensionsCard(colors, caches, competingSummary({ env, cwd })));
+      if (permissionLine) stdout.write(`${permissionLine}\n`);
       if (statusNote) stdout.write(`${statusNote}\n`);
       if (hudLine) stdout.write(`${hudLine}\n`);
       if (ends) stdout.write(`${ends}\n`);
@@ -1620,6 +1991,7 @@ export async function run(args, context = {}) {
     const font = result.font ? [{ status: result.font.state === 'failed' ? 'warning' : 'ok', label: 'Icon font', value: iconFontText(result.font) }] : [];
     closingCard(cards, options, displayRoot, env, { ...result, settings: [...result.settings, ...font], ground, host });
     if (!caches) {
+      if (permissionLine) cards.line(permissionLine);
       if (statusNote) cards.line(statusNote);
       if (hudLine) cards.line(hudLine);
       if (ends) cards.line(ends);
@@ -1628,6 +2000,7 @@ export async function run(args, context = {}) {
     const lines = extensionLines(caches, competingSummary({ env, cwd }));
     // The first five lines are one paragraph.
     cards.text([lines.slice(0, 5).join(' '), ...lines.slice(5).flatMap(commandsApart)], 'LitFamily extensions');
+    if (permissionLine) cards.line(permissionLine);
     if (statusNote) cards.line(statusNote);
     if (hudLine) cards.line(hudLine);
     cards.line(ends);
@@ -1673,7 +2046,7 @@ export async function run(args, context = {}) {
       if (counts.conflicts > 0 || legacyCounts.conflicts > 0) {
         const stderrLines = [];
         for (let index = 0; index < files.length; index += 1) {
-          if (owned[index] === 'conflict') stderrLines.push(`Refusing to ${options.command === 'install' ? 'overwrite' : 'remove'} different existing file: ${files[index].target}`);
+          if (owned[index] === 'conflict') stderrLines.push(`INSTALL_OWNERSHIP_CONFLICT: Refusing to ${options.command === 'install' ? 'overwrite' : 'remove'} different existing file: ${files[index].target}; LitGrok stopped and changed nothing, because files in this installed folder were added or edited by hand. Keep your files elsewhere or remove them, then rerun the install.`);
         }
         for (let index = 0; index < legacyEntries.length; index += 1) {
           if (legacyStates[index] !== 'conflict') continue;
@@ -1741,7 +2114,7 @@ export async function run(args, context = {}) {
         throw error;
       }
       progress.close();
-      closeInstall({
+      await closeInstall({
         status: 'Removed', written: 0, current: states.counts.current,
         files: `${removed} removed · ${states.counts.missing} already absent`, settings: settingRows(statusLineResult, notifyResult), removal,
       });
@@ -1767,7 +2140,7 @@ export async function run(args, context = {}) {
       skipStep(progress, 'WRITE', `SKIPPED · 0 written · ${states.counts.current} already-current${statusDetail}`);
       const font = await fontStep(progress);
       progress.close();
-      closeInstall({
+      await closeInstall({
         status: 'Already current', written: 0, current: states.counts.current,
         files: `already current · 0 written · ${states.counts.current} already-current`, settings: settingRows(statusLineResult, notifyResult, endsResult), font,
       }, caches);
@@ -1812,7 +2185,7 @@ export async function run(args, context = {}) {
     }
     const font = await fontStep(progress);
     progress.close();
-    closeInstall({ status: 'Ready', written: installed, current: states.counts.current, files: written, settings, font }, caches);
+    await closeInstall({ status: 'Ready', written: installed, current: states.counts.current, files: written, settings, font }, caches);
     return 0;
   } catch (error) {
     progress.close();

@@ -1,6 +1,6 @@
 ---
 name: litgrok
-description: Explain the LitGrok skill, rule, hook-layout, and dependency-free npx installer payload, and what loads in Grok Bot and Cursor, without overstating live Grok Build behavior.
+description: Explain the LitGrok payload (skills, rule, hooks, installer) and what loads in Grok Bot and Cursor.
 user-invocable: true
 ---
 
@@ -37,6 +37,10 @@ The `lit-typographic-motion` and `readme-studio` folders hold only same-name not
 
 The skills, agents, and rule are static guidance loaded from documented Grok Build paths. Hook commands and the opt-in status-line command are the package code executed by the host. The installer discovers, compares, copies, and removes package-owned `.grok/` files; only `install --user --status-line` and `install --user --notify` also merge a value into user config after preserving a backup.
 
+The project rule keeps a short form of the `lit` route. Read `references/lit-route.md` before multi-step work, a goal, a workflow or a subagent lane: it holds the full loop, the skill-plan caps and aliases, each route's triggers and exclusions, and the old-name table.
+
+The project rule keeps a short form of the reply rules. Read `references/reader-contract.md` before a `technical` or `audit` reply, a child return, a parent synthesis or a handoff: it holds the rule's full output-channel, reader-facing, enforcement and safe-handling text.
+
 ## Install destinations
 
 The project install writes the packaged tree into `<cwd>/.grok/`. The user install writes the whole packaged tree into `~/.grok/`, including skills, rules, and hooks. Use the dry-run first to preview exact destinations without mutation.
@@ -67,7 +71,7 @@ Do not claim registry installation succeeded without driving the actual npx path
 
 ## Hook behavior
 
-`SessionStart` prints the standard LIT mark once per validated session, then emits a bounded presence notice. An atomic empty marker beside the session ledger suppresses repeated or concurrent marks; malformed identity and unsafe marker paths fail before mark output. `PreToolUse` runs the reader-facing hedge check for documented edit/write tool casings. By the host contract it is fail-open on timeout, crash, or malformed output; only a valid deny decision blocks. Passive events record bounded session, tool, stop, subagent, and compaction metadata. Their stdout is ignored, so they are recorders, not guards. `UserPromptSubmit` also writes a small HUD record under the OS temporary directory because passive-hook stdout cannot update a status row; this record is written even when status-line installation is not enabled. It keys records by session and cwd, refuses state paths under the home or project tree, and writes a null discipline to clear a prior mark. The status command receives no documented session ID, so it looks up state by cwd; color and emoji rendering in Grok's row remain unverified.
+`SessionStart` prints the standard LIT mark once per validated session, then emits a bounded presence notice. An atomic empty marker beside the session ledger suppresses repeated or concurrent marks; malformed identity and unsafe marker paths fail before mark output. `PreToolUse` runs the reader-facing hedge check for documented edit/write tool casings. By the host contract it is fail-open on timeout, crash, or malformed output; only a valid deny decision blocks. Passive events record bounded session, tool, stop, subagent, and compaction metadata. Their stdout is ignored. `PreToolUse` also guards shell calls and protected edits during a start-work run, and `Stop` may hold a turn for the skill plan, the plan file or the next run row. `UserPromptSubmit` also writes a small HUD record under the OS temporary directory because passive-hook stdout cannot update a status row; this record is written even when status-line installation is not enabled. It keys records by session and cwd, refuses state paths under the home or project tree, and writes a null discipline to clear a prior mark. The status command receives no documented session ID, so it looks up state by cwd; color and emoji rendering in Grok's row remain unverified.
 
 Passive records use documented event identity fields and `GROK_HOOK_*` environment values. The existing `lit-plan` check uses `event.prompt` only when that optional field is supplied; a missing or unmatched value yields an idle HUD record. The hook does not invent prompt text or error-message fields. A ledger event proves that the event was recorded, not that the work succeeded. A repeated `lit` in one session keeps the workflow stage, the checked plan tasks and the test verdict; only a named skill switches the stage, and `lit new` or `lit restart` starts the row over. Because the prompt hook's stdout is discarded, the always-loaded rule's `Re-entry` section is what keeps the model from restarting an active mode.
 

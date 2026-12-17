@@ -60,6 +60,9 @@ function readRaw(path) {
   }
 }
 
+/** The record at `path` as written (no fifteen-minute rule), or null: start-work judges an owner by its own clock. */
+export const readLivenessRecord = (path) => readRaw(path);
+
 /** The record at `path`, with `state: 'ended'` once it is older than fifteen minutes, or null. */
 export function readLiveness(path, now = Date.now()) {
   const record = readRaw(path);

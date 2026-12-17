@@ -1,6 +1,6 @@
 ---
 name: readme-studio
-description: "Moved: readme-studio writes a factual README for a repository with an inspected cover, outlined title type and an optional motion cover, and is now a LitFamily extension, shipped as its own one-skill plugin in wjgoarxiv-skills. When that plugin's readme-studio is listed, use it; otherwise this note gives the one-line install."
+description: "Moved: readme-studio writes a factual README with a cover and is now a LitFamily extension in wjgoarxiv-skills."
 user-invocable: true
 argument-hint: "<repository and README outcome>"
 ---

@@ -1,6 +1,6 @@
 ---
 name: visual-qa
-description: "Moved: visual-qa reviews a built interface or visual artifact from screenshots at several sizes and states, and is now a LitFamily extension, shipped as its own one-skill plugin in wjgoarxiv-skills. When that plugin's visual-qa is listed, use it; otherwise this note gives the one-line install, or records the gap inside a review."
+description: "Moved: visual-qa checks a built interface from screenshots at several sizes and is now a LitFamily extension in wjgoarxiv-skills."
 user-invocable: true
 argument-hint: "<target>"
 ---

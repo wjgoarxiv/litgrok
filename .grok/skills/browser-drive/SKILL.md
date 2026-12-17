@@ -1,6 +1,6 @@
 ---
 name: browser-drive
-description: Conduct a bounded web or browser task while respecting host permissions, sandbox network limits, and user-controlled state.
+description: Drive a real browser for a bounded web task (navigate, fill, click, extract).
 user-invocable: true
 argument-hint: "<url>"
 ---

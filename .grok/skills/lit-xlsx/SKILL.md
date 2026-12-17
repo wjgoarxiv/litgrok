@@ -1,6 +1,6 @@
 ---
 name: lit-xlsx
-description: "Moved: lit-xlsx builds, fixes and checks Excel workbooks with live formulas (excel, xlsx, spreadsheet, workbook, financial model, budget, 엑셀, 스프레드시트, 예산표, 재무모델, including a bare lit request) and is now a LitFamily extension, shipped as its own one-skill plugin in wjgoarxiv-skills. When that plugin's lit-xlsx is listed, use it; otherwise this note gives the one-line install."
+description: "Moved: lit-xlsx builds Excel workbooks (excel, xlsx, spreadsheet, workbook, financial model, budget, 엑셀, 스프레드시트, 예산표, 재무모델) and is now a LitFamily extension in wjgoarxiv-skills."
 user-invocable: true
 argument-hint: "<workbook request or input path>"
 ---

@@ -2,11 +2,11 @@
 
 // Records the post-compaction boundary and arms one reload of the handoff PreCompact saved. The reload itself
 // rides the next PreToolUse, because a passive hook cannot hand the model anything.
-import { armCompactReload } from './compact-handoff.mjs';
+import { armCompactReload, fromHelper } from './compact-handoff.mjs';
 import { recordPassiveEvent } from './record-passive-event.mjs';
 
 const observed = await recordPassiveEvent('PostCompact');
-if (observed?.ledgerFile) {
+if (observed?.ledgerFile && !fromHelper(observed.event)) {
   try {
     armCompactReload({ ledgerFile: observed.ledgerFile });
   } catch (error) {

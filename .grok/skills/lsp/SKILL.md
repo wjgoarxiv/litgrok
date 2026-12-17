@@ -1,6 +1,6 @@
 ---
 name: lsp
-description: Use language-server code intelligence for a bounded question: Grok Build's optional built-in LSP tool within its default-off boundary, or the host's own language features.
+description: Answer a bounded code question with language-server intelligence (Grok Build LSP or the host's).
 user-invocable: true
 ---
 

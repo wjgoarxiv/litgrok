@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
@@ -271,6 +272,61 @@ test('prune-backups lists sizes, deletes only with --yes and only inside its own
   assert.equal(existsSync(newOne), true, 'a recent one stays');
   assert.equal(existsSync(outside), true, 'nothing outside the backups folder is touched');
   assert.equal(statSync(context.backups).isDirectory(), true);
+});
+
+// Parity row 19, C09: Grok Build keeps one store copy per install source, so older copies pile up only when the same
+// extension was installed from two folders. prune-versions keeps the newest and lists the rest.
+function stackCopies(context) {
+  const older = join(context.root, 'older-shelf');
+  cpSync(context.shelf, older, { recursive: true });
+  const grokBin = join(context.root, 'bin', 'grok');
+  spawnSync(grokBin, ['plugin', 'install', join(older, 'variants', 'litgrok', 'visual-qa'), '--trust'], { env: context.env });
+  const registryPath = join(context.home, '.grok', 'installed-plugins', 'registry.json');
+  const registry = JSON.parse(readFileSync(registryPath, 'utf8'));
+  for (const repo of Object.values(registry.repos)) Object.assign(repo, { installed_at: '2025-01-01T00:00:00.000Z', updated_at: '2025-01-01T00:00:00.000Z' });
+  writeFileSync(registryPath, JSON.stringify(registry, null, 2));
+  spawnSync(grokBin, ['plugin', 'install', join(context.shelf, 'variants', 'litgrok', 'visual-qa'), '--trust'], { env: context.env });
+  return { older: join(older, 'variants', 'litgrok', 'visual-qa'), newer: join(context.shelf, 'variants', 'litgrok', 'visual-qa') };
+}
+
+test('C09 prune-versions lists older store copies and removes nothing without --yes', async (t) => {
+  const context = sandbox(t);
+  assert.match((await ext(context, ['prune-versions'])).stdout, /nothing to prune/u, 'case 3: no stacked copies');
+  const { older } = stackCopies(context);
+  const before = plugins(context);
+  const listed = await ext(context, ['prune-versions']);
+  assert.equal(listed.code, 0, listed.stderr);
+  assert.match(listed.stdout, /DRY RUN/u);
+  assert.match(listed.stdout, /visual-qa: would remove 1 older copy/u);
+  assert.ok(listed.stdout.includes(older));
+  assert.deepEqual(plugins(context), before);
+  const dry = await ext(context, ['prune-versions', '--dry-run', '--yes']);
+  assert.equal(dry.code, 0);
+  assert.deepEqual(plugins(context), before, 'case 4: --dry-run wins over --yes');
+});
+
+test('C09 prune-versions --yes keeps the newest copy and backs up the rest', async (t) => {
+  const context = sandbox(t);
+  const { newer } = stackCopies(context);
+  const done = await ext(context, ['prune-versions', '--yes']);
+  assert.equal(done.code, 0, done.stderr);
+  assert.deepEqual(plugins(context).map(({ name, source }) => [name, source]), [['visual-qa', newer]], 'the current copy still loads');
+  assert.equal(readdirSync(context.backups).length, 1);
+});
+
+test('C09 prune-versions skips a store copy that is a link and names it', async (t) => {
+  const context = sandbox(t);
+  stackCopies(context);
+  const linked = plugins(context)[0].path;
+  const real = `${linked}-real`;
+  cpSync(linked, real, { recursive: true });
+  rmSync(linked, { recursive: true });
+  symlinkSync(real, linked);
+  const before = plugins(context);
+  const result = await ext(context, ['prune-versions', '--yes']);
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout, /skip visual-qa .*link, never followed/u);
+  assert.deepEqual(plugins(context), before);
 });
 
 test('without --from an offline or missing git stops before any change and names --from', async (t) => {

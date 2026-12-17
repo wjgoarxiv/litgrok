@@ -83,10 +83,10 @@ finish line. A trailing `litwork` or `lit-loop` works the same way, and `lit-loo
 too. A bare `lit`, or `lit.` with only punctuation after it, asks nothing. The project rule still looks for `lit` at the
 start when it picks the skill, so put it first, or use `/litwork`, when you want to be sure which skill runs.
 
-A prompt without `lit` stays an ordinary Grok Build turn. The project rule carries one fixed line naming skills that
-often fit such a prompt, such as `deep-interview` for a vague ask, `lit-plan` before a change or `review-work` for a
-diff. When one fits, Grok may offer it beside "none", and nothing loads until you choose. That line is the same on
-every turn, because Grok Build drops the prompt hook's output and a suggestion written for each prompt never reaches Grok.
+A prompt without `lit` stays an ordinary Grok Build turn, and LitGrok adds nothing to it. The one exception is a
+request to make a diagram, a data figure, an equipment drawing or a film: the turn's first tool call then offers that
+skill beside "none", and nothing loads until you choose. The offer waits for a tool call because Grok Build drops the
+prompt hook's output.
 
 **The full workflow.** For a bigger job, go one step at a time. Each step hands its result to the next, and you can
 skip any step you do not need. Every step is a skill you call by name with a slash.
@@ -118,6 +118,7 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
 | Keep work across a compaction | Turn on automatic handoff | [Automatic handoff](#automatic-handoff) |
 | Use it in Grok Bot | Add the Cursor marketplace | [Use LitGrok in Grok Bot and Cursor](#use-litgrok-in-grok-bot-and-cursor) |
 | Make decks, documents or figures | Install an extension | [Extensions](#extensions) |
+| Change a setting, or undo a run | `litgrok config`, `start-work restore` | [Commands and settings](#commands-and-settings) |
 | Update or remove LitGrok | `doctor`, `install`, `uninstall` | [Requirements, update and uninstall](#requirements-update-and-uninstall) |
 
 ## Install in 30 seconds
@@ -127,6 +128,8 @@ You need Node.js and Grok Build. Run from the project you want to try, in an int
 ```bash
 npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
 ```
+
+A global `npm install -g @litfamily/litgrok` only downloads the package and sets nothing up; its postinstall prints the `litgrok install` line, but a default npm run hides postinstall output (add `--foreground-scripts` to see it), so run the line above yourself.
 
 The installer copies LitGrok's skills, agents, project rule and hooks into `<project>/.grok/` and changes nothing else.
 Its last card should say `LitGrok … is ready` (`Status: Ready` with `--yes`) and names the two steps only you can take, which
@@ -138,7 +141,7 @@ Its last card should say `LitGrok … is ready` (`Status: Ready` with `--yes`) a
 | `--round` | Adds a small icon font when none is here, for round ends in the status row | The row draws square ends |
 | `--user` | Installs under `~/.grok/`, so the skills and rule are in every project | You want LitGrok everywhere |
 | `--status-line`, added to `--user` | Adds the LIT status row | Grok reads the row only from user settings |
-| `--package @litfamily/litgrok@1.0.56` in place of `@latest` | Pins this release | A team wants everyone on the same files |
+| `--package @litfamily/litgrok@1.1.0` in place of `@latest` | Pins this release | A team wants everyone on the same files |
 
 <details>
 <summary>Where the same package can live: this project, your user account or Grok Bot</summary>
@@ -192,6 +195,7 @@ Check first that Node.js and Grok Build are installed and that this folder is th
    - Send a terminal notification when a turn finishes? Default: no. --user --notify: yes.
    - Add the short LitGrok ground rules to the LitGrok rule file? Default: yes. --no-ground: no.
    - Which ends should the status row draw? Default: auto, or the choice saved earlier. --glyphs: round, square or auto after the flag.
+   - Which permission mode should this install record? Default: safe. --permission-mode --yolo: safe, balanced or yolo after the first flag, or yolo with the second.
    - Automatic handoff starts off; I can choose it later with npm exec --yes --package @litfamily/litgrok@latest -- litgrok auto-handoff on <percent>.
    - Icon font: --round adds SymbolsNerdFontMono-Regular.ttf and its license to ~/Library/Fonts (macOS) or ${XDG_DATA_HOME:-~/.local/share}/fonts (Linux), only when no icon font is here. On Windows it adds no font.
 3. Wait for my yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for me.
@@ -261,8 +265,8 @@ stay with Grok Build (the model route, the model picker, the output style), and 
 and restarting.
 
 <table>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-banner.webp" width="820" alt="litgrok install in a terminal: the pixel LIT mark over a striped sunset, the line litgrok with the version and Grok Build skills, project rules, and hooks, the intro Installs into ~/.grok, user scope, and a card titled LIT 1/1 Ground rules with the buttons Yes and No (default), and the keys y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · the first question</td></tr>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-done.webp" width="820" alt="The closing card: LitGrok is installed. Installed: scope ~/.grok, files 400 written, status line configured, ground rules in your user rule. Settings: model route host-owned, model picker and output styles left to Grok Build. Next: project hooks require trust from a Git project root; restart Grok Build." /><br /><b>litgrok install</b> · the receipt</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-banner.webp" width="820" alt="litgrok install in a terminal: the pixel LIT mark over a striped sunset, the line litgrok with Grok Build skills, project rules, and hooks, the intro Installs into ~/.grok, user scope, 408 files, byte-identical copies, and a card titled LIT 1/1 Ground rules with the buttons Yes and No (default), and the keys y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · the first question</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-done.webp" width="820" alt="The closing card: LitGrok is installed. Installed: scope ~/.grok, files 408 written, status line configured, ground rules in your user rule. Settings: model route host-owned, model picker and output styles left to Grok Build. Next: project hooks require trust from a Git project root; restart Grok Build." /><br /><b>litgrok install</b> · the receipt</td></tr>
 </table>
 
 ### Watch the work
@@ -272,10 +276,10 @@ the next task named, the skills and tests, how many agents run, the tool running
 the bottom edge. The sunset in the free space changes with the state: gold while it waits for you, dimmed when idle.
 
 <table>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-working.webp" width="820" alt="The LitGrok status card in a Grok Build session: the LIT pill and litwork 1m40s on the top edge, 1 tool, 2 agents and WORK; the stage map with plan ticked and work 3/7 lit; task 3/7 with next, 4. Keep escaped quotes inside a field; skills litwork and tests passing 12; context 42%, 2m, Grok 4.5 [high], $0.43, git main; a half-sunk sun with stars at the right." /><br /><b>Status line</b> · a task in progress</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-working.webp" width="820" alt="The LitGrok status card in a Grok Build session: the blue-to-pink Tokyo Night gradient LIT pill and litwork 5s on the top edge, 1 tool and WORK; the stage map with work 1/3 lit; task 1/3 with next, 2. Fix the misspelling in notes.txt.; skills litwork; Bash 0:05; context 42%, 2m, Grok 4.5 [high], $0.42, git main; a half-sunk sun in cyan, blue and purple with stars at the right." /><br /><b>Status line</b> · a task in progress</td></tr>
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-your-turn.webp" width="820" alt="The same card with YOUR TURN and question on the top edge, Ask 0:03 as the running tool, and a gold sun." /><br /><b>Status line</b> · a question waits for you</td></tr>
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-handoff.webp" width="820" alt="The same card with a warning, context 54% at or above 50%, on the top edge and on the skills row, and handoff@50% on the bottom edge." /><br /><b>Status line</b> · context past the handoff point</td></tr>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-done.webp" width="820" alt="The card for review-work at the end: plan, work, review and done all ticked, task 7/7, the review lanes behavior, test 12, safety, integration, documentation and regression, DONE with a star on the top edge, and a green frame." /><br /><b>Status line</b> · done</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/hud-done.webp" width="820" alt="The card for review-work at the end: plan, work, review and done all ticked, task 7/7, the review lanes behavior, test, safety, integration, documentation and regression, DONE with a star on the top edge, and a green frame." /><br /><b>Status line</b> · done</td></tr>
 </table>
 
 ### Start with a goal, end with a list
@@ -284,15 +288,25 @@ Type `lit loop` and a task. In a project with a test command, LitGrok records on
 the task is done. Grok Build drops what a prompt hook prints, so the question travels with the first tool call and
 Grok shows it to you; `yes` arms the goal.
 
-During a planned run (`lit plan`, then `yes`) Grok keeps going without you. Anything that cannot be undone or leaves
-your machine, such as a version bump, a tag, a publish or a push, is parked instead of run. When the run has done what
-it can, you get one list with each step in full and the few answers that settle it. When every row is ticked and the
-plan's own check passes, the run closes itself.
+During a planned run (`lit plan`, then `yes`) Grok keeps going and asks you nothing. Before the first step LitGrok
+saves a snapshot of the project in a private folder under `.grok/litgrok/`. Then every local call runs. A few things
+are refused: a push, a tag, a publish or a version bump, a commit the plan never named, git calls that destroy history,
+secrets and settings, writes into `.git` or outside the project, a download piped into a shell, and `sudo`. Each
+refusal is listed in one report at the end, together with the line that undoes the run:
+`litgrok start-work restore <run id>` puts the files back as they were when the run began, and `--exact` also removes
+the files made since. The snapshot leaves out `.env` and key files, `node_modules`, files over 5 MB and folders with
+their own git repository, and it keeps the last five runs. When every row is ticked and the plan's own check passes,
+the run closes itself.
+
+To be asked instead, run `litgrok start-work autonomy ask` (or `litgrok config autonomy ask`); `zero-touch` brings the
+default back. A folder without Git, or a project over 500 MB or past fifty thousand files, runs in ask mode and says so once. In
+ask mode those steps are parked, and you get one list with each step in full and the few answers that settle it, as
+shown here.
 
 <table>
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/goal-question.webp" width="820" alt="After typing lit loop make the CSV parser keep commas inside quoted fields: Set goal for this lit-loop: /goal npm test exits 0 and this is done: make the CSV parser keep commas inside quoted fields (yes / no); yes arms the goal and gives you the /goal line to paste, no keeps working without a goal." /><br /><b>lit loop</b> · the goal question<br /><code>lit loop make the CSV parser keep commas inside quoted fields</code></td></tr>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="End-of-run list: the plan is waiting on you; waiting row 4, bump to 0.3.1, tag and publish; four parked steps npm version patch, git tag v0.3.1, npm publish --access public and git push origin main --tags; answers lit approve x, lit deny, lit skip-row and lit pause." /><br /><b>start-work</b> · the end-of-run list</td></tr>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/done.webp" width="820" alt="The plan is complete: every row is ticked and node ok.mjs passed. The user's last answer, lit deny, dropped 4 parked steps; those exact commands stay refused for this run." /><br /><b>start-work</b> · the run closes itself</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="End-of-run list: the plan is waiting on you; waiting row 4, bump, tag and publish (BLOCKED: the bump, tag, publish and push wait for the user); four parked steps newest first, git push origin main --tags, npm publish --access public, git tag v0.3.1 and npm version patch, with an answer running them in the order they were parked; answers lit approve x, lit deny, lit clear, lit skip-row and lit pause." /><br /><b>start-work</b> · the end-of-run list</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/done.webp" width="820" alt="The plan is complete: every row is ticked and node ok.mjs passed. The user's last answer, lit deny, cleared the 4 parked steps; none ran, and those exact commands stay refused for this run." /><br /><b>start-work</b> · the run closes itself</td></tr>
 </table>
 
 ### Come back after a break
@@ -364,12 +378,17 @@ go
 - **`/lit-plan` and `/start-work`** suit a larger change: you read and approve the plan before `/start-work` runs it.
   You can then walk away. At each turn end LitGrok checks the plan and keeps Grok going while a row is open; when every
   row is ticked and the plan's `## Done when` check passes, the run closes itself and Grok tells you so in one line.
-  A step that could reach outside the project, such as a push, is held back instead of run, and when you return one
-  short list shows what waits for you. Answer it with `lit approve` for the local steps, `lit approve x` (exactly that,
-  on its own) for the outward ones, `lit deny` to drop them, `lit skip-row` for a row that cannot be done, or
+  By default the run asks nothing: it saves a snapshot first, runs every local call, and refuses only the few actions
+  named above. A refused step, such as a push, is listed in the end report with the `litgrok start-work restore <run id>`
+  line that puts the project back. In ask mode (`litgrok start-work autonomy ask`) such a step is held back, and when you
+  return one short list shows what waits for you. Answer it with `lit approve` for the local steps, `lit approve x` (exactly that,
+  on its own) for the outward ones, `lit deny` to drop them and keep them refused, `lit clear` to empty the list
+  without refusing anything, `lit skip-row` for a row that cannot be done, or
   `lit pause` and `lit resume`. The list numbers only the steps an answer can run, local `[B]` before outward `[X]`, in
   the order they run. A call the guard stops says first that it stopped it on purpose, so it does not read like a crash.
   A `Run charter:` line may name a repository outside the project, and the run commits named files there on that branch.
+  The whole prompt `lit check-back` reports where a run stands without starting a model turn. After a `/compact` on an
+  idle session, type `continue`: Grok Build lets no hook start a compaction or type a prompt.
 - **`/review-work`** picks the mode from what exists: a branch, a diff or ticked plan rows mean the change, and a plan
   with no ticked rows means the plan. `/review-work plan` or `/review-work work` forces one, and `review-plan <plan>` or
   `lit plan review` opens plan review. A change goes through six read-only lanes, the findings are ranked by the
@@ -403,7 +422,7 @@ go
   stalls, merges and re-verifies, and reports once.
 - **`/lit-plan` ends with one question that starts the work.** The plan closes with a check command, and the approval
   question reads `Approve plan and start work? (yes / yes goal / edit / no)`, with `Goal: /goal <condition>` under it.
-  An exact `yes` starts `start-work` on the plan with no goal; `yes goal` starts it and arms the finish line in the same
+  A bare `go` answers it like `yes` for two hours. An exact `yes` starts `start-work` on the plan with no goal; `yes goal` starts it and arms the finish line in the same
   step. Without a usable check it asks
   `Approve plan and start work? (yes / no)` and says why there is no goal. Grok Build takes `/goal` from you alone, so
   LitGrok hands you the line to paste and checks the same condition at the end of each turn. The line above the
@@ -429,25 +448,32 @@ LIT card. Read it from top to bottom:
   the one you are in is lit with the plan tasks checked so far. The tool running right now is at the right.
 - **Task:** how far the plan is, as a gauge, and the next open task.
 - **Skills:** the skill as a pill, how the last test run went, and any warning.
-- **Bottom edge:** the context gauge, the model, the cost, the branch and the version. The gauge's filling cell moves at
+- **Bottom edge:** the context gauge, the model, the cost and the branch. The gauge's filling cell moves at
   every percent; without colour or in ASCII the printed percent gives the exact value.
 
-That is the card of a truecolor terminal on a dark background. Pills and gauges have round ends there when your terminal or
-an installed Nerd Font can draw them, and square ones otherwise; `litgrok install --glyphs round` or `square` saves your choice.
-Terminals with fewer colours, or none, and narrow rows get the same facts in plain unframed rows.
+That is the card of a truecolor terminal on a dark background. The LIT pill runs through the Tokyo Night colours, and the
+card shows no version number. Pills and gauges have round ends there when your terminal or an installed Nerd Font can
+draw them, and square ones otherwise; `litgrok install --glyphs round` or `square` saves your choice. A 256-colour
+terminal gets the same card with the nearest colours and square ends. Terminals with 16 colours or none, a light
+background and narrow rows get the same facts in plain unframed rows.
 
 There is a sunset too. In truecolor, the part of the card no text uses shows a half-sunk sun, a few stars and a sea that
 glitters away from it. It moves a step at each of Grok's redraws while a turn runs, so a glance tells you work is going on,
 and it stands still between turns. It never covers a word and adds no line; on a narrow screen it gets smaller or
-stays away. `LITGROK_HUD_MOTION=off` holds it still, and `LITGROK_HUD_COLOR=256` leaves it out, which also suits a light
-theme. The [guide](./docs/guide.md#an-optional-status-row) has the picture and the other switches.
+stays away. `LITGROK_HUD_MOTION=off` holds it still, and `litgrok config motion off` saves that choice. For plain rows on
+a light theme, set `LITGROK_HUD_COLOR=16`. The [guide](./docs/guide.md#an-optional-status-row) has the picture and the
+other switches.
 
 When the turn ends, the card stays and says `DONE ✓`, then dims to `IDLE ○`, and keeps where the work got to. It turns amber
-when something needs you: a planning turn that has not saved its plan, a handoff request, or a context close to your handoff
-percent.
+when something needs you: a planning turn that has not saved its plan, a handoff request, a context close to your handoff
+percent, or a run that parked steps (`YOUR TURN · 2 parked · lit approve`) or has only rows that wait on you. The card
+approves nothing; you answer by typing. A helper silent for ten minutes or more shows `quiet for 12m`, with the minutes it has been silent, and
+`restart to <version>` appears when the installed LitGrok is newer than the one this session loaded. The turn's token
+weight and cache rate show on the card only when Grok sends token counts, which it does not yet.
 
 Add `--notify` to the same install command if you also want Grok's terminal notification each time a turn finishes,
-even while you are watching. Both stay off until you ask for them.
+even while you are watching. Both stay off until you ask for them. `litgrok config notify finish` adds a `finished`
+mark on the card after a turn of three minutes or more.
 [Pictures of the row idle and at work, and the switches for colour and glyphs](./docs/guide.md#what-you-will-see-on-screen).
 
 ## Automatic handoff
@@ -468,13 +494,13 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok auto-handoff on 60
 
 `auto-handoff status` then reads the setting back, says where each part of it came from, and warns you about anything that would keep it from working.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-on-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-on-light.webp" width="960" alt="Terminal card titled demo — zsh. The command litgrok auto-handoff on 60 prints Automatic handoff is ON at 60 percent for this project., When a turn ends with the context at or above that percent, the model is asked to write a handoff and then to tell you to run /compact. and Saved in ~/demo/.grok/litgrok/auto-handoff.json. Then litgrok auto-handoff status prints Automatic handoff: ON at 60 percent, Set by: .grok/litgrok/auto-handoff.json, Percent: 60, from .grok/litgrok/auto-handoff.json, Grok's own auto-compact point: not reported yet (the status line reports it while automatic handoff is ON; Grok's documented default is 85 percent), It needs the LitGrok status line (litgrok install --user --status-line) to see how full the context is. Without it, nothing happens. and Project file: ~/demo/.grok/litgrok/auto-handoff.json." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-on-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-on-light.webp" width="960" alt="Terminal card titled demo — zsh. The command litgrok auto-handoff on 60 prints Automatic handoff is ON at 60 percent for this project., When a turn ends with the context at or above that percent, the model is asked to write a handoff and then to tell you to run /compact.; during a start-work run or lit-loop goal it writes the handoff and goes on. Saved in /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json. Note: no Git root above /private/tmp/lgpics-auto/home/demo, so this setting belongs to that folder alone. Then litgrok auto-handoff status prints Automatic handoff: ON at 60 percent, Set by: .grok/litgrok/auto-handoff.json, Percent: 60, from .grok/litgrok/auto-handoff.json, Grok's own auto-compact point: not reported yet (the status line reports it while automatic handoff is ON; Grok's documented default is 85 percent), It needs the LitGrok status line (litgrok install --user --status-line) to see how full the context is. Without it, nothing happens., Compaction and resume: a Grok Build hook cannot start a compaction or submit a prompt, and Project file: /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json." /></picture></p>
 
 ### What you see in a session
 
 Once the context comes within ten points of your percent, the status row shows a yellow warning with how close it is. When a turn ends at or above your percent, the Stop hook keeps the model going for one more step and asks it, once, to write the handoff with the `lit-handoff` procedure; the card reads `⚠ handoff requested`.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-session-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-session-light.webp" width="960" alt="Terminal card titled demo — grok status line. Three framed status cards during a /litwork turn, each with a pink-to-violet-to-orange frame and, on its top edge, an orange-to-pink pill 🔥 LIT, · litwork 1m04s, 2 tools and WORK ● at the right. Inside, the stage map plan ✓, work, review, done with work lit, and the skill litwork as a pink-to-violet pill; on the bottom edge ctx 54% or 61% with a gauge, 2m, Grok 4.5 [high] and handoff@60%. A half-sunk sun in gold, orange and pink stands at the right with stars and a dotted sea. At 54% the warning reads ctx 54% → handoff at 60%. At 61% it reads ctx 61% ≥ handoff at 60%. After the Stop hook asks for the handoff it reads handoff requested." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-session-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-session-light.webp" width="960" alt="Terminal card titled demo — grok status line. Three framed status cards during a /litwork turn, each with a pink-to-violet-to-orange frame and, on its top edge, a blue-to-pink Tokyo Night gradient pill 🔥 LIT, · litwork 1m40s, 1 tool and WORK ● at the right. Inside, the stage map plan ✓, work, review, done with work lit, and the skill litwork as a pink-to-violet pill; on the bottom edge ctx 54% or 61% with a gauge, 2m, Grok 4.5 [high] and handoff@60%. A half-sunk sun in cyan, blue and purple stands at the right with stars and a dotted sea. At 54% the warning reads ctx 54% → handoff at 60%. At 61% it reads ctx 61% ≥ handoff at 60%. After the Stop hook asks for the handoff it reads handoff requested." /></picture></p>
 
 When the packet is saved, the model ends with one plain line: "Handoff saved. Run /compact now." Type `/compact` then, since Grok lets no hook start a compaction; the next time a turn ends, LitGrok points the model at the saved handoff and asks it to check the current files and continue from its next steps.
 
@@ -484,7 +510,7 @@ Grok also compacts on its own at 85 percent unless you changed that, so choose a
 
 `auto-handoff off` stops it for the project and keeps your percent, so a plain `auto-handoff on` later brings back the same number.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-off-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-off-light.webp" width="960" alt="Terminal card titled demo — zsh. The command litgrok auto-handoff off prints Automatic handoff is OFF for this project., 60 percent is remembered for the next &quot;on&quot;. and Saved in ~/demo/.grok/litgrok/auto-handoff.json." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-off-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-off-light.webp" width="960" alt="Terminal card titled demo — zsh. The command litgrok auto-handoff off prints Automatic handoff is OFF for this project., 60 percent is remembered for the next &quot;on&quot;. and Saved in /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json." /></picture></p>
 
 You can also decide from the environment you start Grok Build in, which is handy for a single shell or a script:
 
@@ -492,7 +518,7 @@ You can also decide from the environment you start Grok Build in, which is handy
 - **`LITGROK_AUTO_HANDOFF_PERCENT`** sets the percent and wins over the saved one.
 - **`status`** tells you when the environment is overriding the project file.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-env-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-env-light.webp" width="960" alt="Terminal card titled demo — zsh. After export LITGROK_AUTO_HANDOFF=1 LITGROK_AUTO_HANDOFF_PERCENT=50, the command litgrok auto-handoff status prints Automatic handoff: ON at 50 percent, Set by: LITGROK_AUTO_HANDOFF, Percent: 50, from LITGROK_AUTO_HANDOFF_PERCENT, LITGROK_AUTO_HANDOFF in this environment overrides .grok/litgrok/auto-handoff.json., then the auto-compact and status line notes and Project file: ~/demo/.grok/litgrok/auto-handoff.json." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/auto-handoff/auto-handoff-env-dark.webp" /><img src="./docs/assets/auto-handoff/auto-handoff-env-light.webp" width="960" alt="Terminal card titled demo — zsh. After export LITGROK_AUTO_HANDOFF=1 LITGROK_AUTO_HANDOFF_PERCENT=50, the command litgrok auto-handoff status prints Automatic handoff: ON at 50 percent, Set by: LITGROK_AUTO_HANDOFF, Percent: 50, from LITGROK_AUTO_HANDOFF_PERCENT, LITGROK_AUTO_HANDOFF in this environment overrides .grok/litgrok/auto-handoff.json., then the auto-compact, status line and compaction notes and Project file: /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json." /></picture></p>
 
 [Every step in detail, including what happens when a handoff is stale or written by another session](./docs/guide.md#automatic-handoff-in-detail).
 
@@ -515,12 +541,72 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok ground on
 `install --no-ground` skips it for that one run. For a single repository, an approved lit-init can add the same agreement
 as its own project file, `.grok/rules/10-litgrok-ground.md`, by running `litgrok ground project`.
 
+## Skills and helpers, on their own
+
+Start a prompt with `lit`, and LitGrok picks the skills that fit and gives Grok the key steps of each, so the model
+does not have to open every skill file first. Seven skills travel this way: `debugging`, `refactor`,
+`structural-search`, `litresearch`, `lit-humanizer`, `lit-crucible` and `review-work`. Before its first file change,
+Grok names its choice in one line, such as `Skills: debugging use`, or writes `<skill> skip: <reason>`, and follows it.
+Plain wording is enough ("find the root cause", "refactor this without changing behaviour"). To choose yourself, type
+the skills after `lit`: `lit +debug the login crash`, `lit +refactor src/dates.js` or `lit +viz +ui make a dashboard`.
+One name is enough, and a plan holds at most eight beside the lead.
+
+When the task is big or risky, Grok also calls helpers. The choice comes from your words alone and sits on a ladder of
+five rungs:
+
+- `single`: a small fix stays a single pass.
+- `explore`: a whole-repository audit starts with a read-only explorer.
+- `parallel`: work across several named packages gets one helper per package, and each helper that writes files gets
+  its own worktree.
+- `fan-out`: for dozens of similar items, Grok first asks you once, with the size and cost.
+- `review`: a risky change (migrations, login or token code, releases) gets a fresh reviewer before Grok calls it done.
+  The reviewer's brief carries a limit of about five minutes and asks for the likeliest failures first.
+
+`litgrok why "<prompt>"` prints the rung, the skill plan and the rule behind them for any prompt, and changes nothing.
+A prompt without `lit` gets none of this. Grok Build hands these notes over on the turn's first tool call, so a reply
+that uses no tool goes without them.
+
+## Commands and settings
+
+Most of LitGrok needs no command: you type `lit` and work. These commands look after the rest. Run each one from the
+project folder, as `npm exec --yes --package @litfamily/litgrok@latest -- litgrok <command>`, or as plain
+`litgrok <command>` when the package is installed globally.
+
+| Command | What it does |
+| --- | --- |
+| `litgrok config` | Lists every setting with its value and choices. `litgrok config <key> <value>` changes one for the next turn or command. The keys are `autonomy`, `receiptGate`, `verifyNudge`, `mark`, `agentFile`, `attribution`, `notify`, `glyphs`, `motion`, `look`, `club`, `band`, `autoUpdate` and `permissionMode`. Today `autonomy`, `receiptGate`, `verifyNudge`, `notify`, `glyphs`, `motion` and `agentFile` change what LitGrok does; the others are saved choices that nothing reads yet. They live in LitGrok's own files under `~/.grok/`, and none of them changes Grok Build's own settings. |
+| `litgrok start-work autonomy [ask or zero-touch]` | Shows or sets how a plan run behaves: no questions (default) or the asking run. Same switch as `config autonomy`. |
+| `litgrok start-work restore <run id> [--exact]` | Puts the project back as it was when that run began. `--exact` also removes the files made since. |
+| `litgrok start-work lane-finalize [--session-id <id>]` | Closes a helper whose stop never arrived and holds a run open. |
+| `litgrok why "<prompt>"` | Shows which workflow, rule, rung and skill plan a prompt takes. Changes nothing. |
+| `litgrok sessions` | Lists the live LitGrok sessions of this project, newest first. |
+| `litgrok evidence` | Prints the goal criteria, the helper lanes and the quality-gate signals the session log holds. Changes nothing. |
+| `litgrok prune` | Reports which lines in `AGENTS.md` and `.grok/rules/*.md` cost tokens and could go. Edits nothing. |
+| `litgrok litgoal create-goals`, `status`, `criteria`, `record-evidence`, `checkpoint`, `steer`, `complete` and more | Keeps one goal per project with its criteria, evidence and open questions. The `litgoal` skill holds the verbs. |
+| `litgrok wikify capture`, `save`, `review`, `query`, `config` | A project-local knowledge store under `.grok/litgrok/wikify/`. |
+| `litgrok public-read <url>` | Reads a public page with SSRF checks and says how reliable the fetch was (`strong`, `auth-required`, `not-found`, `rate-limited`, `blocked` or `fetch-error`). |
+| `litgrok workflow-check`, `litgrok workflow-stage <family> <stage>` | Checks that hooks, rules and skills are in place, and moves the session's stage. |
+| `litgrok update` | Prints the registry's latest version, then runs the install again with the flags you pass. LitGrok starts no update by itself; `litgrok doctor` names a newer version and the command that installs it. |
+| `litgrok path`, `litgrok run -- <grok arguments>` | Print the installed `.grok` folder, or start Grok Build once an install exists (`--dry-run` only prints the command). |
+| `litgrok style eli5`, `eli5-ko` or `off` | Prints a short plain-language reminder. Grok Build has no output-style switch, so this changes nothing in the host. |
+| `litgrok invite [@<github-id>]` | Records an inviter on your machine. Nothing is sent. |
+| `litgrok extensions prune-versions` | Lists old cached extension versions; deletes them only with `--yes`. |
+
+In a session you can also type a few whole-prompt words. `go` answers a plan's approval question like `yes` for two
+hours. `lit approve`, `lit approve x`, `lit deny`, `lit clear` and `lit skip-row` answer a list in ask mode. `lit pause`
+and `lit resume` (also `pause`, `stop here`, `잠깐`, `멈춰`) stop and go on. `lit cancel` ends the project's run from any
+session, and `lit check-back` reports where it stands. `lit-handoff auto on 60` turns on automatic handoff.
+[Every verb, flag and result](./docs/guide.md#cli-commands-and-settings).
+
 ## Use LitGrok in Grok Bot and Cursor
 
 You can use the same planning and review habits inside Grok Bot, without a separate Grok Build install. The
 Cursor-format manifest at `.cursor-plugin/plugin.json`, which Grok Bot and Cursor both read, points them at the 43
 skills in `.grok/skills`. Ask with the folder name and the job, such as "lit-plan this change" or "litwork the to-do
 list", and the bot reads that skill and works with the tools it already has.
+
+LitGrok has no separate small edition for an app. This skills-only manifest is the one other way in: it loads the same
+skills, and everything that needs a hook stays with Grok Build, as the table below shows.
 
 Grok Bot's **Connect apps** reads the Cursor Marketplace, so add LitGrok there from this repository:
 
@@ -608,7 +694,7 @@ A request for one, by its slash name, a bare `lit` prompt or an agent that prelo
 gives the install line. The picture shows which skills sit where and the four steps `litgrok extensions install` takes
 to bring one back.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.en.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.en.light.png" width="960" alt="Diagram titled Core and extensions in LitGrok. litgrok install copies 42 skill folders into .grok/skills. On the left, the core, 33 skills complete on its own, in five groups. Plan, build and review: litwork, lit-plan, start-work, review-work, deep-interview, lit-brainstorm, lit-crucible, litgoal, lit-team, ultra-brainstorm. Research: litresearch, autoresearch, autoconference, lit-hijack, browser-drive, lit-comprehend. Code: lit-code, lit-commit, debugging, refactor, structural-search, lsp, lsp-setup, comment-checker, lit-burnoff, lit-burnoff-file, lit-init, rules. Carrying work over: lit-handoff, lit-adhd, wikify. Prose and the host: lit-humanizer, litgrok. In the middle, nine same-name notes, each pointing with an arrow to its folder under wjgoarxiv-skills variants/litgrok/: lit-pptx, lit-docx, lit-diagram-drawer, lit-schematic, lit-scientific-visualization, frontend-ui-ux, visual-qa, lit-typographic-motion, readme-studio. Below, bringing one extension back with litgrok extensions install skill --yes, in four steps: 1, check: grok plugin list --json and the eight skills folders, and a personal copy stops it; 2, move aside: each store copy, whole, into a dated folder under ~/.grok/extension-backups; 3, copy: grok plugin uninstall, then grok plugin install folder --trust; 4, receipt: Grok Build's registry.json, read back by grok plugin list --json, with source, store path and time. Notes: the other verbs are litgrok extensions list, check, update, remove and prune-backups; by hand, each note keeps the git clone and install lines." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.en.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.en.light.png" width="960" alt="Diagram titled Core and extensions in LitGrok. litgrok install copies 43 skill folders into .grok/skills. On the left, the core, 33 skills complete on its own, in five groups. Plan, build and review: litwork, lit-plan, start-work, review-work, deep-interview, lit-brainstorm, lit-crucible, litgoal, lit-team, ultra-brainstorm. Research: litresearch, autoresearch, autoconference, lit-hijack, browser-drive, lit-comprehend. Code: lit-code, lit-commit, debugging, refactor, structural-search, lsp, lsp-setup, comment-checker, lit-burnoff, lit-burnoff-file, lit-init, rules. Carrying work over: lit-handoff, lit-adhd, wikify. Prose and the host: lit-humanizer, litgrok. In the middle, ten same-name notes, each pointing with an arrow to its folder under wjgoarxiv-skills variants/litgrok/: lit-pptx, lit-docx, lit-diagram-drawer, lit-schematic, lit-scientific-visualization, frontend-ui-ux, visual-qa, lit-typographic-motion, readme-studio, lit-xlsx. Below, bringing one extension back with litgrok extensions install skill --yes, in four steps: 1, check: grok plugin list --json and the eight skills folders, and a personal copy stops it; 2, move aside: each store copy, whole, into a dated folder under ~/.grok/extension-backups; 3, copy: grok plugin uninstall, then grok plugin install folder --trust; 4, receipt: Grok Build's registry.json, read back by grok plugin list --json, with source, store path and time. Notes: the other verbs are litgrok extensions list, check, update, remove and prune-backups; by hand, each note keeps the git clone and install lines." /></picture></p>
 
 For Grok Build each extension is its own folder under `variants/litgrok/`, a one-skill plugin with everything it reads
 inside it. Run from the project root; the first line only prints the plan, and `--yes` carries it out:

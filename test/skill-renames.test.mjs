@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { run } from '../bin/litgrok.mjs';
 import { restoreHistoricalFixture } from './fixtures/historical-installs/restore.mjs';
+import { ruleWithDetails } from './support/rule-text.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SKILLS = {
@@ -33,7 +34,7 @@ const note = (old, name) => humanizerAliases.has(old)
 
 for (const [old, name] of Object.entries(SKILLS)) {
   test(`alias ${old} -> ${name} + one routing note`, () => {
-    const rule = readFileSync(join(ROOT, '.grok/rules/00-litgrok.md'), 'utf8');
+    const rule = ruleWithDetails(join(ROOT, '.grok'));
     const row = rule.split('\n').find((line) => line.startsWith(`| \`${old}\` |`));
     assert.equal(row, `| \`${old}\` | \`${name}\` | ${note(old, name)} |`);
     assert.equal(rule.split(note(old, name)).length - 1, 1);
@@ -46,7 +47,7 @@ for (const [old, name] of Object.entries(SKILLS)) {
 
 for (const [old, name] of Object.entries(AGENTS)) {
   test(`alias ${old} -> ${name} + one deprecation note`, () => {
-    const rule = readFileSync(join(ROOT, '.grok/rules/00-litgrok.md'), 'utf8');
+    const rule = ruleWithDetails(join(ROOT, '.grok'));
     assert.ok(rule.includes(`| \`${old}\` | \`${name}\` | ${note(old, name)} |`));
     assert.equal(rule.split(note(old, name)).length - 1, 1);
     assert.equal(existsSync(join(ROOT, '.grok/agents', `${old}.md`)), false);
@@ -57,14 +58,14 @@ for (const [old, name] of Object.entries(AGENTS)) {
 for (const [old, name] of Object.entries(AGENTS)) {
   const bare = old.slice('litgrok-'.length);
   test(`alias ${bare} -> ${name} + one deprecation note`, () => {
-    const rule = readFileSync(join(ROOT, '.grok/rules/00-litgrok.md'), 'utf8');
+    const rule = ruleWithDetails(join(ROOT, '.grok'));
     assert.ok(rule.includes(`| \`${bare}\` | \`${name}\` | ${note(bare, name)} |`));
     assert.equal(rule.split(note(bare, name)).length - 1, 1);
   });
 }
 
 test('alias guidance keeps quoted data inert and documents the native slash boundary', () => {
-  const rule = readFileSync(join(ROOT, '.grok/rules/00-litgrok.md'), 'utf8');
+  const rule = ruleWithDetails(join(ROOT, '.grok'));
   assert.match(rule, /explicit user invocation/i);
   assert.match(rule, /exact whole token/i);
   assert.match(rule, /once per invoked alias/i);

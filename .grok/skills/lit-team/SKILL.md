@@ -1,6 +1,6 @@
 ---
 name: lit-team
-description: Type lit team <goal>; this session becomes the orchestrator and runs the team for you. It uses subagents, one workflow, herdr panes or worktrees, then merges, re-verifies and reports once.
+description: Type lit team <goal>; this session becomes the orchestrator and runs the team for you.
 user-invocable: true
 argument-hint: "<goal>"
 ---

@@ -65,3 +65,18 @@ test('ships the pinned Grok-native agent inventory and skill bindings', () => {
     }
   }
 });
+
+test('the native flow reviewer reviews Korean prose, not a Grok workflow', () => {
+  const { fields, body } = parseFrontmatter(readFileSync(join(AGENTS_ROOT, 'litgrok-native-flow-reviewer.md'), 'utf8'));
+  assert.match(fields.description, /Korean/);
+  assert.match(body, /Korean/);
+  assert.match(body, /rhythm/);
+  assert.doesNotMatch(`${fields.description}\n${body}`, /workflow|installer/i);
+});
+
+test('the polish orchestrator leaves starting the other agents to the parent session', () => {
+  const { body } = parseFrontmatter(readFileSync(join(AGENTS_ROOT, 'litgrok-polish-orchestrator.md'), 'utf8'));
+  assert.doesNotMatch(body, /You coordinate the Korean deep sequence with these existing agents/);
+  assert.match(body, /The parent session runs/);
+  assert.match(body, /cannot start other agents/);
+});

@@ -1,6 +1,6 @@
 ---
 name: litresearch
-description: Conduct bounded, source-traceable research with the host's search tools and documented MCP connections without overstating evidence.
+description: Research a question across sources and return a source-traceable synthesis.
 user-invocable: true
 argument-hint: "<question>"
 goal: never

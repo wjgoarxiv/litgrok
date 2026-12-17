@@ -249,12 +249,9 @@ Phrase as a note, not a request: "I can push through with `debugger;` statements
 ```bash
 # Revert source-level debug statements
 git diff | grep -E '(debugger;|console\.log\(.*DEBUG|\[ARBITER-DEBUG|\[DEBUG)'
-# Revert any matching files:
-git checkout <file>
+# Remove only the lines you added (the journal lists them); never restore the whole file, it may hold the user's edits
 
 # Kill inspector-attached processes
-pkill -f 'node --inspect' || true
-pkill -f 'bun --inspect' || true
-pkill -f 'deno.*--inspect' || true
+kill <PID>   # each PID the journal lists as started here; killing by name would end other sessions too
 lsof -iTCP:9229 -sTCP:LISTEN -nP 2>/dev/null
 ```

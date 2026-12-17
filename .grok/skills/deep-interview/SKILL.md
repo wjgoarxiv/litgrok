@@ -1,6 +1,6 @@
 ---
 name: deep-interview
-description: Resolve consequential ambiguity through a structured interview and an approval-gated plan before execution.
+description: Clarify a vague or consequential ask through a structured interview before planning.
 user-invocable: true
 argument-hint: "<request>"
 ---

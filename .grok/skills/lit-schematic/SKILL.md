@@ -1,6 +1,6 @@
 ---
 name: lit-schematic
-description: "Moved: lit-schematic draws physical schematics of real equipment (P&ID, PFD, BFD, equipment layout, isometric cutaway, journal apparatus figure, 공정도, 계장도, 장치도, 모식도) and is now a LitFamily extension, shipped as its own one-skill plugin in wjgoarxiv-skills. When that plugin's lit-schematic is listed, use it; otherwise this note gives the one-line install."
+description: "Moved: lit-schematic draws real equipment (P&ID, PFD, isometric cutaway, journal apparatus figure, 공정도, 계장도, 장치도) and is now a LitFamily extension in wjgoarxiv-skills."
 user-invocable: true
 argument-hint: "<equipment or apparatus brief>"
 ---

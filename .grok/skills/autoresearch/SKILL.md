@@ -1,6 +1,6 @@
 ---
 name: autoresearch
-description: Run a bounded research campaign with independent subagent lanes, evidence gates, and parent synthesis.
+description: Run a bounded research campaign with independent subagent lanes and evidence gates.
 user-invocable: true
 argument-hint: "<mode> <objective>"
 ---

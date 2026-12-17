@@ -1,6 +1,6 @@
 ---
 name: debugging
-description: Diagnose a reproducible tool or program failure while preserving evidence, permissions, and sandbox boundaries.
+description: Debug a reproducible failure; reproduce, find the root cause, fix minimally, verify (debug, 디버깅).
 user-invocable: true
 argument-hint: "<symptom>"
 ---

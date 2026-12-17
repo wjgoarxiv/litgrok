@@ -256,7 +256,7 @@ rm -f /tmp/debug-*.py
 rm -f /tmp/debug-crashes.txt
 
 # Kill orphan target processes from failed runs
-pkill -f './target' || true     # adjust to actual binary name
+kill <PID>   # each PID the journal lists as started here; killing by name would end other sessions too
 
 # Restore ASLR if disabled
 # echo 2 | sudo tee /proc/sys/kernel/randomize_va_space     # Linux default

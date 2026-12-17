@@ -269,7 +269,7 @@ test('colour: truecolor by default, 256 and 16 colour fallbacks, and none for NO
 
   const truecolor = run(LIGHT);
   assert.equal(truecolor.lines.length, 2);
-  assert.match(truecolor.lines[0], /\u001b\[48;2;216;180;254m/u, 'the brand mark is the one pill');
+  assert.match(truecolor.lines[0], /\u001b\[48;2;125;207;255m/u, 'the brand mark is the one pill');
   assert.doesNotMatch(truecolor.lines[0], /\u001b\[48;2;255;45;149m/u, 'no second, pink brand chip');
   assert.match(truecolor.lines[0], /\u001b\[1m\u001b\[38;2;255;99;55m● 1m\d\ds\u001b\[0m$/u, 'the running state is the bold accent');
   assert.match(truecolor.lines[0], /^\u001b\[38;2;255;99;55m▎\u001b\[0m /u, 'an accent edge opens every card line');

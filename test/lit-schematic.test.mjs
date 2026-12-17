@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { ruleWithDetails } from "./support/rule-text.mjs";
 
 // lit-schematic moved to wjgoarxiv-skills (variants/litgrok/lit-schematic); LitGrok keeps its same-name note, and the
 // project rule's Equipment drawings route still selects it. Only the route lives here now.
@@ -14,7 +15,7 @@ const body = readFileSync(join(root, ".grok", "skills", "lit-schematic", "SKILL.
 // documented order (an owner named for the deliverable wins, then a trigger word selects the skill)
 // so a rule edit that drops a trigger, an owner or the film exclusion turns these tests red.
 describe("lit-schematic route", () => {
-  const rule = readFileSync(join(root, ".grok", "rules", "00-litgrok.md"), "utf8");
+  const rule = ruleWithDetails(join(root, ".grok"));
   const section = rule.split(/^## Equipment drawings$/mu)[1]?.split(/^## /mu)[0] ?? "";
   const triggers = (section.match(/Triggers: ([^.]*(?:\.\w[^.]*)*)\. /u)?.[1] ?? "").split(", ").map((word) => word.trim()).filter(Boolean);
   const owners = [

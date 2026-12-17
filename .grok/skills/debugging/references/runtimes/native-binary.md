@@ -439,8 +439,7 @@ If it's a third-party binary and none of the above are feasible, the "fix" is a 
 
 ```bash
 # Kill debugger sessions
-pkill -f 'gdb' || true
-pkill -f 'lldb' || true
+kill <PID>   # each PID the journal lists as started here; killing by name would end other sessions too
 
 # Ghidra scratch projects (if made just for this session)
 # Named something like ~/ghidra-projects/debug-<timestamp>:
@@ -448,7 +447,7 @@ ls -la ~/ghidra-projects/ 2>/dev/null
 # rm -rf ~/ghidra-projects/debug-scratch         # only if the journal says to
 
 # Core dumps left from crashes
-rm -f ./core ./core.* ~/core.*
+rm -f <core file>   # only dumps the journal lists; older ones are not yours
 
 # strace/ltrace output files
 rm -f trace.out ltrace.out
@@ -471,7 +470,7 @@ rm -f /tmp/debug-*.bin /tmp/debug-*.strace /tmp/debug-*.ltrace
 # Or restore explicitly from the journaled original state — see the proxy section above.
 
 # Stop mitmproxy
-pkill -f 'mitmproxy' 2>/dev/null
+kill <PID>   # each PID the journal lists as started here; killing by name would end other sessions too
 
 # Remove DYLD shim libraries you built
 rm -f /tmp/*-shim.dylib

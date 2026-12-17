@@ -34,6 +34,7 @@ export const EXTENSIONS_USAGE = [
   '       litgrok extensions update [<id...>|--all] [--from <clone>] [--yes]',
   '       litgrok extensions remove <id...> [--yes]',
   '       litgrok extensions prune-backups [--older-than <days>] [--yes]',
+  '       litgrok extensions prune-versions [--yes] [--dry-run]',
   `Extensions: ${EXTENSION_IDS.join(', ')}`,
   `Families: ${Object.keys(FAMILIES).join(', ')}`,
   'Every verb that changes something prints its plan and changes nothing until you add --yes.',
@@ -43,7 +44,7 @@ export const EXTENSIONS_USAGE = [
 class ExtensionsError extends Error {}
 
 function parse(args) {
-  const verbs = ['list', 'check', 'install', 'update', 'remove', 'prune-backups'];
+  const verbs = ['list', 'check', 'install', 'update', 'remove', 'prune-backups', 'prune-versions'];
   const options = { verb: args[0], ids: [], all: false, family: null, from: null, yes: false, dryRun: false, json: false, allowShadow: false, olderThan: null };
   if (!verbs.includes(options.verb)) return null;
   const flags = {
@@ -53,12 +54,20 @@ function parse(args) {
     update: ['--all', '--from', '--yes', '--dry-run'],
     remove: ['--yes', '--dry-run'],
     'prune-backups': ['--older-than', '--yes', '--dry-run'],
+    'prune-versions': ['--yes', '--dry-run'],
   }[options.verb];
   const rest = args.slice(1);
   for (let index = 0; index < rest.length; index += 1) {
     const argument = rest[index];
     if (argument === '--no-color') continue;
     if (argument.startsWith('--')) {
+      if (argument.startsWith('--dry-run=')) {
+        const value = argument.slice('--dry-run='.length);
+        if (!['true', '1', 'yes'].includes(value.toLowerCase())) return { invalidDryRun: value };
+        if (!flags.includes('--dry-run')) return null;
+        options.dryRun = true;
+        continue;
+      }
       if (!flags.includes(argument)) return null;
       if (['--family', '--from', '--older-than'].includes(argument)) {
         const value = rest[index + 1];
@@ -101,6 +110,7 @@ function paths(env, cwd) {
     cwd,
     backups: join(home, '.grok', 'extension-backups'),
     cache: join(cacheHome, 'litgrok', 'extensions-src'),
+    versionsCache: join(cacheHome, 'litgrok', 'extensions-versions'),
   };
 }
 
@@ -527,6 +537,117 @@ function runPrune(options, context) {
   return 0;
 }
 
+function compareSemverLike(a, b) {
+  const pa = a.split('.').map((n) => Number.parseInt(n, 10));
+  const pb = b.split('.').map((n) => Number.parseInt(n, 10));
+  if (pa.every(Number.isFinite) && pb.every(Number.isFinite)) {
+    for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+      const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+      if (diff !== 0) return diff;
+    }
+  }
+  return a.localeCompare(b);
+}
+
+function runPruneVersions(_options, context) {
+  const { stdout } = context;
+
+  // 1. Check stacked store copies in Grok Build's installed-plugins registry (if grok is available).
+  let stacked = [];
+  let linkedStoreCopies = [];
+  try {
+    const plugins = installedPlugins(context);
+    for (const id of EXTENSION_IDS) {
+      const copies = plugins.filter(({ name }) => name === id);
+      if (copies.length <= 1) continue;
+      const linked = copies.filter((copy) => copy.path && lstatOrNull(copy.path)?.isSymbolicLink());
+      if (linked.length > 0) {
+        for (const copy of linked) linkedStoreCopies.push({ id, path: copy.path });
+        continue;
+      }
+      const sorted = [...copies].sort((a, b) => (Date.parse(a.installed_at ?? '') || 0) - (Date.parse(b.installed_at ?? '') || 0));
+      const newest = sorted.at(-1);
+      const older = sorted.slice(0, -1);
+      stacked.push({ id, copies, newest, older });
+    }
+  } catch {
+    // grok not available on PATH; fall through to versionsCache check.
+  }
+
+  // 2. Check cached versions under XDG_CACHE_HOME/litgrok/extensions-versions if present.
+  const root = context.paths.versionsCache;
+  const rootStat = lstatOrNull(root);
+  const toDelete = [];
+  const kept = [];
+  const skipped = [];
+  if (rootStat !== null) {
+    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+      throw new ExtensionsError(`Refusing ${root}: it is not a plain folder.`);
+    }
+    for (const extName of readdirSync(root).sort()) {
+      const extDir = join(root, extName);
+      const extStat = lstatOrNull(extDir);
+      if (!extStat) continue;
+      if (extStat.isSymbolicLink()) {
+        skipped.push(extDir);
+        continue;
+      }
+      if (!extStat.isDirectory()) continue;
+      const versions = [];
+      for (const verName of readdirSync(extDir).sort()) {
+        const verPath = join(extDir, verName);
+        const verStat = lstatOrNull(verPath);
+        if (!verStat) continue;
+        if (verStat.isSymbolicLink()) {
+          skipped.push(verPath);
+          continue;
+        }
+        if (verStat.isDirectory()) versions.push({ name: verName, path: verPath, bytes: folderBytes(verPath) });
+      }
+      if (versions.length <= 1) {
+        for (const v of versions) kept.push(v);
+        continue;
+      }
+      versions.sort((a, b) => compareSemverLike(a.name, b.name));
+      kept.push(versions.at(-1));
+      for (const old of versions.slice(0, -1)) toDelete.push(old);
+    }
+  }
+
+  if (stacked.length === 0 && linkedStoreCopies.length === 0 && toDelete.length === 0 && skipped.length === 0) {
+    stdout.write('extensions prune-versions: nothing to prune (one installed copy; no old versions found).\n');
+    return 0;
+  }
+
+  if (!context.write) previewBanner(stdout);
+  for (const item of linkedStoreCopies) {
+    stdout.write(`skip ${item.id} ${item.path} (a link, never followed)\n`);
+  }
+  for (const item of stacked) {
+    const olderWord = item.older.length === 1 ? '1 older copy' : `${item.older.length} older copies`;
+    const olderList = item.older.map((copy) => copy.source || copy.path).join(', ');
+    if (!context.write) {
+      stdout.write(`${item.id}: would remove ${olderWord} (${olderList}); keep ${item.newest.source || item.newest.path}\n`);
+    } else {
+      const backup = backUp(item.older, context);
+      uninstallCopies(item.id, item.copies.length, context);
+      installFolder(item.id, item.newest.source, context);
+      stdout.write(`${item.id}: removed ${olderWord}; kept ${item.newest.source}; backed up to ${backup}\n`);
+    }
+  }
+  for (const link of skipped) stdout.write(`skip ${link} (a link, never followed)\n`);
+  for (const item of kept) stdout.write(`keep ${item.path} (current)\n`);
+  for (const item of toDelete) {
+    stdout.write(`${context.write ? 'delete' : 'would delete'} ${item.path} ${humanBytes(item.bytes)}\n`);
+    if (context.write) rmSync(item.path, { recursive: true });
+  }
+  if (toDelete.length > 0) {
+    const totalBytes = toDelete.reduce((sum, item) => sum + item.bytes, 0);
+    stdout.write(`${context.write ? 'Deleted' : 'Would delete'} ${toDelete.length} old cached version(s), ${humanBytes(totalBytes)}.\n`);
+  }
+  return 0;
+}
+
 // The read-only survey that list, check and doctor share. A missing grok is reported, not thrown.
 function survey(context, { withPlugins = true } = {}) {
   let plugins = [];
@@ -668,6 +789,10 @@ export async function runExtensions(args, { env, cwd, stdout, stderr, now }) {
     return 0;
   }
   const options = parse(args);
+  if (options?.invalidDryRun !== undefined) {
+    stderr.write(`--dry-run=${options.invalidDryRun} is not supported. Use --dry-run, --dry-run=true, --dry-run=1 or --dry-run=yes; nothing was changed.\n`);
+    return 64;
+  }
   if (!options) {
     stderr.write(EXTENSIONS_USAGE);
     return 1;
@@ -678,6 +803,7 @@ export async function runExtensions(args, { env, cwd, stdout, stderr, now }) {
     if (options.verb === 'check') return runCheck(options, context);
     if (options.verb === 'remove') return runRemove(options, context);
     if (options.verb === 'prune-backups') return runPrune(options, context);
+    if (options.verb === 'prune-versions') return runPruneVersions(options, context);
     return runInstallOrUpdate(options, context);
   } catch (error) {
     if (!(error instanceof ExtensionsError)) throw error;

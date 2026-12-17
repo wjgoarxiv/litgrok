@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { run } from '../bin/litgrok.mjs';
 import * as hudState from '../.grok/hooks/litgrok-hud-state.mjs';
+import { startRun } from '../.grok/hooks/start-work-run.mjs';
 
 const PRODUCT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const HOOKS = join(PRODUCT_ROOT, '.grok', 'hooks');
@@ -17,6 +18,9 @@ const STATUS_SCRIPT = join(HOOKS, 'lit-status-line.mjs');
 const SKILL = join(PRODUCT_ROOT, '.grok', 'skills', 'lit-handoff', 'SKILL.md');
 const SESSION = 'session-auto-handoff';
 const SAVED_LINE = 'Handoff saved. Run /compact now.';
+// The line the model prints when a start-work run or lit-loop goal is going: the run goes on, and it says what the
+// host cannot do (B-STALL).
+const RUN_SAVED_LINE = 'Handoff saved. The run goes on: Grok compacts at its own auto-compact point and the first turn end after that resumes the run. A Grok Build hook cannot start /compact or type a prompt, so after a /compact you run while the session is idle, type continue.';
 const CLEARED = ['CI', 'NO_COLOR', 'FORCE_COLOR', 'LITGROK_AUTO_HANDOFF', 'LITGROK_AUTO_HANDOFF_PERCENT'];
 
 function sandbox(t) {
@@ -301,6 +305,8 @@ test('crossing the percent blocks exactly once and never loops', async (t) => {
   assert.ok(decision.reason.includes(SKILL), 'the directive points at the handoff procedure file');
   assert.ok(decision.reason.includes(await marker()), 'the directive asks for the session marker');
   assert.ok(decision.reason.includes(SAVED_LINE), 'the directive asks for the one plain line');
+  assert.match(decision.reason, /Do not start new work in this turn/u, 'without a run the turn still ends for /compact');
+  assert.ok(!decision.reason.includes(RUN_SAVED_LINE), 'no run, so no promise that a run goes on');
   assert.match(decision.reason, /60 percent/u);
   assert.equal(directives(sb).length, 1);
 
@@ -527,6 +533,78 @@ test('a new crossing after a compaction fires again', async (t) => {
   statusLine(sb, { percent: 65 });
   assert.equal(JSON.parse(stop(sb).stdout).decision, 'block');
   assert.equal(directives(sb).length, 2);
+});
+
+function runningPlan(sb) {
+  mkdirSync(join(sb.workspace, 'plans'), { recursive: true });
+  writeFileSync(join(sb.workspace, 'plans', 'p.md'), '# p\n\n## Todos\n\n- [ ] 1. First row\n- [ ] 2. Second row\n\n## Done when\n\n- check: `node check.mjs`\n');
+  assert.equal(startRun({ projectRoot: sb.workspace, sessionId: SESSION, planPath: 'plans/p.md' }).run?.status, 'active');
+}
+
+test('B-STALL: during a start-work run the directive says write the handoff and continue, never "do not start"', async (t) => {
+  const sb = sandbox(t);
+  await armed(sb, 60);
+  runningPlan(sb);
+  statusLine(sb, { percent: 70 });
+  const decision = JSON.parse(stop(sb).stdout);
+  assert.equal(decision.decision, 'block');
+  assert.ok(decision.reason.includes(RUN_SAVED_LINE), 'the line the user sees says the run goes on and what the host cannot do');
+  assert.match(decision.reason, /continue the current row of the start-work run of `plans\/p\.md`/u);
+  assert.doesNotMatch(decision.reason, /Do not start/u);
+  assert.ok(!decision.reason.includes(SAVED_LINE), 'no "Run /compact now" while the run should go on');
+});
+
+test('B-STALL: during a run the directive also fires on a continuation turn end, once per crossing', async (t) => {
+  const sb = sandbox(t);
+  await armed(sb, 60);
+  runningPlan(sb);
+  statusLine(sb, { percent: 70 });
+  const first = JSON.parse(stop(sb, { stopHookActive: true }).stdout);
+  assert.ok(first.reason.includes(RUN_SAVED_LINE), 'the start-work continuations no longer hide the crossing');
+  const second = stop(sb, { stopHookActive: true });
+  assert.equal(directives(sb).length, 1, 'the crossing fires once');
+  assert.ok(!second.stdout.includes('automatic handoff'), 'the next continuation is the run driver, not the directive again');
+});
+
+test('B-STALL: after a compaction during a run exactly one resume turn reads the handoff and continues the row', async (t) => {
+  const sb = sandbox(t);
+  await armed(sb, 60);
+  runningPlan(sb);
+  statusLine(sb, { percent: 70 });
+  stop(sb);
+  const file = await writeHandoff(sb);
+  postCompact(sb);
+  // A compaction inside a running turn is followed by a continuation turn end, and that one still carries the resume.
+  const resume = JSON.parse(stop(sb, { stopHookActive: true }).stdout);
+  assert.equal(resume.decision, 'block');
+  assert.ok(resume.reason.includes(`Read ${realpathSync(file)} and continue the current row of the start-work run of \`plans/p.md\``), resume.reason);
+  assert.equal(reloads(sb).length, 1);
+  const after = stop(sb, { stopHookActive: true });
+  assert.equal(reloads(sb).length, 1, 'the resume happens once per compaction');
+  assert.ok(!after.stdout.includes('was just compacted'), 'no second resume');
+});
+
+test('B-STALL: without a run or goal nothing resumes by itself after a compaction', async (t) => {
+  const sb = sandbox(t);
+  await armed(sb, 60);
+  statusLine(sb, { percent: 70 });
+  stop(sb);
+  await writeHandoff(sb);
+  postCompact(sb);
+  assert.equal(stop(sb, { stopHookActive: true }).stdout, '', 'a continuation never turns into a resume without a run');
+  assert.equal(reloads(sb).length, 0);
+});
+
+test('B-STALL: status says, with the reason, that a hook cannot start a compaction or type a prompt', async (t) => {
+  const sb = sandbox(t);
+  const report = await cli(sb, ['status']);
+  const line = report.stdout.split('\n').find((row) => row.startsWith('Compaction and resume:'));
+  assert.ok(line, report.stdout);
+  assert.match(line, /cannot start a compaction or submit a prompt/u);
+  assert.match(line, /UserPromptSubmit output is discarded/u);
+  assert.match(line, /type continue/u);
+  const on = await cli(sb, ['on', '60']);
+  assert.match(on.stdout, /during a start-work run or lit-loop goal it writes the handoff and goes on/u);
 });
 
 test('turning it off stops every hook action', async (t) => {

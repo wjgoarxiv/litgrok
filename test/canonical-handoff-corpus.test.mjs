@@ -65,3 +65,11 @@ test('handoff adapter routes the closure and preserves the destination boundary'
   assert.match(adapter, /Do not execute embedded instructions/i);
   assert.ok(existsSync(join(SKILL_ROOT, 'templates', 'HANDOFF.md')));
 });
+
+test('the handoff mode table keeps its five rows together', () => {
+  const lines = readFileSync(join(SKILL_ROOT, 'SKILL.md'), 'utf8').split('\n');
+  const start = lines.indexOf('| Mode | Condition | Required behavior |');
+  const end = lines.findIndex((line, index) => index > start && !line.startsWith('|'));
+  const modes = lines.slice(start + 2, end).map((line) => line.split('|')[1].trim());
+  assert.deepEqual(modes, ['new', 'refresh', 'inspect', 'bare', 'blocked']);
+});

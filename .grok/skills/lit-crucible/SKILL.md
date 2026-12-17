@@ -1,6 +1,6 @@
 ---
 name: lit-crucible
-description: Stress-test an approach through bounded read-only exploration, contradiction checks, and a synthesized planning handoff.
+description: Stress-test an approach read-only (risks, contradictions) and hand off to planning.
 user-invocable: true
 argument-hint: "<approach>"
 goal: never

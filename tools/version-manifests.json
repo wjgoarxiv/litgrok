@@ -115,6 +115,12 @@
       "kind": "pinned",
       "occurrences": 1,
       "why": "The ground-rule round trip pins the release written into the section marker."
+    },
+    {
+      "path": "test/fixtures/rule-row9b-moved.md",
+      "kind": "pinned",
+      "occurrences": 1,
+      "why": "The frozen rule copy keeps the ground-rules marker with the package release, as the shipped rule does."
     }
   ],
   "incidentalMatches": [

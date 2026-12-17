@@ -1,6 +1,6 @@
 ---
 name: lit-init
-description: Initialize scoped project guidance by inspecting existing instruction surfaces, resolving conflicts, and verifying placement.
+description: Map a repository and place scoped project guidance (AGENTS.md).
 user-invocable: true
 argument-hint: "<path>"
 ---

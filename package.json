@@ -1,6 +1,6 @@
 {
   "name": "@litfamily/litgrok",
-  "version": "1.0.56",
+  "version": "1.1.0",
   "description": "Installer for LitGrok: skills, a project rule and hooks that help xAI Grok Build sessions plan, build, check and hand off their work.",
   "keywords": [
     "grok",
@@ -18,6 +18,9 @@
     "korean"
   ],
   "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
   "bin": {
     "litgrok-ai": "bin/litgrok.mjs",
     "litgrok": "bin/litgrok.mjs"
@@ -26,7 +29,8 @@
     "prepublishOnly": "node scripts/prepublish-test-gate.mjs",
     "prepack": "node scripts/readme-for-npm.mjs apply",
     "postpack": "node scripts/readme-for-npm.mjs restore",
-    "test": "node --test test/*.test.mjs",
+    "postinstall": "node bin/postinstall.mjs",
+    "test": "node --test --import ./test/support/suite-temp-dir.mjs test/*.test.mjs",
     "sync:lock": "node tools/sync-skills-lock.mjs",
     "probe:browser-drive": "node .grok/skills/browser-drive/scripts/capability-probe.mjs",
     "check:version": "node tools/check-version-lockstep.mjs",

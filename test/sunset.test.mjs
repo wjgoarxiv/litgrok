@@ -84,15 +84,15 @@ test('the light moves by colour and by ASCII; every other glyph stays where it w
   assert.equal(new Set(frames.map((lines) => lines.join('\n'))).size, frames.length, 'each frame differs');
   const shapes = frames.map((lines) => lines.map((line) => stripVTControlCharacters(line).replace(/[\x20-\x7e]/gu, ' ').trimEnd()).join('\n'));
   assert.equal(new Set(shapes).size, 1, 'only ASCII cells change their mark');
-  const sun = (lines) => /\u001b\[48;2;26;16;48m(\u001b\[38;2;[\d;]+m)▆/u.exec(lines[3])[1];
+  const sun = (lines) => /\u001b\[48;2;26;27;38m(\u001b\[38;2;[\d;]+m)▆/u.exec(lines[3])[1];
   assert.ok(new Set(frames.map(sun)).size > 1, 'the sun changes its colour');
   assert.match(stripVTControlCharacters(paintSunset(CARD, { maxCells: 119, cellWidth, seconds: 9.5 })[1]), /\*--\./u, 'a shooting star every nine seconds');
   assert.doesNotMatch(stripVTControlCharacters(paintSunset(CARD, { maxCells: 119, cellWidth, seconds: 5 })[1]), /\*--\./u);
 });
 
 test('between turns the scene is faded', () => {
-  const sun = (dim) => /\u001b\[48;2;26;16;48m\u001b\[38;2;(\d+);/u.exec(paintSunset(CARD, { maxCells: 119, cellWidth, dim })[3])[1];
-  assert.equal(sun(false), '255');
+  const sun = (dim) => /\u001b\[48;2;26;27;38m\u001b\[38;2;(\d+);/u.exec(paintSunset(CARD, { maxCells: 119, cellWidth, dim })[3])[1];
+  assert.ok(Number(sun(false)) >= 187 && Number(sun(false)) <= 247, 'the bottom row blends the Tokyo Night purple and pink stops');
   assert.ok(Number(sun(true)) < 160);
 });
 
@@ -214,13 +214,20 @@ test('the first session shows the extensions row inside the card and adds no lin
 });
 
 test('YOUR TURN turns the sun amber and lit-adhd gives it the rewind wheel', (t) => {
-  const pink = /\u001b\[48;2;26;16;48m\u001b\[38;2;255;(?:4\d|5\d|6\d|7\d|8\d|9\d|10\d);1[34]\dm▆/u;
-  assert.match(run(sandbox(t, { ledger: TURN })).at(-2), pink);
+  const defaultInk = (line) => {
+    const matches = [...line.matchAll(/\u001b\[48;2;26;27;38m\u001b\[38;2;(\d+);(\d+);(\d+)m▆/gu)];
+    if (matches.length === 0) return false;
+    return matches.every((m) => {
+      const [r, g, b] = m.slice(1).map(Number);
+      return r >= 187 && r <= 247 && g >= 118 && g <= 154 && b >= 142 && b <= 247;
+    });
+  };
+  assert.equal(defaultInk(run(sandbox(t, { ledger: TURN })).at(-2)), true);
   const ask = run(sandbox(t, { ledger: [...TURN.slice(0, 2), ['PreToolUse', 3, { tool: { name: 'ask_user_question' } }]] })).at(-2);
   assert.match(ask, SUN);
-  assert.doesNotMatch(ask, pink);
+  assert.equal(defaultInk(ask), false);
   const rewind = run(sandbox(t, { discipline: 'lit-adhd', ledger: TURN })).at(-2);
   assert.match(rewind, SUN);
-  assert.doesNotMatch(rewind, pink);
+  assert.equal(defaultInk(rewind), false);
   assert.doesNotMatch(stripVTControlCharacters(rewind), /~/u, 'and keeps its own colours with no sea');
 });

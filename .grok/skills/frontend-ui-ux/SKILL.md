@@ -1,6 +1,6 @@
 ---
 name: frontend-ui-ux
-description: "Moved: frontend-ui-ux builds and inspects web and app interfaces from one locked house style, layout family and design kit, and is now a LitFamily extension, shipped as its own one-skill plugin in wjgoarxiv-skills. When that plugin's frontend-ui-ux is listed, use it; otherwise this note gives the one-line install, or records the gap inside a lit workflow."
+description: "Moved: frontend-ui-ux builds and inspects web and app interfaces, and is now a LitFamily extension in wjgoarxiv-skills."
 user-invocable: true
 argument-hint: "<surface and intended outcome>"
 ---

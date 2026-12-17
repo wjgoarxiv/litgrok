@@ -69,16 +69,32 @@ function readCurrent(file, cwd) {
 // hunk or file break, removed lines dropped. The added lines are the changed ones.
 function patchView(patch) {
   const rows = [];
+  const old = [];
   const changed = new Set();
   const gap = () => { if (rows.length && rows[rows.length - 1] !== '') rows.push(''); };
   for (const line of patch.split(/\r?\n/)) {
     if (/^(?:\+\+\+|---) |^\*\*\*|^@@|^diff |^index /.test(line)) gap();
     else if (line.startsWith('+')) { rows.push(line.slice(1)); changed.add(rows.length); }
-    else if (line.startsWith(' ')) rows.push(line.slice(1));
+    else if (line.startsWith(' ')) { rows.push(line.slice(1)); old.push(line.slice(1)); }
+    else if (line.startsWith('-')) old.push(line.slice(1));
     else if (line === '') rows.push('');
-    else if (!line.startsWith('-') && !line.startsWith('\\')) gap();
+    else if (!line.startsWith('\\')) gap();
   }
-  return { text: rows.join('\n'), changed };
+  return { text: rows.join('\n'), changed, before: old.join('\n') };
+}
+
+// Whether every phrase a rule matches now was already there as often before this write: the user's own wording, which
+// the write leaves in place. A phrase the write adds, or a second copy of one, is the write's own.
+function wasThere(rule, before, after) {
+  const phrases = (text) => {
+    const counts = new Map();
+    const pattern = rule.counter ?? new RegExp(rule.regex.source, `${rule.regex.flags.replace('g', '')}g`);
+    for (const form of [text, text.replace(/\n/g, ' ')]) for (const [phrase] of form.matchAll(pattern)) counts.set(phrase, (counts.get(phrase) ?? 0) + 1);
+    return counts;
+  };
+  const old = phrases(before);
+  const now = [...phrases(after)];
+  return now.length > 0 && now.every(([phrase, count]) => count <= (old.get(phrase) ?? 0));
 }
 
 // The text to scan and the 1-based lines of it that this write changes. An Edit is applied to the
@@ -91,9 +107,9 @@ function writeView(input, cwd) {
     const file = field(input, PATH_KEY);
     const current = file && before ? readCurrent(file, cwd) : null;
     const at = current === null ? -1 : current.indexOf(before);
-    if (at < 0) return { text: after, changed: changedLines(before, after, 0) };
+    if (at < 0) return { text: after, changed: changedLines(before, after, 0), before };
     const text = current.slice(0, at) + after + current.slice(at + before.length);
-    return { text, changed: changedLines(before, after, current.slice(0, at).split('\n').length - 1) };
+    return { text, changed: changedLines(before, after, current.slice(0, at).split('\n').length - 1), before: current };
   }
   const leaves = stringLeaves(input).filter(({ key }) => CONTENT_KEY.test(key) && !OLD_KEY.test(key));
   const patch = leaves.find(({ key }) => /^patch$/i.test(key))?.value;
@@ -102,7 +118,7 @@ function writeView(input, cwd) {
   const text = leaves.map(({ value }) => value).join('\n');
   const file = field(input, PATH_KEY);
   const current = file ? readCurrent(file, cwd) : null;
-  return { text, changed: current === null ? null : changedLines(current, text, 0) };
+  return { text, changed: current === null ? null : changedLines(current, text, 0), before: current };
 }
 
 // The 1-based lines a finding covers. A counted rule reads a whole paragraph, so its finding covers it.
@@ -139,7 +155,7 @@ function writeTarget(event) {
   if (!file || file.includes('\n') || !readerFacing(file)) return null;
   const view = writeView(event.toolInput, event.cwd || process.cwd());
   const text = removeQuotedPrompt(view.text, event);
-  return text.trim() ? { file, text, changed: view.changed } : null;
+  return text.trim() ? { file, text, changed: view.changed, before: view.before ?? '' } : null;
 }
 
 function postTargets(event) {
@@ -193,7 +209,7 @@ try {
         if (!target.changed) return true;
         return findingLines(item, lines, counted.has(item.rule), documentScope.has(item.rule)).some((number) => target.changed.has(number));
       });
-      const finding = findings.find((item) => item.severity === 'block');
+      const finding = findings.find((item) => item.severity === 'block' && !wasThere(rules.find((rule) => rule.id === item.rule), target.before, target.text));
       const advice = rules.find((rule) => rule.id === 'negation-cluster')?.message;
       if (!finding) {
         const warning = findings.find((item) => item.severity === 'warn');

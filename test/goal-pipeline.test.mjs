@@ -7,8 +7,9 @@ import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { answerGoalPrompt, goalTurnEnd, loopGoalNotice, offerLoopGoal, readGoalOwner, sweepGoal } from '../.grok/hooks/lit-goal.mjs';
+import { CHECK_CAP_MS } from '../.grok/hooks/start-work-run.mjs';
 import { entryFromPrompt } from '../.grok/hooks/workflow-stage.mjs';
-import { GOAL_ANSWERS, GOAL_MAX_CHARS, GOAL_STATUS, compileCondition, conditionHash, consentAnswer, falsify, goalGuide, lintCondition, parseDoneWhen } from '../.grok/skills/lit-plan/scripts/goal-condition.mjs';
+import { FALSIFY_TIMEOUT_MS, GOAL_ANSWERS, GOAL_MAX_CHARS, GOAL_STATUS, compileCondition, conditionHash, consentAnswer, falsify, goalGuide, lintCondition, parseDoneWhen } from '../.grok/skills/lit-plan/scripts/goal-condition.mjs';
 import { LOOP_STATUS, compileLoopCondition, detectCheck, falsifyLoop, normalizeGoalObjective, proposeLoopGoal } from '../.grok/hooks/lit-loop-goal.mjs';
 import { proposeGoal } from '../.grok/skills/lit-plan/scripts/goal-propose.mjs';
 import { buildPlanSkeleton } from '../.grok/skills/lit-plan/scripts/scaffold-plan.mjs';
@@ -44,10 +45,20 @@ describe('Done when compiler and lint', () => {
     assert.match(lintCondition('c', 'npm test works').reasons.join(), /judgment words/u);
     assert.match(lintCondition('c', 'node check.mjs 잘 동작').reasons.join(), /judgment words/u);
     assert.match(lintCondition('c', 'git pu' + 'sh origin main').reasons.join(), /push, publish or release/u);
-    assert.match(lintCondition('c', 'curl https://example.com').reasons.join(), /not an allowlisted/u);
+    assert.match(lintCondition('c', 'curl https://example.com').reasons.join(), /not an allowlisted.*npm test.*go on without a goal\)/u);
     assert.match(lintCondition('x'.repeat(GOAL_MAX_CHARS + 1), 'npm test').reasons.join(), /over 500/u);
     assert.equal(compileCondition({ plan: `plans/${'a'.repeat(480)}.md`, check: 'npm test' }).ok, false);
     assert.deepEqual(lintCondition('c', 'npm run check:version').reasons, []);
+  });
+
+  it('a check the start-work run would refuse or cut off is no goal: a script outside the project, a longer wait', () => {
+    const cwd = project(PLAN.replace('npm test', 'node ../elsewhere/check.mjs'));
+    let ran = false;
+    const { line, consent } = proposeGoal({ cwd, planArg: 'plans/cache.md', run: () => { ran = true; return { status: 1 }; } });
+    assert.match(line, /^Approve plan and start work\? \(yes \/ no\)\nNo goal set: .*outside the project/u);
+    assert.equal(consent.condition, null);
+    assert.equal(ran, false, 'the script outside the project is not run');
+    assert.ok(FALSIFY_TIMEOUT_MS <= CHECK_CAP_MS, 'a check that passes the question fits the turn-end cap');
   });
 
   it('the falsifier needs the condition to be false now and the check to run', () => {
@@ -105,8 +116,8 @@ describe('goal-propose and consent', () => {
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'sure', now }).did, 'none');
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'edit', now }).did, 'edit');
     assert.equal(readGoalOwner(cwd), null);
-    assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes', now: now + 31 * 60_000 }).did, 'none', 'a stale question');
-    assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes goal', now }).did, 'started-armed');
+    assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes', now: now + 121 * 60_000 }).did, 'none', 'a stale question');
+    assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes goal', now: now + 90 * 60_000 }).did, 'started-armed', 'a yes goal 90 minutes later still answers');
     assert.equal(readGoalOwner(cwd).sessionId, 's1');
     assert.equal(existsSync(join(cwd, '.grok', 'litgrok', 'goal', 'consent.json')), false, 'a question is answered once');
     const declined = project();
@@ -345,6 +356,7 @@ describe('lit run: one yes arms a goal without a plan', () => {
     return cwd;
   };
   const first = (prompt, before = null) => ({ prompt, entry: entryFromPrompt(prompt), before });
+  const show = (cwd, sessionId = 's1') => assert.equal(loopGoalNotice({ workspaceRoot: cwd, sessionId }).kind, 'ask');
   const offer = (cwd, prompt, extra = {}) => offerLoopGoal({ workspaceRoot: cwd, sessionId: 's1', ...first(prompt), ...extra });
 
   it('compiles a condition from the check and the objective, and refuses a check that passes now', () => {
@@ -483,12 +495,14 @@ describe('lit run: one yes arms a goal without a plan', () => {
     const now = Date.now();
     const cwd = loopProject();
     const { condition } = offer(cwd, 'lit fix the login redirect', { now });
+    show(cwd);
     const ledgerFile = join(cwd, '.grok', 'litgrok', 'session-ledger', 's1.jsonl');
     mkdirSync(join(cwd, '.grok', 'litgrok', 'session-ledger'), { recursive: true });
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 'other', prompt: 'yes', ledgerFile, now }).did, 'none', 'another session cannot answer it');
-    assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes', ledgerFile, now: now + 31 * 60_000 }).did, 'none', 'a stale question');
+    assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes', ledgerFile, now: now + 121 * 60_000 }).did, 'none', 'a stale question');
     assert.equal(readGoalOwner(cwd), null);
     offer(cwd, 'lit fix the login redirect', { now });
+    show(cwd);
     const yes = answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: ' YES ', ledgerFile, now });
     assert.equal(yes.did, 'loop-armed');
     assert.equal(yes.status, LOOP_STATUS.armed(yes.id, condition));
@@ -505,15 +519,25 @@ describe('lit run: one yes arms a goal without a plan', () => {
     for (const [prompt, did] of [['no', 'declined'], ['edit', 'none'], ['make it faster', 'none'], ['yes please', 'none']]) {
       const fresh = loopProject();
       offer(fresh, 'lit fix the login redirect', { now });
+      show(fresh);
       assert.equal(answerGoalPrompt({ workspaceRoot: fresh, sessionId: 's1', prompt, now }).did, did, prompt);
       assert.equal(readGoalOwner(fresh), null, prompt);
       assert.equal(existsSync(join(GOAL(fresh), 'consent.json')), false, `${prompt} drops the question`);
     }
     const tampered = loopProject();
     offer(tampered, 'lit fix the login redirect', { now });
+    show(tampered);
     const consent = readGoal(tampered, 'consent.json');
     writeFileSync(join(GOAL(tampered), 'consent.json'), JSON.stringify({ ...consent, condition: `${consent.condition} or anything` }));
     assert.equal(answerGoalPrompt({ workspaceRoot: tampered, sessionId: 's1', prompt: 'yes', now }).did, 'none');
+  });
+
+  it('a yes before the question was shown answers something else: no goal is set', () => {
+    const cwd = loopProject();
+    offer(cwd, 'lit fix the login redirect');
+    assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes' }).did, 'none');
+    assert.equal(readGoalOwner(cwd), null);
+    assert.equal(existsSync(join(GOAL(cwd), 'consent.json')), false, 'the unseen question is dropped');
   });
 
   it('a plan question is untouched by the loop rules', () => {
@@ -557,10 +581,12 @@ describe('lit run: one yes arms a goal without a plan', () => {
     const now = Date.now();
     const cwd = loopProject();
     offer(cwd, 'lit fix the login redirect', { now });
+    show(cwd);
     answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes', now });
     assert.equal(sweepGoal({ workspaceRoot: cwd, sessionId: 's1' }).did, 'none');
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'lit cancel', now }).did, 'cleared');
     assert.equal(offer(cwd, 'lit new fix another thing', { now, before: { stage: 'work' } }).did, 'asked', 'a closed record leaves room for a new question');
+    show(cwd);
     answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes', now });
     assert.equal(sweepGoal({ workspaceRoot: cwd, sessionId: 's2' }).did, 'swept');
   });
@@ -569,13 +595,16 @@ describe('lit run: one yes arms a goal without a plan', () => {
     const now = Date.now();
     const cwd = loopProject();
     offer(cwd, 'lit fix the login redirect', { now });
+    show(cwd);
     answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes', now });
     assert.ok(readGoalOwner(cwd) && !readGoalOwner(cwd).closed, 'armed and open');
     assert.equal(offer(cwd, 'lit new add a flag', { now, before: { stage: 'work' } }).did, 'asked', 'the same session starting a fresh run replaces its own finished goal');
+    show(cwd);
     answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes', now });
     assert.notEqual(readGoalOwner(cwd).id, undefined);
     const other = loopProject();
     offer(other, 'lit fix the login redirect', { now, sessionId: 's9' });
+    show(other, 's9');
     answerGoalPrompt({ workspaceRoot: other, sessionId: 's9', prompt: 'yes', now });
     assert.equal(offer(other, 'lit fix the footer', { now: now + 60_000 }).did, 'none', 'another session still owns a young goal');
     assert.equal(offer(other, 'lit fix the footer', { now: now + 25 * 3_600_000 }).did, 'asked', 'a loop goal expires after 24 h');

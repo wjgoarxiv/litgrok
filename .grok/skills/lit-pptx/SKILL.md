@@ -1,6 +1,6 @@
 ---
 name: lit-pptx
-description: "Moved: lit-pptx builds finished PowerPoint decks (slides, deck, presentation, PPT, pptx, 발표자료, 발표, 슬라이드, 덱, 피피티, including a bare lit request) and is now a LitFamily extension, shipped as its own one-skill plugin in wjgoarxiv-skills. When that plugin's lit-pptx is listed, use it; otherwise this note gives the one-line install."
+description: "Moved: lit-pptx builds PowerPoint decks (slides, deck, presentation, PPT, pptx, 발표자료, 발표, 슬라이드, 덱, 피피티) and is now a LitFamily extension in wjgoarxiv-skills."
 user-invocable: true
 argument-hint: "<deck request>"
 ---

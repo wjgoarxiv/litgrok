@@ -1,6 +1,6 @@
 ---
 name: lit-diagram-drawer
-description: "Moved: lit-diagram-drawer draws conceptual diagrams (architecture, workflows, systems, data models, timelines) and is now a LitFamily extension, shipped as its own one-skill plugin in wjgoarxiv-skills. When that plugin's lit-diagram-drawer is listed, use it; otherwise this note gives the one-line install. Interfaces stay with frontend-ui-ux, real equipment with lit-schematic."
+description: "Moved: lit-diagram-drawer draws conceptual diagrams (architecture, workflow, data model) and is now a LitFamily extension in wjgoarxiv-skills."
 user-invocable: true
 argument-hint: "<diagram brief>"
 ---

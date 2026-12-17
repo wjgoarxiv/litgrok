@@ -180,8 +180,8 @@ test.use({ ...devices['iPhone 14'] });
 ## Phase 9 cleanup specifics
 
 ```bash
-# Remove trace files from debug runs
-rm -rf playwright-report/ test-results/ trace.zip
+# Remove trace files from debug runs, only those the journal says this session made
+# rm -rf playwright-report/ test-results/ trace.zip
 
 # Remove debug spec files from /tmp
 rm -f /tmp/debug-*.spec.ts

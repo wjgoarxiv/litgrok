@@ -1,6 +1,7 @@
 // The hook half of lit-plan's approval. goal-propose.mjs asked the question and wrote consent.json; when the
-// user's whole prompt is exactly `yes`, this module starts start-work on the plan with no goal; exactly `yes goal`
-// starts it and arms LitGrok's own goal record in the same step. It closes the record on `lit cancel` and gives
+// user's whole prompt is exactly `yes` (or `go`), this module starts start-work on the plan with no goal; exactly
+// `yes goal` starts it and arms LitGrok's own goal record in the same step. A `go` with nothing waiting leaves a
+// one-shot hint (go-hint.json) that names the plan to type. It closes the record on `lit cancel` and gives
 // the Stop hook its turn-end work. Grok Build's native
 // `/goal` is typed by the user alone, so nothing here sets, reads or clears it.
 //
@@ -21,21 +22,29 @@
 // start-work and has no turn-end check; the same two channels tell the model the one line to show. Advisory
 // throughout: Grok Build takes `/goal` only from the user, who pastes the line.
 
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, readSync, readdirSync, renameSync, unlinkSync, writeSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { GOAL_DIR, GOAL_STATUS, conditionHash, consentAnswer, consentIsLive, consentKey, goalGuide, planRows } from '../skills/lit-plan/scripts/goal-condition.mjs';
 import { LOOP_STATUS, detectCheck, loopConsentIsLive, proposeLoopGoal } from './lit-loop-goal.mjs';
+import { readRun, runOwner } from './start-work-run.mjs';
 import { updateWorkflowState } from './workflow-stage.mjs';
 
 export const GOAL_SIGNAL = 'goal-turn-end-check';
+const CANCEL_PROMPT = /^\s*lit\s+(?:cancel|취소)\s*$/iu;
 export const START_SIGNAL = 'start-work-handoff';
 export const LOOP_SIGNAL = 'goal-loop-notice';
 const LOOP_ROUTE_DENY = /^(?:cancel|start|go|plan|review|team|goal|handoff|recap|adhd|rewind|humaniz\w*|hijack|brainstorm\w*|ideation|ideate|ideas?|ultra-brainstorm|research|crucible|\+\S+)(?=$|[^\w-])/iu;
+// A request that only reads (explain, summarize, compare, a question) has nothing a test can prove done: no goal question.
+const READ_ONLY_OBJECTIVE = /^(?:explain|describe|summari[sz]e|what|why|how|where|which|who|when|walk me through|tell me|show me|compare|analy[sz]e|audit|inspect|understand)(?=$|[^\w-])|\?\s*$|(?:설명|요약|분석|알려|검토|리뷰|조사|비교)\S*\s*[.!。]*$/iu;
 const MAX_RECORD_BYTES = 16 * 1024;
 const noFollow = constants.O_NOFOLLOW ?? 0;
 const RUN_FRESH_MS = 30 * 60 * 1000;
 const LOOP_GOAL_TTL_MS = 24 * 60 * 60 * 1000;
+// `go` (also `lit go`, `ㄱㄱ`, `고`, `진행`) as the whole prompt: it answers a waiting plan question as `yes` does.
+const GO_PROMPT = /^\s*(?:(?:lit\s+)?go|ㄱㄱ|고|진행)[\s.!?]*$/iu;
+export const isGoPrompt = (prompt) => typeof prompt === 'string' && prompt.length <= 64 && GO_PROMPT.test(prompt);
+const GO_HINT = 'go-hint.json';
 
 // The goal directory if every part of it is a real directory; it is never created here.
 function goalDirectory(workspaceRoot) {
@@ -108,6 +117,12 @@ function startRefusal({ workspaceRoot, sessionId, plan, now }) {
   if (owner && !owner.closed && owner.start && owner.sessionId !== sessionId) {
     return `another session's start-work is running ${owner.plan} (session ${String(owner.sessionId).slice(0, 8)})`;
   }
+  // The start-work run itself, as the prompt hook would find it when it starts the run: refused here, before the
+  // question is used up, so the same answer works once that run is over.
+  const run = readRun(root);
+  if (run && run.status === 'active' && run.sessionId !== sessionId && runOwner(root, run, now).live) {
+    return `another session's start-work run is active on ${run.plan} (session ${String(run.sessionId).slice(0, 8)})`;
+  }
   const ledger = join(root, '.grok', 'litgrok', 'session-ledger');
   let names = [];
   try {
@@ -149,38 +164,100 @@ function armLoopGoal({ directory, consent, sessionId, now }) {
   return { did: 'loop-armed', id, status: answer(directory, id, 'loop-armed', LOOP_STATUS.armed(id, condition), now) };
 }
 
+// The goal directory, made when it is missing (the prompt hook's own records need it before any question was asked).
+function ensureGoalDirectory(workspaceRoot) {
+  let cursor = workspaceRoot;
+  for (const part of GOAL_DIR) {
+    cursor = join(cursor, part);
+    const status = lstatSync(cursor, { throwIfNoEntry: false });
+    if (status === undefined) mkdirSync(cursor, { mode: 0o700 });
+    else if (!status.isDirectory() || status.isSymbolicLink()) return null;
+    // `.grok/litgrok/` holds runtime state only; keep it out of the user's commits as the other hooks do.
+    if (part === 'litgrok') {
+      try {
+        writeFileSync(join(cursor, '.gitignore'), '*\n', { flag: 'wx', mode: 0o644 });
+      } catch (error) {
+        if (error?.code !== 'EEXIST') throw error;
+      }
+    }
+  }
+  return cursor;
+}
+
+// The plan question this prompt may answer, as { base, directory, consent }: the project's own record, or one that
+// goal-propose.mjs wrote in a folder between the project and the prompt's cwd (the shell had moved into a nested
+// checkout when lit-plan asked). The first live plan question wins; else the project's record as it is.
+function findConsent(workspaceRoot, eventCwd, now) {
+  const root = resolve(workspaceRoot);
+  const folders = [root];
+  let cursor = null;
+  try {
+    cursor = typeof eventCwd === 'string' && eventCwd ? realpathSync(eventCwd) : null;
+  } catch {
+    cursor = null;
+  }
+  for (; cursor && cursor !== root && cursor.startsWith(`${root}${sep}`); cursor = dirname(cursor)) folders.push(cursor);
+  let own = null;
+  for (const base of folders) {
+    const directory = goalDirectory(base);
+    if (directory === null) continue;
+    const consent = readRecord(join(directory, 'consent.json'));
+    if (base === root) own = consent ? { base, directory, consent } : null;
+    if (consent && consent.kind !== 'loop' && consentIsLive(consent, now)) return { base, directory, consent };
+  }
+  return own;
+}
+
 /**
- * The prompt side. `yes` to a live consent starts the work and `yes goal` also arms the goal, both in the owner
- * record for this session; `no` drops the
- * consent; `edit` leaves it for the next question. `lit cancel` closes this session's own record.
+ * The prompt side. `yes` (or `go`) to a live consent starts the work and `yes goal` also arms the goal, both in the
+ * owner record for this session; `no` drops the consent; `edit` leaves it for the next question. A start refused
+ * for a reason that can pass (another session's run) keeps the question, so the same word works later. A `go` with
+ * no plan question waiting returns `go-nothing`: the prompt hook decides whether the model gets a one-line hint.
+ * `lit cancel` closes this session's own record.
  * Returns what happened, for tests and the ledger; it prints nothing (the host drops the output).
  */
-export function answerGoalPrompt({ workspaceRoot, sessionId, prompt, ledgerFile = null, now = Date.now() }) {
-  const directory = goalDirectory(workspaceRoot);
-  if (directory === null || typeof sessionId !== 'string' || !sessionId) return { did: 'none' };
-  const reply = consentAnswer(prompt);
-  let consent = readRecord(join(directory, 'consent.json'));
+export function answerGoalPrompt({ workspaceRoot, sessionId, prompt, eventCwd = null, ledgerFile = null, now = Date.now() }) {
+  if (typeof sessionId !== 'string' || !sessionId) return { did: 'none' };
+  let directory = goalDirectory(workspaceRoot);
+  // A go hint is for the turn that typed `go`; the next prompt drops it unread.
+  if (directory !== null) dropGoHint(directory, sessionId);
+  // A typed cancel also drops a waiting plan question, so a later `yes` starts nothing.
+  if (directory !== null && CANCEL_PROMPT.test(String(prompt ?? ''))) removeRecord(directory, 'consent.json');
+  let reply = consentAnswer(prompt);
+  const go = reply === null && isGoPrompt(prompt);
+  const found = findConsent(workspaceRoot, eventCwd, now);
+  let consent = found?.consent ?? null;
   // A lit run's question is answered by the next prompt, whatever it says: only `yes` arms it, and any other
   // prompt (`no`, `edit`, a new task) drops it. It belongs to the session that was asked.
   if (consent?.kind === 'loop' && (consent.sessionId === null || consent.sessionId === undefined || consent.sessionId === sessionId)) {
     removeRecord(directory, 'consent.json');
-    if (reply === 'yes' && loopConsentIsLive(consent, now)) return armLoopGoal({ directory, consent, sessionId, now });
+    // A `yes` typed before the question reached the model answers something else.
+    if (reply === 'yes' && consent.asked && loopConsentIsLive(consent, now)) return armLoopGoal({ directory, consent, sessionId, now });
     if (reply === 'no' && loopConsentIsLive(consent, now)) return { did: 'declined' };
     consent = null;
   }
+  // `go` answers a plan question as `yes` does (work only, no goal); it never answers a lit run's question.
+  if (go && consent && consent.kind !== 'loop' && consentIsLive(consent, now)) reply = 'yes';
   if (reply !== null) {
     if (!consentIsLive(consent, now) || consent.kind === 'loop') return { did: 'none' };
     if (reply === 'edit') return { did: 'edit' };
     // `yes goal` answers only a question that offered a goal; elsewhere it is not one of the words asked for.
     if (reply === 'yes goal' && typeof consent.condition !== 'string') return { did: 'none' };
-    removeRecord(directory, 'consent.json');
-    if (reply === 'no') return { did: 'declined' };
-    const { id, plan, check } = consent;
+    if (reply === 'no') {
+      removeRecord(found.directory, 'consent.json');
+      return { did: 'declined' };
+    }
+    const { id, check } = consent;
+    // A question asked in a nested folder names its plan from there; the run starts in the project.
+    const plan = found.base === resolve(workspaceRoot) ? consent.plan : relative(resolve(workspaceRoot), resolve(found.base, consent.plan)).split(sep).join('/');
+    directory = directory ?? ensureGoalDirectory(workspaceRoot);
+    if (directory === null) return { did: 'none' };
     // `yes` starts the work only; the goal the question offered is armed by `yes goal` alone.
     const condition = reply === 'yes goal' ? consent.condition : null;
     const reason = typeof consent.condition === 'string' ? GOAL_STATUS.declinedGoal : consent.reason ?? null;
     const refusal = startRefusal({ workspaceRoot, sessionId, plan, now });
     if (refusal) return { did: 'refused', id, status: answer(directory, id, 'refused', GOAL_STATUS.refused(refusal), now) };
+    removeRecord(found.directory, 'consent.json');
     // The same row change `/start-work <plan>` makes: this session is now in the work stage.
     if (ledgerFile) updateWorkflowState(ledgerFile, sessionId, { stage: 'work', entry: 'switch', active: null, planPath: plan });
     const at = new Date(now).toISOString();
@@ -190,13 +267,51 @@ export function answerGoalPrompt({ workspaceRoot, sessionId, prompt, ledgerFile 
     // `plan` and `scopeHash` (the charter lines as asked) let the prompt hook start the start-work run itself.
     return { did: typeof condition === 'string' ? 'started-armed' : 'started', id, plan, scopeHash: typeof consent.scopeHash === 'string' ? consent.scopeHash : null, status: answer(directory, id, 'started', line, now) };
   }
-  if (/^\s*lit\s+cancel\s*$/iu.test(String(prompt ?? ''))) {
+  if (CANCEL_PROMPT.test(String(prompt ?? ''))) {
     const owner = readGoalOwner(workspaceRoot);
     if (!owner || owner.closed || owner.sessionId !== sessionId) return { did: 'none' };
     writeRecord(directory, 'owner.json', { ...owner, closed: { why: 'lit cancel', at: new Date(now).toISOString() } });
     return { did: 'cleared', id: owner.id, status: GOAL_STATUS.cleared(owner.id, 'lit cancel') };
   }
-  return { did: 'none' };
+  return { did: go ? 'go-nothing' : 'none' };
+}
+
+/** The one line a `go` with nothing waiting shows the user: the newest open plan to type, or how to get one. */
+export function goNothingLine(plan) {
+  return typeof plan === 'string' && plan
+    ? `LitGrok go: no plan is waiting for approval in this session; type \`start-work ${plan}\` to start it.`
+    : 'LitGrok go: no plan is waiting for approval in this session; write one with lit-plan, then answer its question with `go` or `yes`.';
+}
+
+/** Records the go hint for this session's turn; the first tool call or the turn end carries it to the model once. */
+export function recordGoHint({ workspaceRoot, sessionId, plan, now = Date.now() }) {
+  const directory = ensureGoalDirectory(workspaceRoot);
+  if (directory === null || typeof sessionId !== 'string' || !sessionId) return false;
+  writeRecord(directory, GO_HINT, { sessionId, line: goNothingLine(plan), at: new Date(now).toISOString() });
+  return true;
+}
+
+function dropGoHint(directory, sessionId) {
+  const hint = readRecord(join(directory, GO_HINT));
+  if (hint && hint.sessionId === sessionId) removeRecord(directory, GO_HINT);
+}
+
+/**
+ * The go hint for the model, once, or null. Grok Build drops what a prompt hook prints, so the model learns that
+ * `go` started nothing from the next tool call's context or the turn end; it shows the line unless `go` answered a
+ * question of its own.
+ */
+export function goHintNotice({ workspaceRoot, sessionId, now = Date.now() }) {
+  const directory = goalDirectory(workspaceRoot);
+  if (directory === null || typeof sessionId !== 'string' || !sessionId) return null;
+  const hint = readRecord(join(directory, GO_HINT));
+  if (!hint || hint.sessionId !== sessionId || typeof hint.line !== 'string') return null;
+  removeRecord(directory, GO_HINT);
+  if (!(now - Date.parse(hint.at) <= RUN_FRESH_MS)) return null;
+  return {
+    text: 'LitGrok go: no plan approval was waiting when the user typed `go`, so the hook started nothing. If `go` answers a question you asked in your last reply, carry on with that and leave this out. '
+      + `Otherwise tell the user exactly this one line and start no start-work yourself: ${hint.line}`,
+  };
 }
 
 /**
@@ -206,14 +321,17 @@ export function answerGoalPrompt({ workspaceRoot, sessionId, prompt, ledgerFile 
 export function goalTurnEnd({ workspaceRoot, sessionId, runOwnsTurnEnd = false, now = Date.now() }) {
   const result = planTurnEnd({ workspaceRoot, sessionId, runOwnsTurnEnd, now });
   if (result.block) return result;
-  const notice = loopGoalNotice({ workspaceRoot, sessionId, now });
+  const notice = loopGoalNotice({ workspaceRoot, sessionId, now }) ?? goHintNotice({ workspaceRoot, sessionId, now });
   return notice ? { block: true, notice: true, reason: notice.text } : result;
 }
 
-/** Closes this session's open goal record, for a start-work run that closed itself. Returns the id or null. */
-export function closeGoalOwner({ workspaceRoot, sessionId, why, now = Date.now() }) {
+/**
+ * Closes this session's open goal record, for a start-work run that closed itself. With `anySession` (a typed cancel
+ * that closed another session's run) it closes the record whoever armed it. Returns the id or null.
+ */
+export function closeGoalOwner({ workspaceRoot, sessionId, why, anySession = false, now = Date.now() }) {
   const owner = readGoalOwner(workspaceRoot);
-  if (!owner || owner.closed || owner.sessionId !== sessionId) return null;
+  if (!owner || owner.closed || (!anySession && owner.sessionId !== sessionId)) return null;
   writeRecord(goalDirectory(workspaceRoot), 'owner.json', { ...owner, closed: { why, at: new Date(now).toISOString() } });
   return owner.id;
 }
@@ -291,7 +409,7 @@ function firstRunActivation(entry, before) {
 export function offerLoopGoal({ workspaceRoot, sessionId, prompt, entry, before = null, now = Date.now() }) {
   if (typeof sessionId !== 'string' || !sessionId || !firstRunActivation(entry, before)) return { did: 'none' };
   const objective = runObjective(prompt);
-  if (objective === null) return { did: 'none' };
+  if (objective === null || READ_ONLY_OBJECTIVE.test(objective.trim())) return { did: 'none' };
   const root = resolve(workspaceRoot);
   const check = detectCheck(root);
   if (check === null) return { did: 'none' };

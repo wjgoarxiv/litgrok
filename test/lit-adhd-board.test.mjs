@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { collectRewind } from "../.grok/skills/lit-adhd/scripts/lib/collect.mjs";
 import { boardBar, renderBoard } from "../.grok/skills/lit-adhd/scripts/lib/board.mjs";
+import { ruleWithDetails } from "./support/rule-text.mjs";
 
 // The lit-adhd v2 board: one screen that says what to do now and what to type, what is done, what is
 // left and what not to forget. The collector computes every count, bar and reminder; these tests pin
@@ -290,7 +291,7 @@ describe("lit-adhd board", () => {
     assert.match(body, /lit adhd detail/u);
     assert.match(body, /자세히/u);
     assert.match(body, /as given|exactly as drawn/u);
-    const rule = readFileSync(join(root, ".grok", "rules", "00-litgrok.md"), "utf8");
+    const rule = ruleWithDetails(join(root, ".grok"));
     assert.match(rule, /## Brief over sessions[\s\S]{0,700}board/u, "the rule names the board");
   });
 });

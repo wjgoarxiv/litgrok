@@ -2,11 +2,11 @@
 
 // Records the pre-compaction boundary and, unless LITGROK_COMPACT_HANDOFF=0, saves a handoff naming the plan row
 // the session is on. PreCompact cannot block and prints nothing to the model; a failure is reported on stderr.
-import { saveCompactHandoff } from './compact-handoff.mjs';
+import { fromHelper, saveCompactHandoff } from './compact-handoff.mjs';
 import { recordPassiveEvent } from './record-passive-event.mjs';
 
 const observed = await recordPassiveEvent('PreCompact');
-if (observed?.ledgerFile) {
+if (observed?.ledgerFile && !fromHelper(observed.event)) {
   try {
     await saveCompactHandoff({
       event: observed.event,

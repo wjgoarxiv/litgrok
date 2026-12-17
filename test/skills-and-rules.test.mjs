@@ -48,13 +48,13 @@ function allDirectories(directoryPath) {
   return directories;
 }
 
-test('describes @litfamily/litgrok 1.0.56 without runtime dependencies', () => {
+test('describes @litfamily/litgrok 1.1.0 without runtime dependencies', () => {
   const packagePath = join(PRODUCT_ROOT, 'package.json');
   assert.ok(isFile(packagePath), `missing ${relative(PRODUCT_ROOT, packagePath)}`);
 
   const packageJson = JSON.parse(readFileSync(packagePath, 'utf8'));
   assert.equal(packageJson.name, '@litfamily/litgrok');
-  assert.equal(packageJson.version, '1.0.56');
+  assert.equal(packageJson.version, '1.1.0');
 
   for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
     assert.deepEqual(packageJson[field] ?? {}, {}, `${field} must be empty`);
@@ -154,18 +154,13 @@ test('rules describe AGENTS-family and .grok/rules loading without invented sche
   }
 });
 
-test('the skill catalog for prompts without lit offers moved skills only when listed and stays silent when none fits', () => {
+test('the rule carries no fixed skill catalog for prompts without lit; only the hook offers a matched extra', () => {
   const rule = readFileSync(join(PRODUCT_ROOT, '.grok', 'rules', '00-litgrok.md'), 'utf8');
-  const line = rule.split('\n').find((text) => text.startsWith('Skills that often fit a prompt without `lit`:'));
-  assert.ok(line, 'catalog line');
-  assert.match(line, /wikify \(notes wiki\)/u);
-  const moved = /only as a listed `<id>:<id>`: ([^.]+)\./u.exec(line);
-  assert.ok(moved, 'moved skills are offered only when listed');
+  assert.doesNotMatch(rule, /Skills that often fit a prompt without `lit`/u);
+  assert.match(rule, /When a hook rule matched a diagram, data figure, equipment drawing or film request, the turn's first tool call lists it with "none"/u);
   for (const id of ['lit-diagram-drawer', 'lit-scientific-visualization', 'lit-typographic-motion', 'visual-qa']) {
-    assert.ok(moved[1].includes(id), id);
     assert.ok(isFile(join(PRODUCT_ROOT, '.grok', 'skills', id, 'SKILL.md')), `${id} has its same-name note`);
   }
-  assert.match(line, /If none fits, say nothing about skills\./u);
 });
 
 test('does not add undocumented surface directories', () => {

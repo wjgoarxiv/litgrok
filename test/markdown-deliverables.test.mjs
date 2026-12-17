@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { run } from '../bin/litgrok.mjs';
+import { ruleWithDetails } from './support/rule-text.mjs';
 
 // A request for `report.md` and `slides.md` wants files a person reads as they are. In a
 // real Grok run the rule sent that request to lit-docx and lit-pptx, the model wrote their
@@ -24,7 +25,7 @@ const section = (text, heading) => {
 };
 
 test('the rule writes a Markdown or plain-text deliverable directly and keeps renderer source out of it', () => {
-  const office = section(read('.grok/rules/00-litgrok.md'), 'Office output selection');
+  const office = section(ruleWithDetails(join(root, '.grok')), 'Office output selection');
   assert.match(office, /`report\.md`/);
   assert.match(office, /Markdown or plain text/);
   assert.match(office, /load neither skill/);
@@ -36,12 +37,12 @@ test('the rule writes a Markdown or plain-text deliverable directly and keeps re
 // scanning for the numbers, their units and periods, and the decisions asked for found them faster in
 // a table and a numbered list.
 test('the rule puts a Markdown report\'s figures in a table and its decisions in a numbered list', () => {
-  const office = section(read('.grok/rules/00-litgrok.md'), 'Office output selection');
+  const office = section(ruleWithDetails(join(root, '.grok')), 'Office output selection');
   assert.match(office, /Put figures with units or periods in a table and asked-for decisions in a numbered list\./);
 });
 
 test('the rule asks Korean deliverables for full sentences and keeps noun endings to tables and labels', () => {
-  const prose = section(read('.grok/rules/00-litgrok.md'), 'Prose review');
+  const prose = section(ruleWithDetails(join(root, '.grok')), 'Prose review');
   assert.match(prose, /Korean report and slide prose uses full, natural sentences/);
   assert.match(prose, /-음, -함, -임 endings/);
   assert.match(prose, /table cells and short list labels/);
@@ -55,7 +56,7 @@ test('an installed project carries the Markdown deliverable and Korean sentence 
     delete env.CI;
     delete env.NO_COLOR;
     assert.equal(await run(['install'], { stdin: { isTTY: true }, stdout: sink, stderr: sink, cwd: scratch, env }), 0);
-    const rule = readFileSync(join(scratch, '.grok', 'rules', '00-litgrok.md'), 'utf8');
+    const rule = ruleWithDetails(join(scratch, '.grok'));
     assert.match(rule, /load neither skill/);
     assert.match(rule, /full, natural sentences/);
   } finally {

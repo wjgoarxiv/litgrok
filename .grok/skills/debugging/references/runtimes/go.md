@@ -237,7 +237,7 @@ Useful for diagnosing GC pressure, goroutine starvation, or memory pattern issue
 
 ```bash
 # Kill dlv sessions
-pkill -f 'dlv' || true
+kill <PID>   # each PID the journal lists as started here; killing by name would end other sessions too
 lsof -iTCP:2345 -sTCP:LISTEN -nP 2>/dev/null      # dlv default
 
 # Kill pprof HTTP endpoint if you started it just for this session
@@ -245,7 +245,7 @@ lsof -iTCP:6060 -sTCP:LISTEN -nP 2>/dev/null
 
 # Revert any `fmt.Println("DEBUG: ...")` or `log.Printf("DEBUG: ...")` additions
 git diff | grep -E '(fmt\.Println\("DEBUG|log\.Printf\("DEBUG|println!)'
-git checkout <file>
+# Remove only the lines you added (the journal lists them); never restore the whole file, it may hold the user's edits
 
 # Unset env vars
 unset GODEBUG

@@ -1,6 +1,6 @@
 ---
 name: lit-burnoff
-description: Remove generated-code clutter across an authorized change while preserving behavior, test coverage, and repository boundaries.
+description: Remove generated-code clutter across a change while preserving behavior and tests.
 user-invocable: true
 argument-hint: "<scope>"
 ---

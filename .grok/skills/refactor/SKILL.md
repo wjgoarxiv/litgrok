@@ -1,6 +1,6 @@
 ---
 name: refactor
-description: Restructure an existing code path in an isolated git worktree while preserving behavior and repository state.
+description: Restructure code in an isolated worktree while preserving behavior (refactor, 리팩터).
 user-invocable: true
 argument-hint: "<target>"
 ---

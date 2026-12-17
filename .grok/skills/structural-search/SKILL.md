@@ -1,6 +1,6 @@
 ---
 name: structural-search
-description: Investigate code structure with repository search, reads, and language-server code intelligence where the host offers it, without inventing operations.
+description: Investigate code structure with search, reads and language-server intelligence.
 user-invocable: true
 argument-hint: "<pattern>"
 ---

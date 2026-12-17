@@ -311,8 +311,8 @@ test('status line renders activation, idle fallback, plain text, NO_COLOR, and a
   const coloredIdle = runStatus({ home, stateRoot, cwd: otherWorkspace, env: LIGHT });
   assert.equal(coloredIdle.status, 0, coloredIdle.stderr);
   assert.equal(stripVTControlCharacters(coloredIdle.stdout).trim(), '🔥LIT  | grok-4 │ ctx [█▎░] 42%', 'in colour the brackets become the pill\'s padding');
-  assert.ok(coloredIdle.stdout.startsWith('\u001b[0m\u001b[1m\u001b[38;2;11;14;20m\u001b[48;2;216;180;254m '), 'the family mark is a space-padded pill on the synthwave chrome');
-  assert.match(coloredIdle.stdout, /\u001b\[48;2;196;181;253m \u001b\[0m/u, 'the pill ends on chrome stop 4');
+  assert.ok(coloredIdle.stdout.startsWith('\u001b[0m\u001b[1m\u001b[48;2;125;207;255m '), 'the family mark is a space-padded pill from Tokyo Night cyan');
+  assert.match(coloredIdle.stdout, /\u001b\[48;2;247;118;142m \u001b\[0m/u, 'the pill ends on Tokyo Night red');
   assert.match(coloredIdle.stdout, /\u001b\[38;2;255;99;55m\[?█/u, 'a context below 70% is the accent');
 
   const colored = runStatus({ home, stateRoot, cwd: workspace, env: { ...ONE, ...LIGHT } });

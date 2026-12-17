@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { parseRules, scanText } from '../.grok/skills/lit-humanizer/scripts/core.mjs';
+import { ruleWithDetails } from './support/rule-text.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const SKILL = join(ROOT, '.grok', 'skills', 'lit-humanizer');
@@ -15,7 +16,7 @@ test('lit-humanizer is enrolled in the native plugin and always-on route', () =>
   assert.ok(plugin.skills.includes('./.grok/skills/lit-humanizer'));
   assert.ok(existsSync(join(SKILL, 'SKILL.md')));
   assert.ok(existsSync(join(SKILL, 'scripts', 'detect.mjs')));
-  const rule = readFileSync(join(ROOT, '.grok', 'rules', '00-litgrok.md'), 'utf8');
+  const rule = ruleWithDetails(join(ROOT, '.grok'));
   assert.match(rule, /lit-humanizer/);
   assert.match(rule, /text-naturalization[^\n]*lit-humanizer/);
   assert.match(rule, /lit-korean[^\n]*lit-humanizer/);

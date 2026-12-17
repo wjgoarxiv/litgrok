@@ -5,9 +5,10 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { EXTENSION_IDS, EXTENSIONS_USAGE } from '../bin/extensions.mjs';
+import { ruleWithDetails } from './support/rule-text.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const rule = readFileSync(join(root, '.grok', 'rules', '00-litgrok.md'), 'utf8');
+const rule = ruleWithDetails(join(root, '.grok'));
 const section = () => {
   const match = /## Skill plans\n([\s\S]*?)\n## /u.exec(rule);
   assert.ok(match, 'the rule has a Skill plans section');

@@ -1,6 +1,6 @@
 ---
 name: lit-scientific-visualization
-description: "Moved: lit-scientific-visualization turns verified measurements into a publication-ready figure and caption, and is now a LitFamily extension, shipped as its own one-skill plugin in wjgoarxiv-skills, together with the scientific-visualization source it plots from. When that plugin's lit-scientific-visualization is listed, use it; otherwise this note gives the one-line install."
+description: "Moved: lit-scientific-visualization plots measured data as publication figures and is now a LitFamily extension in wjgoarxiv-skills."
 user-invocable: true
 argument-hint: "<figure>"
 ---

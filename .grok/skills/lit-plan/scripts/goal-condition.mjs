@@ -1,6 +1,6 @@
 // goal-condition.mjs: a plan's `## Done when` block, compiled into one checkable goal condition.
 //
-// lit-plan's goal-propose.mjs and the package hooks share this module. Everything is data in, data out,
+// lit-plan's goal-propose.mjs and the package hooks share this module. All pure
 // except `falsify`, which runs the plan's own check once, time-boxed, with no shell. The state lives under
 // `<project>/.grok/litgrok/goal/`:
 //
@@ -9,8 +9,8 @@
 //                 start-work started on the plan, and, for yes goal, the goal armed
 //   answer.json   the one status line for that yes, which the model prints as written
 //
-// Grok Build has a native `/goal`, but only the user can type it: no hook or skill can issue a slash
-// command. So LitGrok never sets or clears a Grok goal. It arms its own record, hands the user the exact
+// Grok Build has a native `/goal`, but only the user can type it, so LitGrok never
+// sets or clears a Grok goal. It arms its own record, hands the user the exact
 // `/goal` line to paste, and the Stop hook runs the same check at turn end as an advisory driver.
 
 import { spawnSync } from 'node:child_process';
@@ -18,11 +18,11 @@ import { createHash } from 'node:crypto';
 
 export const GOAL_DIR = ['.grok', 'litgrok', 'goal'];
 export const GOAL_MAX_CHARS = 500;
-export const CONSENT_TTL_MS = 30 * 60 * 1000;
-export const FALSIFY_TIMEOUT_MS = 120_000;
+export const CONSENT_TTL_MS = 2 * 60 * 60 * 1000;
+export const FALSIFY_TIMEOUT_MS = 90_000;
 
 // The answers each question takes, in order, and what each does. The question's `(yes / … / no)` and the answer
-// guide printed under it are both built from these lists, so they cannot drift apart. The guide is a quoted
+// guide printed under it are both built from these lists. The guide is a quoted
 // Markdown table for the model's reply; the answer words stay the exact English words.
 export const GOAL_ANSWERS = Object.freeze({
   plan: [['yes', 'Starts the work now, with no goal'], ['yes goal', 'Starts the work now; LitGrok arms the goal and gives you the `/goal` line to paste'], ['edit', 'Change the plan or its check first, then answer again'], ['no', 'Nothing starts']],
@@ -44,7 +44,7 @@ export function goalGuide(kind, condition = null) {
   return [`> **▶ Answer: ${GUIDE_TITLES[kind]}**`, '>', ...goal, '> | Type | What happens |', '> |---|---|', ...rows, '>', '> Type the word alone.'].join('\n');
 }
 
-// The fixed status lines. The model prints them as written; nothing else announces a goal.
+// The fixed status lines. The model prints them as written.
 export const GOAL_STATUS = Object.freeze({
   asked: (condition) => `Approve plan and start work? ${goalChoices('plan')}\nGoal: /goal ${condition}`,
   // What `yes` alone says when the question also offered `yes goal`.
@@ -73,7 +73,7 @@ const CHECK_ALLOWLIST = [
   /^node --test(?: [\w./*-]+)*$/u,
   /^node [\w./-]+\.m?js(?: [\w./=-]+)*$/u,
   /^(?:pnpm|yarn) (?:test|run [\w:.-]+)$/u,
-  /^(?:pytest|python3? -m pytest)(?: [\w./:-]+)*$/u,
+  /^(?:pytest|python3? -m (?:pytest|unittest))(?: [\w./:-]+)*$/u,
   /^cargo test(?: [\w-]+)*$/u,
   /^go test(?: [\w./-]+)*$/u,
   /^make (?:test|check|verify)$/u,
@@ -155,7 +155,7 @@ export function lintCondition(condition, check) {
   const words = JUDGMENT_WORDS.filter((pattern) => pattern.test(String(check))).map((pattern) => String(check).match(pattern)[0]);
   if (words.length) reasons.push(`judgment words cannot be checked (${words.join(', ')})`);
   if (OUTWARD_ONLY.test(String(check))) reasons.push('a push, publish or release is not a check of the work');
-  else if (!CHECK_ALLOWLIST.some((pattern) => pattern.test(String(check)))) reasons.push(`\`${check}\` is not an allowlisted test command`);
+  else if (!CHECK_ALLOWLIST.some((pattern) => pattern.test(String(check)))) reasons.push(`\`${check}\` is not an allowlisted test command (use npm test, pytest, cargo test or go test, or go on without a goal)`);
   return { ok: reasons.length === 0, reasons };
 }
 

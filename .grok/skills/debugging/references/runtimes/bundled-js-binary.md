@@ -395,7 +395,7 @@ If reverse-engineering proprietary software, the extracted source is the vendor'
 # Remove extracted bundles — they may contain proprietary source
 rm -f /tmp/extracted-bundle.js /tmp/extracted-*.js
 rm -rf /tmp/asar-extracted/
-rm -rf /tmp/_MEI*
+# rm -rf /tmp/_MEI<id>   # only the folder the journal names; other running apps own the rest
 
 # Remove strings dumps
 rm -f /tmp/*-strings.txt /tmp/*-strings-v*.txt

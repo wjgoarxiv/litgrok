@@ -252,11 +252,10 @@ gdb ./target
 
 ```bash
 # Kill gdb / pwndbg sessions
-pkill -f 'gdb' || true
-pkill -f 'gdbserver' || true
+kill <PID>   # each PID the journal lists as started here; killing by name would end other sessions too
 
 # Remove core dumps generated during session
-rm -f ./core ./core.* ~/core.*
+rm -f <core file>   # only dumps the journal lists; older ones are not yours
 
 # Remove any scripted GDB files
 rm -f /tmp/debug-*.gdb

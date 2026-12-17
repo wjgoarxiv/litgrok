@@ -1,6 +1,6 @@
 ---
 name: ultra-brainstorm
-description: Ideation at a scale one context cannot hold. Asks how many cheap idea agents to run (100 or more), shows the rough cost first, fans them out as one background workflow, lets reducers cluster and a judge score the ideas, then shows the sorted top list and asks the user to pick, combine or widen. It never implements.
+description: Ideation at scale with many cheap idea agents, cost shown first, judged top list; never implements.
 user-invocable: true
 argument-hint: "<topic or question>"
 goal: never

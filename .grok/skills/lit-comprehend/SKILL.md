@@ -1,6 +1,6 @@
 ---
 name: lit-comprehend
-description: Build a bounded, evidence-linked understanding of a requested scope before consequential work begins.
+description: Build an evidence-linked understanding of a scope before consequential work.
 user-invocable: true
 argument-hint: "<scope>"
 goal: never

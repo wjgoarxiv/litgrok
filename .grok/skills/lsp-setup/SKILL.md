@@ -1,6 +1,6 @@
 ---
 name: lsp-setup
-description: Inspect a project's language-server visibility, from Grok Build's host inventory or the host's own language features, and report the bounded fallback when direct diagnostics are not exposed.
+description: Inspect a project's language-server setup in Grok Build or the host and report the fallback.
 user-invocable: true
 argument-hint: <path or extension>
 ---

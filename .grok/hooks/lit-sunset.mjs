@@ -19,10 +19,10 @@ const SEA_CELLS = 3;
 // The widest sea needs no more than this from the sun, so a wide row costs no more than a narrow one.
 const SEA_REACH = 44;
 const FAINT = [48, 54, 61];
-const SLIT = [26, 16, 48];
+const SLIT = [26, 27, 38];
 const WHITE = [255, 255, 255];
-const INK = [[[255, 210, 74], [255, 240, 160]], [[255, 143, 60], [255, 193, 90]], [[255, 45, 138], [255, 107, 143]]];
-const SEA = [[255, 220, 115], [255, 154, 74], [255, 79, 139], [180, 87, 214], [90, 70, 168]];
+const INK = [[[125, 207, 255], [192, 238, 255]], [[122, 162, 247], [180, 200, 255]], [[187, 154, 247], [247, 118, 142]]];
+const SEA = [[247, 118, 142], [187, 154, 247], [122, 162, 247], [125, 207, 255], [61, 89, 161]];
 // YOUR TURN keeps its amber.
 const AMBER_INK = [[[255, 201, 90], [255, 240, 184]], [[255, 175, 60], [255, 217, 138]], [[224, 138, 30], [255, 185, 90]]];
 const AMBER_SEA = [[255, 217, 138], [255, 175, 60], [224, 138, 30], [154, 100, 32], [90, 80, 64]];
@@ -186,13 +186,13 @@ export function paintSunset(lines, { maxCells, cellWidth, seconds = null, dim = 
       const cell = at + from + (from > 0 ? wide - 18 : 0);
       if (line < 0 || line === scene.length - 1 || !clear(line, cell)) continue;
       const twinkle = 0.5 + 0.5 * Math.sin(time * 1.7 + from * 2.1);
-      put(line, cell, twinkle > 0.85 ? '*' : twinkle > 0.45 ? '+' : '.', blend(FAINT, shade(from % 2 ? [169, 155, 255] : [255, 154, 213]), 0.35 + 0.65 * twinkle));
+      put(line, cell, twinkle > 0.85 ? '*' : twinkle > 0.45 ? '+' : '.', blend(FAINT, shade(from % 2 ? [187, 154, 247] : [125, 207, 255]), 0.35 + 0.65 * twinkle));
     }
     const dash = seconds === null || scene.length < 3 ? 9 : time % 9;
     if (dash < 1.1) {
       const head = Math.round(at + wide + 22 - (dash / 1.1) * 34);
       ['*', '-', '-', '.'].forEach((mark, behind) => {
-        if (clear(0, head + behind)) put(0, head + behind, mark, blend([255, 244, 224], [180, 87, 214], behind / 3));
+        if (clear(0, head + behind)) put(0, head + behind, mark, blend([192, 202, 245], [122, 162, 247], behind / 3));
       });
     }
   }

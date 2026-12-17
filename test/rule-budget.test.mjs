@@ -35,8 +35,16 @@ import { run } from '../bin/litgrok.mjs';
 // approval question (15 bytes);
 // 23,068 tells a start-work run to make a push, tag, publish or bump row's call so the guard parks it, and says the
 // first tool call lists a skill whose suggestion rule matched a prompt without `lit` (361 bytes);
-// 23,281 adds lit-xlsx to the Office section and the alias list (213 bytes).
-const RULE_BUDGET_BYTES = 23_281;
+// 22,481 is the lean-overhaul dense rewrite of the reply, prose, enforcement and safety sections, every routing line kept (−587 bytes);
+// 22,956 puts back the clauses that rewrite dropped or weakened, which test/rule-diet-preservation.test.mjs now pins:
+// finding gaps stays required, the gap and citation conditions, review and durable state, one mode, requested
+// results, important risks, the filter step for skill output lists, and when a warning is revised (475 bytes);
+// 23,065 says a code task takes lit-docx only for a named Word or docx file, as the skill plan does (109 bytes);
+// 9,884 is row 9b, short always-on and details on demand: the reply, enforcement and safe-handling sections and the
+// skill-plan, route and old-name sections keep a short form and move whole into two references files the rule names
+// (test/thin-shell-always-on-budget.test.mjs), and a Lit work section adds the small-task contract (−13,174 bytes).
+// 9,982 adds lit-xlsx to the short Office section, merged from the 1.0.56 release (98 bytes).
+const RULE_BUDGET_BYTES = 9_982;
 const ROUTES = {
   'lit, English': 'lit fix the failing date parser',
   'lit, Korean': 'lit 날짜 파서 버그 고쳐줘',

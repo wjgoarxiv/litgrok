@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { RECAP_MOVED_NOTE, collectRewind, langForPrompt, runRewindCli } from "../.grok/skills/lit-adhd/scripts/lib/collect.mjs";
 import { LADDER, VERDICT_LADDER_VERSION, decideVerdict, fingerprint, nextCursor, renderVerdict } from "../.grok/skills/lit-adhd/scripts/lib/verdict.mjs";
+import { ruleWithDetails } from "./support/rule-text.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const read = (...parts) => readFileSync(join(root, ...parts), "utf8");
@@ -239,7 +240,7 @@ describe("lit-recap folded into lit-adhd", () => {
     assert.match(skill, /`--verdict` \(the card below\)/u);
     assert.match(skill, /`--recap \[<session>\]`/u);
     assert.match(skill, /lit-recap moved into lit-adhd \(lit adhd recap\)\./u);
-    const rule = read(".grok", "rules", "00-litgrok.md");
+    const rule = ruleWithDetails(join(root, ".grok"));
     assert.match(rule, /`lit recap`/u);
     assert.match(rule, /`litrecap`/u);
     assert.match(rule, /lit-recap moved into lit-adhd \(lit adhd recap\)\./u);

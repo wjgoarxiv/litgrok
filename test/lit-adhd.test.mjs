@@ -14,6 +14,7 @@ import { adhdSuggestion } from "../.grok/skills/lit-adhd/scripts/lib/suggest.mjs
 import { chooseNextStep } from "../.grok/skills/lit-adhd/scripts/lib/next-step.mjs";
 import { makeRedactor } from "../.grok/skills/lit-adhd/scripts/lib/redact.mjs";
 import { renderBrief } from "../.grok/skills/lit-adhd/scripts/lib/brief.mjs";
+import { ruleWithDetails } from "./support/rule-text.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const skillsRoot = join(root, ".grok", "skills");
@@ -252,27 +253,27 @@ describe("lit-adhd next step", () => {
     assert.doesNotMatch(card, /lit continue/u);
   });
 
-  it("lets a plan saved in the last 30 minutes win over older open plans", () => {
+  it("lets a plan saved in the last 2 hours win over older open plans", () => {
     const { proj, store } = fixture();
     const data = collectRewind({ cwd: proj, since: "30d", max: 5, env: baseEnv(store), now: NOW, record: false });
     const ended = { ...data, sessions: data.sessions.map((session) => ({ ...session, status: "ended" })) };
     const base = ended.roadmap.plans[0];
     const withPlans = (plans) => ({ ...ended, roadmap: { ...ended.roadmap, plans } });
-    const fresh = { ...base, plan: "plans/fresh.md", local: true, changedMs: NOW - 29 * 60_000 };
+    const fresh = { ...base, plan: "plans/fresh.md", local: true, changedMs: NOW - 90 * 60_000 };
     const old = { ...base, local: true, changedMs: NOW - 3 * 3_600_000 };
     assert.deepEqual(chooseNextStep(withPlans([old, fresh]), "sess-run"), { kind: "start-plan", target: { plan: "plans/fresh.md" }, say: "go" });
-    const stale = { ...fresh, changedMs: NOW - 31 * 60_000 };
-    assert.equal(chooseNextStep(withPlans([old, stale]), "sess-run").kind, "none", "a plan older than 30 minutes is not just saved");
+    const stale = { ...fresh, changedMs: NOW - 121 * 60_000 };
+    assert.equal(chooseNextStep(withPlans([old, stale]), "sess-run").kind, "none", "a plan older than 2 hours is not just saved");
     const twin = { ...fresh, plan: "plans/twin.md", changedMs: NOW - 5 * 60_000 };
     assert.equal(chooseNextStep(withPlans([old, fresh, twin]), "sess-run").kind, "none", "two fresh plans stay ambiguous");
   });
 
-  it("the rule and lit-plan route a bare go after a saved plan to start-work", () => {
-    const rule = read(".grok", "rules", "00-litgrok.md");
-    assert.match(rule, /bare `go`.{0,200}30 minutes/su, "rule routes go after a saved plan");
+  it("the rule and lit-plan say a bare go answers the plan approval as yes does, through the hook", () => {
+    const rule = ruleWithDetails(join(root, ".grok"));
+    assert.match(rule, /bare `go` is `yes` to a waiting plan approval \(2 hours\); the hook handles it/u, "rule routes go to the approval");
     const litPlan = readFileSync(join(skillsRoot, "lit-plan", "SKILL.md"), "utf8");
-    assert.match(litPlan, /`go`.{0,300}30 minutes.{0,300}start-work/su, "lit-plan ends with the go offer");
-    assert.match(litPlan, /mtime|modification time/u, "age comes from the plan file");
+    assert.match(litPlan, /bare `go` answers it as `yes` does and the hook starts the run/u, "lit-plan ends with the go offer");
+    assert.match(litPlan, /one line naming the plan to type/u, "a go with nothing waiting names the plan");
   });
 
 });
@@ -441,7 +442,7 @@ describe("lit-adhd enrollment", () => {
   });
 
   it("is routed by the rule and points back from handoff", () => {
-    const rule = read(".grok", "rules", "00-litgrok.md");
+    const rule = ruleWithDetails(join(root, ".grok"));
     assert.match(rule, /## Brief over sessions/u);
     assert.match(rule, /lit-adhd/u);
     assert.match(rule, /Triggers: adhd, rewind/u);

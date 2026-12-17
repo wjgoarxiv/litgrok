@@ -15,6 +15,8 @@ export const CONFIG_FILE = '.grok/litgrok/auto-handoff.json';
 const MAX_CONFIG_BYTES = 4096;
 const PERCENT_PATTERN = /^[1-9]\d?$/u;
 const USAGE = 'Usage: litgrok auto-handoff on [percent]|off|status\n';
+// What the host leaves to the user, with the reason; printed by `status` and by `litgrok doctor` (decision D10).
+export const HOST_LIMIT = 'a Grok Build hook cannot start a compaction or submit a prompt (PreCompact, PostCompact and SessionStart are passive, and UserPromptSubmit output is discarded), so you run /compact or Grok compacts at its own auto-compact point; during a start-work run or lit-loop goal the automatic handoff lets the run go on and the first turn end after the compaction resumes it once, and after a /compact on an idle session you type continue.';
 
 export function parsePercent(text) {
   return typeof text === 'string' && PERCENT_PATTERN.test(text) ? Number(text) : null;
@@ -227,6 +229,7 @@ function describe(resolved, env) {
     ? "Grok's own auto-compact point: not reported yet (the status line reports it while automatic handoff is ON; Grok's documented default is 85 percent)"
     : `Grok's own auto-compact point: ${host} percent (reported by the status line)`);
   lines.push('It needs the LitGrok status line (litgrok install --user --status-line) to see how full the context is. Without it, nothing happens.');
+  lines.push(`Compaction and resume: ${HOST_LIMIT}`);
   for (const text of resolved.warnings) lines.push(`Warning: ${text}`);
   if (warning) lines.push(warning);
   return lines;
@@ -281,7 +284,7 @@ export async function runAutoHandoff(args, { env = process.env, stdout = process
     if (next.percent !== null) lines.push(`${next.percent} percent is remembered for the next "on".`);
   } else {
     lines.push(`Automatic handoff is ON at ${next.percent} percent for this project.`);
-    lines.push('When a turn ends with the context at or above that percent, the model is asked to write a handoff and then to tell you to run /compact.');
+    lines.push('When a turn ends with the context at or above that percent, the model is asked to write a handoff and then to tell you to run /compact; during a start-work run or lit-loop goal it writes the handoff and goes on.');
   }
   lines.push(`Saved in ${configPath(root)}`, ...notes);
   if (after.enabled !== next.enabled) lines.push(`Warning: ${ENABLE_VARIABLE} is set in this shell, so sessions started from here stay ${after.enabled ? 'ON' : 'OFF'}.`);

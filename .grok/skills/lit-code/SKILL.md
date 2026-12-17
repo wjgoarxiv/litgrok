@@ -1,6 +1,6 @@
 ---
 name: lit-code
-description: Implement a bounded code change with explicit requirements, permissions, sandbox limits, and observable verification.
+description: Implement a bounded code change with explicit requirements and observable verification.
 user-invocable: true
 ---
 

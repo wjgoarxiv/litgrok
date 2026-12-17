@@ -1,6 +1,6 @@
 ---
 name: lit-typographic-motion
-description: "Moved: lit-typographic-motion directs finished short films (video, clip, motion graphics, kinetic type, lyric video, title sequence, 영상, 모션그래픽, 키네틱 타이포, 가사 영상) and silent README cover loops, and is now a LitFamily extension, shipped as its own one-skill plugin in wjgoarxiv-skills. When that plugin's lit-typographic-motion is listed, use it; otherwise this note gives the one-line install."
+description: "Moved: lit-typographic-motion makes short films (video, motion graphics, lyric video, 영상, 모션그래픽) and is now a LitFamily extension in wjgoarxiv-skills."
 user-invocable: true
 argument-hint: "<what the film is for>"
 ---

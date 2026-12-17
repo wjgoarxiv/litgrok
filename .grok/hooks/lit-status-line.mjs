@@ -1,23 +1,20 @@
 #!/usr/bin/env node
 
 import { createHash } from 'node:crypto';
-import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, realpathSync, writeSync } from 'node:fs';
+import { closeSync, constants, fstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolveAutoHandoff } from './auto-handoff.mjs';
 import { drawsRoundCaps, hasIconFont, hudDepth, plainOnAppleTerminal, readHudSettings } from './lit-caps.mjs';
 import { MIN_CARD_CELLS, cardLines, fillOf, gauge, shadeOf } from './lit-card.mjs';
 import { rewindCellRgb } from './lit-mark.mjs';
-import { MAX_LINE_CHARACTERS, ROLES, bandOf, cellWidth, clipCells, clock, duration, layoutLine, painter, plainText, segment, sgr, toPalette256, width } from './lit-layout.mjs';
+import { MAX_LINE_CHARACTERS, ROLES, bandOf, brandStop, cellWidth, clipCells, clock, duration, layoutLine, painter, plainText, segment, sgr, toPalette256, toneInk, width } from './lit-layout.mjs';
 import { blend, paintSunset } from './lit-sunset.mjs';
-import { CHROME } from './lit-synthwave.mjs';
 import { readHudRecordForCwd, rememberedIconFont, writeContextRecord } from './litgrok-hud-state.mjs';
 import { readOtherSessions } from './session-rows.mjs';
 import { STAGES, readWorkflowState } from './workflow-stage.mjs';
 
 const MAX_INPUT_BYTES = 64 * 1024;
-// The truecolor [🔥LIT] pill runs from the second to the fifth stop of the synthwave chrome.
-const PILL_STOPS = [CHROME[1], CHROME[4]].map((hex) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)));
 // Truecolor only: the 🔥 LIT chip runs from orange to pink, the current-stage chip from violet to the accent, and
 // the card's edge from pink through violet to the accent.
 const VIOLET = [180, 140, 255];
@@ -103,11 +100,190 @@ function finitePercent(value) {
   return typeof value === 'number' && Number.isFinite(value) ? Math.round(Math.max(0, Math.min(100, value))) : null;
 }
 
+function savedSetting(env, key) {
+  const home = env.HOME || env.USERPROFILE;
+  if (typeof home !== 'string' || home === '' || home.includes('\0')) return undefined;
+  try {
+    const value = JSON.parse(readFileSync(join(home, '.grok', 'litgrok-config.json'), 'utf8'));
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value[key] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // The rewind look's motion: 'full' cycles the hue, 'subtle' drifts it slowly, 'off' holds one still
-// rainbow frame. Anything else is 'full'.
+// rainbow frame. The environment wins; otherwise the saved config motion is used. Anything else is 'full'.
 function hudMotion(env = process.env) {
-  const motion = (env.LITGROK_HUD_MOTION ?? 'full').toLowerCase();
+  return motionChoice(env, env.LITGROK_HUD_MOTION ? undefined : savedSetting(env, 'motion'));
+}
+
+export function motionChoice(env, saved) {
+  const raw = typeof env.LITGROK_HUD_MOTION === 'string' && env.LITGROK_HUD_MOTION !== '' ? env.LITGROK_HUD_MOTION : saved ?? 'full';
+  const motion = String(raw).toLowerCase();
   return motion === 'off' || motion === 'subtle' ? motion : 'full';
+}
+
+function wholeCount(value) {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : 0;
+}
+
+function compactCount(value) {
+  if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
+  if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
+  return String(value);
+}
+
+export function turnLine(requests) {
+  if (!Array.isArray(requests) || requests.length === 0) return '';
+  let added = 0;
+  let read = 0;
+  let cache = false;
+  for (const item of requests) {
+    added += wholeCount(item?.input_tokens) + wholeCount(item?.cache_creation_input_tokens);
+    read += wholeCount(item?.cache_read_input_tokens);
+    if (item && (Object.hasOwn(item, 'cache_read_input_tokens') || Object.hasOwn(item, 'cache_creation_input_tokens'))) cache = true;
+  }
+  if (added === 0) return '';
+  const weight = `turn +${compactCount(added)}`;
+  if (!cache || read === 0) return weight;
+  return `${weight} · cache ${Math.round((100 * read) / (added + read))}%`;
+}
+
+export function limitLine(limits) {
+  if (!limits || typeof limits !== 'object') return '';
+  const parts = [];
+  for (const [key, label] of [['five_hour', '5h'], ['weekly', '1w']]) {
+    const bucket = limits[key];
+    const raw = bucket?.used_percentage;
+    const pct = typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 && raw <= 100 ? Math.round(raw) : null;
+    if (pct === null) continue;
+    let text = `${label} ${pct}%`;
+    const elapsed = bucket.elapsed_ms;
+    const window = bucket.window_ms;
+    if (typeof elapsed === 'number' && typeof window === 'number' && elapsed > 0 && window > elapsed && pct > 0 && pct < 100) {
+      const toFull = (elapsed * (100 - pct)) / pct;
+      if (toFull < window - elapsed) {
+        const minutes = Math.max(1, Math.round(toFull / 60000));
+        text += minutes < 60 ? ` runs out in ${minutes}m` : ` runs out in ${Math.round(minutes / 60)}h`;
+      }
+    }
+    parts.push(text);
+  }
+  return parts.join(' · ');
+}
+
+const WIDE_GLYPH = /[\u1100-\u115f\u2329-\u232a\u2e80-\u303e\u3040-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe10-\ufe19\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u;
+
+export function clipPrompt(text) {
+  const clean = String(text).replace(/[\u0000-\u001f\u007f]/gu, ' ');
+  const chars = [...clean];
+  const width = (ch) => (WIDE_GLYPH.test(ch) ? 2 : 1);
+  if (chars.reduce((sum, ch) => sum + width(ch), 0) <= 40) return clean;
+  let cells = 0;
+  let out = '';
+  for (const ch of chars) {
+    if (cells + width(ch) > 39) break;
+    out += ch;
+    cells += width(ch);
+  }
+  return `${out}…`;
+}
+
+export function waitingLabel(state) {
+  if (!state) return '';
+  if (typeof state.reply === 'string' && state.reply.startsWith('WAITING-ON-USER')) return 'YOUR TURN';
+  const parked = state.parked ?? 0;
+  if (parked <= 0) return '';
+  const command = typeof state.command === 'string' ? state.command.replace(/[\u0000-\u001f\u007f]/gu, ' ') : '';
+  const tail = command ? ` · ${command}` : '';
+  if ((state.open ?? 0) > (state.blocked ?? 0)) return `${parked} parked${tail}`;
+  if ((state.runnable ?? 0) > 0) return `paused · approval needed · lit approve${tail}`;
+  return 'paused · waiting on you';
+}
+
+export function quietLabel(ms) {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 10 * 60 * 1000) return '';
+  return `quiet for ${Math.round(ms / 60000)}m`;
+}
+
+function versionParts(value) {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/u.exec(typeof value === 'string' ? value : '');
+  return match ? match.slice(1).map(Number) : null;
+}
+
+const LOADED_VERSION = '.grok/litgrok/loaded-version.json';
+
+export function recordLoadedVersion(projectRoot) {
+  const here = fileURLToPath(import.meta.url);
+  let version = '';
+  try {
+    version = JSON.parse(readFileSync(join(dirname(dirname(dirname(here))), 'package.json'), 'utf8')).version;
+  } catch {
+    version = '';
+  }
+  if (!versionParts(version)) version = installedVersion();
+  if (!versionParts(version) || typeof projectRoot !== 'string' || !isAbsolute(projectRoot)) return false;
+  const path = join(projectRoot, ...LOADED_VERSION.split('/'));
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify({ version })}\n`);
+  return true;
+}
+
+export function readLoadedVersion(dirs) {
+  for (const dir of dirs ?? []) {
+    if (typeof dir !== 'string' || !isAbsolute(dir)) continue;
+    try {
+      const value = JSON.parse(readFileSync(join(dir, ...LOADED_VERSION.split('/')), 'utf8'));
+      if (versionParts(value?.version)) return value.version;
+    } catch {
+      // The next directory may hold the file session start wrote.
+    }
+  }
+  return '';
+}
+
+export function chipFor(dirs, installed) {
+  return restartChip(readLoadedVersion(dirs), installed);
+}
+
+export function restartChip(loaded, installed) {
+  const left = versionParts(loaded);
+  const right = versionParts(installed);
+  if (!left || !right) return '';
+  for (let index = 0; index < 3; index += 1) {
+    if (right[index] > left[index]) return `restart to ${installed}`;
+    if (right[index] < left[index]) return '';
+  }
+  return '';
+}
+
+export function evidenceText({ criteria = [], lanes = [], gates = [] } = {}) {
+  const block = (name, rows, line) => (rows.length === 0 ? `${name}\nempty` : `${name}\n${rows.map(line).join('\n')}`);
+  return [
+    block('criteria', criteria, (item) => {
+      const evidence = item?.evidence?.note ?? item?.evidence?.ref ?? (typeof item?.evidence === 'string' ? item.evidence : '');
+      return `${item?.id ?? ''} ${item?.text ?? ''} ${item?.status ?? ''} ${evidence}`.trim();
+    }),
+    block('lanes', lanes, (item) => (typeof item === 'string' ? item : String(item.id ?? item.name ?? 'lane'))),
+    block('gates', gates, (item) => (typeof item === 'string' ? item : String(item.name ?? 'gate'))),
+  ].join('\n');
+}
+
+export function styleBody(id) {
+  if (id === 'eli5') return 'ELI5: explain the result in short everyday words, name the one action, and leave out machinery.';
+  if (id === 'eli5-ko') return '쉽게: 결과를 짧은 일상어로 설명하고, 할 일 하나만 적고, 장치 이름은 빼라.';
+  return '';
+}
+
+export function planWait(text, parked, steps) {
+  const rows = [];
+  for (const line of String(text).split('\n')) {
+    const row = /^- \[([ x])\] /u.exec(line);
+    if (row) rows.push({ done: row[1] === 'x', blocked: false });
+    else if (/^\s+BLOCKED:/u.test(line) && rows.length > 0) rows.at(-1).blocked = true;
+  }
+  const open = rows.filter((row) => !row.done);
+  return { parked, open: open.length, blocked: open.filter((row) => row.blocked).length, runnable: Array.isArray(steps) ? steps.filter((step) => step && !step.hold).length : 0 };
 }
 
 // A filled chip on the pink (the brand) or the accent (the current stage) with dark text and a space of
@@ -244,7 +420,20 @@ function turnActivity(records, promptId) {
     agents: Math.max(0, count('SubagentStart') - count('SubagentStop')),
     planGate: !ended && turn.some((record) => record.signal === 'plan-gate-block'),
     handoffAsked: !ended && turn.some((record) => record.signal === 'auto-handoff-directive'),
+    // Steps a start-work run parked this turn, each counted once; they wait for the user once the turn ends.
+    parked: ended ? new Set(turn.filter((record) => record.signal === 'start-work-parked').map((record) => record.step)).size : 0,
+    quietMs: quietAge(turn),
   };
+}
+
+function quietAge(turn) {
+  const open = [];
+  for (const record of turn) {
+    if (record.event === 'SubagentStart' && record.signal === undefined) open.push(Date.parse(record.recordedAt));
+    if (record.event === 'SubagentStop' && record.signal === undefined) open.shift();
+  }
+  const oldest = open.filter((value) => Number.isFinite(value)).sort((left, right) => left - right)[0];
+  return oldest === undefined ? 0 : Math.max(0, Date.now() - oldest);
 }
 
 // Returns [long, short] warning text, or null. A plan-gate hold comes first, then a handoff request,
@@ -284,7 +473,7 @@ function phaseOf(now, activity, turn) {
 }
 
 // The figures as plain values, for the card's bottom edge.
-function figuresOf(status, glyphs, handoff) {
+function figuresOf(status, glyphs, handoff, quiet = '') {
   const cost = status?.cost?.total_cost_usd;
   const branch = plainText(status?.workspace?.branch, '');
   const worktree = plainText(status?.workspace?.git_worktree, '');
@@ -293,7 +482,9 @@ function figuresOf(status, glyphs, handoff) {
     effort: effortLevel(status?.effort?.level),
     percent: finitePercent(status?.context_window?.used_percentage),
     size: windowSize(status?.context_window?.context_window_size),
-    handoff: handoff.active ? handoff.percent : null,
+    handoff: handoff.invalid ? 'warn' : (handoff.active ? handoff.percent : null),
+    restart: chipFor(statusDirs(status), installedVersion()),
+    quiet,
     cost: typeof cost === 'number' && Number.isFinite(cost) && cost >= 0.005 ? `$${cost < 100 ? cost.toFixed(2) : Math.round(cost)}` : '',
     branch: branch ? `${clipCells(branch, 32, glyphs.ellipsis)}${worktree ? ` ${glyphs.dot} ${clipCells(worktree, 20, glyphs.ellipsis)}` : ''}` : '',
   };
@@ -301,7 +492,7 @@ function figuresOf(status, glyphs, handoff) {
 
 // The figures in the family order: model [effort] │ ctx [█▎░] n%/size, then the automatic handoff percent,
 // the session's cost and the Git branch, each left out when Grok did not send it.
-function figureSegments(status, { glyphs, paint, handoff, round = false, bare = false }) {
+function figureSegments(status, { glyphs, paint, handoff, round = false, bare = false, quiet = '' }) {
   const model = plainText(status?.model?.display_name, plainText(status?.model?.id, 'grok'));
   const effort = effortLevel(status?.effort?.level);
   const percent = finitePercent(status?.context_window?.used_percentage);
@@ -323,7 +514,11 @@ function figureSegments(status, { glyphs, paint, handoff, round = false, bare = 
     else segments.push(segment(`ctx [${bar.filled}${bar.partial}${bar.empty}] ${figure}`, () => (
       `${accent('ctx [')}${paint.fg(bar.filled, band)}${paint.hue(bar.partial, shadeOf(ROLES[band], bar.shade))}${paint.fg(bar.empty, 'empty')}${accent(']')} ${paint.fg(figure, band)}`)));
   }
-  if (handoff.active) segments.push(segment(`handoff@${handoff.percent}%`, accent, { drop: 4 }));
+  if (handoff.invalid) segments.push(segment('handoff ⚠', accent, { drop: 4 }));
+  else if (handoff.active) segments.push(segment(`handoff@${handoff.percent}%`, accent, { drop: 4 }));
+  const chipText = chipFor(statusDirs(status), installedVersion());
+  if (chipText) segments.push(segment(chipText, accent, { drop: 2 }));
+  if (quiet) segments.push(segment(`${quiet} · wake it?`, accent, { drop: 2 }));
   const cost = status?.cost?.total_cost_usd;
   // Grok's own row hides a cost under half a cent so it never shows a misleading $0.00.
   if (typeof cost === 'number' && Number.isFinite(cost) && cost >= 0.005) {
@@ -341,17 +536,22 @@ function brandText(version, glyphs) {
   return `[${glyphs.fire}LIT${version ? ` v${version}` : ''}]`;
 }
 
-// The family mark. In truecolor it is a pill: bold dark ink on a gradient from the second to the fifth
-// stop of LitGrok's synthwave chrome, one background step per cell, with a space in place of each bracket
-// (the same cells). 256 colours make it bold magenta and 16 colours bold cyan, brackets kept.
+// The family mark. In truecolor it is a pill on the Tokyo Night brand stops (cyan to red), one background step per
+// cell, each letter in its own cell's hue, deep enough for 4.5:1 (dots a little lighter), with a space in place of
+// each bracket (the same cells). 256 colours make it bold magenta and 16 colours bold cyan, brackets kept.
 function brandSegment(version, glyphs, paint, { round = false, ...options } = {}) {
   const paintBrand = (text) => {
     if (!paint.depth) return text;
     if (paint.depth === 256) return `\u001b[0m\u001b[1m\u001b[38;5;201m${text}\u001b[0m`;
     if (paint.depth === 16) return `\u001b[0m\u001b[1m\u001b[36m${text}\u001b[0m`;
     const cells = [...text.replace(/^\[/u, ' ').replace(/\]$/u, ' ')];
-    const fill = (index) => PILL_STOPS[0].map((value, at) => Math.round(value + (PILL_STOPS[1][at] - value) * (cells.length > 1 ? index / (cells.length - 1) : 0)));
-    const body = (from, to) => `\u001b[1m${sgr(ROLES.pillInk, 24)}${cells.slice(from, to).map((cell, at) => `${sgr(fill(from + at), 24, true)}${cell}`).join('')}\u001b[0m`;
+    const fill = (index) => brandStop(cells.length > 1 ? index / (cells.length - 1) : 0);
+    // A letter carries its ink and its cell in one escape; a blank or the flame needs no ink, which keeps the row inside
+    // Grok's 1024 characters.
+    const cell = (value, index) => (/^[\p{L}\p{N}.]$/u.test(value)
+      ? `\u001b[38;2;${toneInk(fill(index), value === '.' ? 0.48 : 0.4).join(';')};48;2;${fill(index).join(';')}m${value}`
+      : `${sgr(fill(index), 24, true)}${value}`);
+    const body = (from, to) => `\u001b[1m${cells.slice(from, to).map((value, at) => cell(value, from + at)).join('')}\u001b[0m`;
     const last = cells.length - 1;
     // Round caps take the two padding cells.
     return round ? `${sgr(fill(0), 24)}\ue0b6\u001b[0m${body(1, last)}${sgr(fill(last), 24)}\ue0b4\u001b[0m` : `\u001b[0m${body(0, last + 1)}`;
@@ -387,12 +587,41 @@ function laneStates(workflow) {
   }));
 }
 
-// Waiting on the user: a held plan gate (the typed start-work boundary) or a live Ask tool call.
+// Waiting on the user: a held plan gate (the typed start-work boundary), a live Ask tool call, or steps a start-work
+// run parked this turn, once the turn ended.
 // The next UserPromptSubmit starts a new turn, so the label stops the moment the user types.
+function runWait(input, parked) {
+  if (!parked) return null;
+  for (const dir of statusDirs(input)) {
+    if (typeof dir !== 'string' || !isAbsolute(dir)) continue;
+    let run;
+    try {
+      run = JSON.parse(readFileSync(join(dir, '.grok', 'litgrok', 'start-work', 'run.json'), 'utf8'));
+    } catch {
+      continue;
+    }
+    if (typeof run?.plan !== 'string' || run.plan.includes('\0')) continue;
+    try {
+      const steps = Array.isArray(run.parked) ? run.parked : [];
+      return planWait(readFileSync(isAbsolute(run.plan) ? run.plan : join(dir, run.plan), 'utf8'), parked, steps);
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
 function waitingOf(activity) {
   if (!activity) return null;
   if (activity.planGate) return { reason: 'plan gate' };
   if (activity.live?.name === 'ask_user_question') return { reason: 'question' };
+  if (activity.parked > 0) {
+    if (activity.wait) {
+      const label = waitingLabel({ ...activity.wait, parked: activity.parked });
+      return { reason: label.replace(/^YOUR TURN · /u, '') };
+    }
+    return { reason: `${activity.parked} parked · lit approve` };
+  }
   return null;
 }
 
@@ -445,8 +674,8 @@ function figureLeads(figures, glyphs, paint, afterMark) {
 // handoff percent, cost and branch. It is the whole HUD between workflows and in LITGROK_HUD_LINES=1
 // mode. A narrow row gives up the branch, the handoff percent, the cost and the version, then clips the
 // model name and last the discipline.
-function compactRow({ status, discipline, version, glyphs, paint, round, handoff, maxCells, looks = null, phase = null, narrow = false }) {
-  const [model, context, ...extras] = figureSegments(status, { glyphs, paint, handoff, round, bare: narrow && Boolean(discipline) });
+function compactRow({ status, discipline, version, glyphs, paint, round, handoff, maxCells, looks = null, phase = null, narrow = false, quiet = '' }) {
+  const [model, context, ...extras] = figureSegments(status, { glyphs, paint, handoff, round, bare: narrow && Boolean(discipline), quiet });
   const figures = [model, context];
   if (discipline && narrow) {
     // Under the card's width the ignition mark does not fit; the skill that is running stays as its bare name, clipped
@@ -468,6 +697,7 @@ function compactRow({ status, discipline, version, glyphs, paint, round, handoff
     shrink: (cells) => (cells < width(`YOUR TURN · ${looks.waiting.reason}`) ? clipCells('YOUR TURN', Math.max(1, cells), glyphs.ellipsis) : `YOUR TURN · ${looks.waiting.reason}`),
   }));
   if (looks?.burst) right.push(segment(`${glyphs.burst} complete${phase?.timer ? ` ${phase.timer}` : ''}`, (text) => paint.fg(text, 'pink', true), { drop: 1 }));
+  if (looks?.finish) right.push(segment(looks.finish, (text) => paint.fg(text, 'pink', true), { drop: 1 }));
   return layoutLine({ left, right, separator: { plain: ' ', painted: ' ' }, rail: { plain: '', painted: '' }, maxCells, ellipsis: glyphs.ellipsis });
 }
 
@@ -728,9 +958,9 @@ function extensionsLine({ glyphs, paint, maxCells, rail }) {
   });
 }
 
-function figuresLine({ status, glyphs, paint, handoff, maxCells, rail, round }) {
+function figuresLine({ status, glyphs, paint, handoff, maxCells, rail, round, quiet = '' }) {
   return layoutLine({
-    left: figureLeads(figureSegments(status, { glyphs, paint, handoff, round }), glyphs, paint, false),
+    left: figureLeads(figureSegments(status, { glyphs, paint, handoff, round, quiet }), glyphs, paint, false),
     separator: { plain: ' ', painted: ' ' },
     rail,
     maxCells,
@@ -848,11 +1078,18 @@ function renderCard(input) {
   }
   const turn = turnState(input, activity, now);
   const phase = phaseOf(now, activity, turn);
+  if (activity) activity.wait = runWait(input, activity.parked);
+  const quiet = quietLabel(activity?.quietMs);
+  shared.quiet = quiet;
+  const notify = savedSetting(process.env, 'notify');
+  const finishNote = phase.phase === 'complete' && activity?.endedAt && activity.startedAt
+    && activity.endedAt - activity.startedAt >= 180000 && (notify === 'finish' || notify === 'finish+sound') ? 'finished' : '';
   const looks = {
     look: lookOf(discipline, workflow?.stage ?? null),
     lanes: laneStates(workflow),
     waiting: waitingOf(activity),
     burst: phase.phase === 'complete' && workflow?.stage === 'done',
+    finish: finishNote,
   };
   const finish = (lines, notice = false) => (!framed ? lines : dressed(lines, {
     glyphs, running: turn.running, now, maxCells,
@@ -878,7 +1115,7 @@ function renderCard(input) {
     const live = turn.running ? activity?.live ?? null : null;
     const card = cardLines({
       glyphs, round, phase, activity, workflow, live, looks, discipline, version, now, maxCells, running: turn.running, motion: hudMotion(),
-      warning: warningText(input, activity, handoff), figures: figuresOf(input, glyphs, handoff),
+      warning: warningText(input, activity, handoff), figures: figuresOf(input, glyphs, handoff, quiet),
       others: others.map((row) => ({ ...row, label: plainText(row.label, 'session'), pane: plainText(row.pane, '') })),
       notice: notice ? extensionsSegments(paint) : null,
       mapAt: (tier) => mapPieces(workflow, tier, glyphs),
@@ -904,12 +1141,24 @@ function renderCard(input) {
 }
 
 
-const input = await readInput();
-let lines;
-try {
-  lines = render(input);
-} catch {
-  // Never a blank row and never a stack trace: the brand alone says the HUD is alive.
-  lines = [`[🔥LIT${installedVersion() ? ` v${installedVersion()}` : ''}] | ${plainText(input?.model?.display_name, 'grok')}`];
+function runningAsStatusLine() {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(entry)).href;
+  } catch {
+    return false;
+  }
 }
-process.stdout.write(`${lines.join('\n')}\n`);
+
+if (runningAsStatusLine()) {
+  const input = await readInput();
+  let lines;
+  try {
+    lines = render(input);
+  } catch {
+    // Never a blank row and never a stack trace: the brand alone says the HUD is alive.
+    lines = [`[🔥LIT${installedVersion() ? ` v${installedVersion()}` : ''}] | ${plainText(input?.model?.display_name, 'grok')}`];
+  }
+  process.stdout.write(`${lines.join('\n')}\n`);
+}

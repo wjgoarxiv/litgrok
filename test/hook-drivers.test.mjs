@@ -1143,3 +1143,39 @@ test('PostToolUse names a block finding ahead of an earlier advisory and refuses
     assert.match(refused.stderr, /could not inspect .*linked\.pdf; output left unchanged \(output is not a regular file\)/u);
   } finally { rmSync(output, { recursive: true, force: true }); }
 });
+
+test('Stop lets a planning turn end on a question before the plan file exists', () => {
+  const asked = planGateWorkspace('question');
+  const ends = (workspaceRoot, lastAssistantMessage) => runTurn(workspaceRoot, { promptExtra: { prompt: 'lit plan the cache rewrite' }, stopExtra: { lastAssistantMessage } });
+  assert.equal(ends(asked, 'Which store should the cache use, Redis or SQLite?').stdout, '');
+  assert.equal(ends(asked, '어느 저장소를 쓸까요?').stdout, '');
+  assert.equal(JSON.parse(ends(planGateWorkspace('no-question'), 'The plan is ready.').stdout).decision, 'block');
+  const empty = planGateWorkspace('question-no-rows');
+  const written = runTurn(empty, {
+    promptExtra: { prompt: 'lit plan the cache rewrite' }, stopExtra: { lastAssistantMessage: 'Shall I go on?' },
+    beforeStop: () => writePlan(empty, 'demo.md', '# demo\n\n## Todos\n(no rows)\n'),
+  });
+  assert.equal(JSON.parse(written.stdout).decision, 'block', 'a plan file with no rows is still named');
+});
+
+test('PreToolUse leaves a paragraph the user wrote alone and still denies a phrase the edit adds', () => {
+  const root = mkdtempSync(join(tmpdir(), 'litgrok-user-prose-'));
+  try {
+    const humanizer = join(PRODUCT_ROOT, '.grok', 'skills', 'lit-humanizer');
+    const rules = JSON.parse(readFileSync(join(humanizer, 'rules.json'), 'utf8')).rules.filter((item) => item.severity === 'block');
+    const fixtures = JSON.parse(readFileSync(join(humanizer, 'fixtures', 'rule-cases.json'), 'utf8'));
+    const file = join(root, 'report.md');
+    const run = (toolInput) => runHook(HEDGE_COMMAND, { ...writeEvent('', file), cwd: root, workspaceRoot: root, toolInput });
+    for (const rule of rules) {
+      const own = fixtures.positive[rule.id];
+      writeFileSync(file, own + '\nTotal: 12 itmes.\n');
+      const typo = run({ file_path: file, old_string: own + '\nTotal: 12 itmes.', new_string: own + '\nTotal: 12 items.' });
+      assert.equal(typo.status, 0, rule.id + ': ' + typo.stderr);
+      const near = run({ file_path: file, content: 'Title\n' + own + '\nTotal: 12 items.\n' });
+      assert.equal(near.status, 0, rule.id + ': ' + near.stderr);
+      const added = run({ file_path: file, old_string: 'Total: 12 itmes.', new_string: 'Total: 12 items.\n\n' + own });
+      // A document-scope rule reports its first match only, so a second copy is never its finding.
+      if (rule.scope !== 'document') assert.equal(added.status, 2, rule.id + ': a second copy is the edit\'s own');
+    }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

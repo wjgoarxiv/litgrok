@@ -1,6 +1,6 @@
 ---
 name: lit-commit
-description: Prepare scoped Git changes, inspect staging and history, and create a verified commit within explicit repository and publication boundaries.
+description: Commits and git history (staging, commit messages, rebase, blame, bisect).
 user-invocable: true
 argument-hint: "<operation>"
 ---

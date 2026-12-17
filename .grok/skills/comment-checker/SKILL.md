@@ -1,6 +1,6 @@
 ---
 name: comment-checker
-description: Audit code comments after bounded edits for accuracy, necessity, safety, and maintenance value, using the diff and current source context.
+description: Audit code comments after edits for accuracy, necessity and maintenance value.
 user-invocable: true
 argument-hint: "<path>"
 ---
