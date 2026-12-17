@@ -506,7 +506,7 @@ function figureSegments(status, { glyphs, paint, handoff, round = false, bare = 
   if (percent === null) {
     segments.push(segment(`ctx ?${size ? `/${size}` : ''}`, accent));
   } else {
-    const band = bandOf(percent);
+    const band = bandOf(percent, handoff.active ? handoff.percent : null);
     const bar = blockBar(percent, 3, glyphs);
     const figure = `${percent}%${size ? `/${size}` : ''}`;
     if (bare) segments.push(segment(`ctx ${figure}`, (text) => paint.fg(text, band)));

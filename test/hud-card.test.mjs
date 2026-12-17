@@ -273,6 +273,22 @@ test('the context gauge keeps the family bands, and YOUR TURN turns the card amb
   for (const line of amber.lines.slice(1, 4)) assert.match(line, /^\u001b\[38;2;255;154;60m│.*\u001b\[38;2;2\d\d;1\d\d;[6-9]?\d?\d?m│\u001b\[0m$/u);
 });
 
+// With automatic handoff on at N, the context turns yellow from N-10 and red from N; off, the family bands stay.
+test('with automatic handoff on, the card\'s context bands follow its percent; off, they stay at 70% and 90%', (t) => {
+  const sb = sandbox(t, STATES.working);
+  const ON40 = { LITGROK_AUTO_HANDOFF: '1', LITGROK_AUTO_HANDOFF_PERCENT: '40' };
+  const card = (percent, env = {}) => run(sb, { env: { ...ROUND, ...env }, extra: { context_window: { used_percentage: percent } } }).lines[4];
+  const band = (line) => /ctx \u001b\[0m\u001b\[1;38;2;([\d;]+)m/u.exec(line)[1];
+  assert.deepEqual([29, 30, 35, 39, 40, 45].map((percent) => band(card(percent, ON40))), ['255;99;55', '215;175;0', '215;175;0', '215;175;0', '215;95;95', '215;95;95']);
+  assert.deepEqual([35, 45].map((percent) => band(card(percent))), ['255;99;55', '255;99;55'], 'off: no visual change');
+  assert.match(card(45, ON40), /\u001b\[38;2;215;95;95m(?:\u001b\[[\d;]*m)*[█▌▎▍▋▊▉]/u, 'the gauge takes the red too');
+  assert.match(stripVTControlCharacters(card(45, ON40)), /handoff@40%/u, 'the badge stays');
+  assert.deepEqual(bandOf(35, 40), 'yellow');
+  assert.deepEqual(bandOf(45, 40), 'red');
+  assert.deepEqual(bandOf(29, 40), 'accent');
+  assert.deepEqual([bandOf(45), bandOf(45, null), bandOf(45, 0), bandOf(45, 100)], ['accent', 'accent', 'accent', 'accent'], 'no valid percent keeps 70/90');
+});
+
 test('pills and gauges keep their width in both forms, and a gauge is never empty or full by rounding', () => {
   const plain = (text) => stripVTControlCharacters(text);
   const stops = [[255, 154, 60], [255, 45, 149]];

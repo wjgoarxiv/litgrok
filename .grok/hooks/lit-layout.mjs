@@ -143,9 +143,12 @@ export function painter(depth) {
   };
 }
 
-// Below 70% a gauge keeps the accent; 70% turns it yellow and 90% red, as the family gauges do.
-export function bandOf(percent) {
-  return percent >= 90 ? 'red' : percent >= 70 ? 'yellow' : 'accent';
+// Below 70% a gauge keeps the accent; 70% turns it yellow and 90% red, as the family gauges do. With automatic
+// handoff on at `handoff` (1 to 99), the bands move to ten points under it and to it.
+export function bandOf(percent, handoff = null) {
+  const red = Number.isInteger(handoff) && handoff >= 1 && handoff <= 99 ? handoff : 90;
+  const yellow = red === handoff ? handoff - 10 : 70;
+  return percent >= red ? 'red' : percent >= yellow ? 'yellow' : 'accent';
 }
 
 export function duration(ms) {

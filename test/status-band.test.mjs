@@ -307,8 +307,20 @@ test('the card\'s context gauge keeps the family bands: the accent, yellow at 70
   assert.equal(tone(42), '255;99;55');
   assert.equal(tone(71), '215;175;0');
   assert.equal(tone(90), '215;95;95');
-  const handoff = runStatus(sb, { percent: 61, env: { LITGROK_AUTO_HANDOFF: '1', LITGROK_AUTO_HANDOFF_PERCENT: '60', ...LIGHT } });
-  assert.match(handoff.lines.at(-1), /\u001b\[38;2;255;99;55m61%/u, 'a handoff percent warns in its own words, not in the gauge');
+  // With automatic handoff on at N the gauge turns yellow from N-10 and red from N, beside its words.
+  const ON40 = { LITGROK_AUTO_HANDOFF: '1', LITGROK_AUTO_HANDOFF_PERCENT: '40', ...LIGHT };
+  const onTone = (percent, env = ON40) => /ctx \[\u001b\[0m\u001b\[38;2;(\d+;\d+;\d+)m/u.exec(runStatus(sb, { percent, env }).lines.at(-1))[1];
+  assert.deepEqual([35, 45].map((percent) => onTone(percent)), ['215;175;0', '215;95;95']);
+  assert.match(runStatus(sb, { percent: 29, env: ON40 }).lines.at(-1), /\u001b\[38;2;255;99;55m29%/u, 'under N-10 the accent stays');
+  assert.deepEqual([35, 45].map((percent) => onTone(percent, LIGHT)), ['255;99;55', '255;99;55'], 'off: no visual change');
+  const figure = runStatus(sb, { percent: 45, env: ON40 }).lines.at(-1);
+  assert.match(figure, /\u001b\[38;2;215;95;95m45%/u, 'the percent text is red as well');
+  assert.match(stripVTControlCharacters(figure), /handoff@40%$/u);
+  const row = runStatus(sb, { percent: 35, env: { ...ON40, LITGROK_HUD_LINES: '1' } }).lines[0];
+  assert.match(row, /\u001b\[38;2;215;175;0m35%/u, 'the one-line row follows the same bands');
+  // A narrow row gives up the handoff percent before the context.
+  const narrow = runStatus(sb, { percent: 45, env: { ...ON40, COLUMNS: '30' } }).plain;
+  assert.match(narrow.join('\n'), /ctx 45%/u);
 });
 
 test('the figures line shows cost, branch and worktree when Grok sends them, and drops them first when narrow', (t) => {

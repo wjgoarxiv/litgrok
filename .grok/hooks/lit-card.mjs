@@ -196,7 +196,7 @@ function bottomSegments({ figures, round, glyphs }) {
   const left = [];
   if (percent === null) left.push(segment(`ctx ?${size ? `/${size}` : ''}`, dim));
   else {
-    const band = ROLES[bandOf(percent)];
+    const band = ROLES[bandOf(percent, typeof handoff === 'number' ? handoff : null)];
     left.push(segment(`ctx ${percent}% ${' '.repeat(GAUGE_CELLS)}${size ? ` ${size}` : ''}`, () => (
       `${dim('ctx ')}${fg(`${percent}%`, band, true)} ${gauge(percent, GAUGE_CELLS, band, round)}${dim(size ? ` ${size}` : '')}`)));
   }

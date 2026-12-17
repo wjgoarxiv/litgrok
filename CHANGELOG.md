@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 — 2026-12-17
+
+- With `lit-handoff auto on <N>`, the HUD's ctx percent and gauge now follow your handoff percent: yellow from N-10 and red from N, on the card, the one-line row and the light-background figures line. With automatic handoff off, the 70% and 90% bands stay as before. The `⚠ ctx` warning text and the handoff badge are unchanged.
+- On a narrow row the handoff badge still gives way before ctx, so the context readout is the last thing to go.
+
 ## 1.1.0 — 2026-12-16
 
 LitGrok 1.1.0 lets a plan run finish with nobody at the keyboard, hands the model the key steps of the skills a `lit` prompt needs, and adds the commands and card details that go with them. A prompt without `lit` stays an ordinary Grok Build turn.
