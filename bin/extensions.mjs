@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { ensureDirectory, writeAtomic } from './ground-rule.mjs';
 
 // `litgrok extensions` manages the ten LitFamily extensions through Grok Build's own plugin store. Each extension
 // is a one-skill plugin folder, `variants/litgrok/<id>/`, of the wjgoarxiv-skills shelf. LitGrok writes no receipt
@@ -37,7 +38,7 @@ export const EXTENSIONS_USAGE = [
   '       litgrok extensions prune-versions [--yes] [--dry-run]',
   `Extensions: ${EXTENSION_IDS.join(', ')}`,
   `Families: ${Object.keys(FAMILIES).join(', ')}`,
-  'Every verb that changes something prints its plan and changes nothing until you add --yes.',
+  'Every verb that changes something prints its plan first. In a terminal install, update and remove then ask `[y/N]` (Enter is No); with --yes they do it, and with --dry-run, in CI or without a terminal they stop after the plan.',
   '',
 ].join('\n');
 
@@ -328,8 +329,9 @@ function copiesWord(count) {
   return count === 1 ? '1 copy' : `${count} copies`;
 }
 
-function previewBanner(stdout) {
-  stdout.write('DRY RUN — nothing changed. Add --yes to do this:\n');
+// In a terminal the plan is followed by a question, so it is a plan; anywhere else it is a dry run.
+function previewBanner(stdout, context = null) {
+  stdout.write(context?.asking ? 'Plan (nothing has changed yet):\n' : 'DRY RUN — nothing changed. Add --yes to do this:\n');
 }
 
 // install and update share one plan: an extension whose single store copy matches its source folder is current;
@@ -412,7 +414,9 @@ function runInstallOrUpdate(options, context) {
   const source = resolveSource(options, context, { refresh: update ? 'pull' : 'fetch' });
   const plans = wanted.map(({ id, copies }) => planReplace(id, copies, source, { sameSource: !update }));
   if (!context.write) {
-    previewBanner(stdout);
+    previewBanner(stdout, context);
+    // A cached shelf may be behind the remote, so an update from it always asks; --yes pulls it before comparing.
+    context.pending = plans.some((plan) => !plan.current) || (update && plans.length > 0 && source.kind === 'cache' && source.ready);
     if (source.note) stdout.write(`${source.note}\n`);
     for (const line of skipped) stdout.write(`${line}\n`);
     for (const plan of plans) {
@@ -459,7 +463,10 @@ function runRemove(options, context) {
     stderr.write('Nothing was removed.\n');
     return 1;
   }
-  if (!context.write) previewBanner(stdout);
+  if (!context.write) {
+    previewBanner(stdout, context);
+    context.pending = plans.some(({ copies }) => copies.length > 0);
+  }
   for (const { id, copies } of plans) {
     if (copies.length === 0) {
       stdout.write(`${id}: not installed\n`);
@@ -783,7 +790,75 @@ export function competingSummary({ env, cwd }) {
   }
 }
 
-export async function runExtensions(args, { env, cwd, stdout, stderr, now }) {
+// A terminal in which a person can answer: both ends are a TTY, stdin can be listened to, and CI is not set.
+export function interactiveTerminal({ env, stdin, stdout }) {
+  return Boolean(stdin?.isTTY && stdout?.isTTY && typeof stdin.on === 'function') && !Object.hasOwn(env, 'CI');
+}
+
+// One typed line. Only y or yes is a Yes; Enter, anything else and a closed input are No.
+export function askYesNo(stdin, stdout, question) {
+  stdout.write(`${question} [y/N] `);
+  return new Promise((done) => {
+    let line = '';
+    const finish = (answer) => {
+      stdin.off('data', onData);
+      stdin.off('end', onEnd);
+      stdin.off('close', onEnd);
+      // A terminal left flowing would keep the process alive after the answer.
+      if (typeof stdin.pause === 'function') stdin.pause();
+      done(answer);
+    };
+    const onData = (chunk) => {
+      line += String(chunk);
+      if (line.includes('\n')) finish(/^\s*y(es)?\s*$/iu.test(line));
+    };
+    const onEnd = () => finish(false);
+    stdin.on('data', onData);
+    stdin.on('end', onEnd);
+    stdin.on('close', onEnd);
+    if (typeof stdin.resume === 'function') stdin.resume();
+  });
+}
+
+const QUESTIONS = {
+  install: (ids) => ({
+    note: `Installing runs grok plugin install --trust for ${ids.join(', ')}: Grok Build then trusts the extension's code. A same-name skill of yours is never changed or deleted.`,
+    ask: 'Install now?',
+  }),
+  update: (ids) => ({
+    note: `Updating pulls the shelf into LitGrok's cache first, then backs up each store copy, then runs grok plugin uninstall and grok plugin install --trust for ${ids.join(', ')}: Grok Build then trusts the extension's code.`,
+    ask: 'Update now?',
+  }),
+  remove: (ids, backups) => ({
+    note: `Removing runs grok plugin uninstall for ${ids.join(', ')}; each store copy is saved in ${backups} first. Your own skills are not touched.`,
+    ask: 'Remove now?',
+  }),
+};
+
+// The plan, then one question, then the same verb with --yes. Without a terminal, with --yes or --dry-run, or when the
+// plan has nothing to do or stops, this is the plan alone, as before.
+async function runWithQuestion(options, base, { stdin, env }) {
+  const asking = ['install', 'update', 'remove'].includes(options.verb) && !options.yes && !options.dryRun
+    && interactiveTerminal({ env, stdin, stdout: base.stdout });
+  const dispatch = (context) => {
+    if (options.verb === 'remove') return runRemove(options, context);
+    return runInstallOrUpdate(options, context);
+  };
+  if (!asking) return dispatch({ ...base, write: options.yes && !options.dryRun });
+  const preview = { ...base, write: false, asking: true, pending: false };
+  const code = dispatch(preview);
+  if (code !== 0 || !preview.pending) return code;
+  const ids = options.ids.length > 0 ? options.ids : EXTENSION_IDS;
+  const { note, ask } = QUESTIONS[options.verb](ids, base.paths.backups);
+  base.stdout.write(`${note}\n`);
+  if (!await askYesNo(stdin, base.stdout, ask)) {
+    base.stdout.write('Nothing was changed.\n');
+    return 0;
+  }
+  return dispatch({ ...base, write: true });
+}
+
+export async function runExtensions(args, { env, cwd, stdin, stdout, stderr, now, forward = true }) {
   if (args.length > 0 && args.every((argument) => ['--help', '-h', '--no-color'].includes(argument)) && args.some((argument) => argument !== '--no-color')) {
     stdout.write(EXTENSIONS_USAGE);
     return 0;
@@ -801,13 +876,90 @@ export async function runExtensions(args, { env, cwd, stdout, stderr, now }) {
     const context = contextFrom({ env, cwd, stdout, stderr, now }, options.yes && !options.dryRun);
     if (options.verb === 'list') return runList(options, context);
     if (options.verb === 'check') return runCheck(options, context);
-    if (options.verb === 'remove') return runRemove(options, context);
     if (options.verb === 'prune-backups') return runPrune(options, context);
     if (options.verb === 'prune-versions') return runPruneVersions(options, context);
-    return runInstallOrUpdate(options, context);
+    return await runWithQuestion(options, context, { stdin, env });
   } catch (error) {
     if (!(error instanceof ExtensionsError)) throw error;
     stderr.write(`litgrok extensions: ${error.message}\n`);
+    if (forward && ['install', 'update', 'remove'].includes(options.verb)) stderr.write(`Fix the error above, then run it again: litgrok extensions ${[options.verb, ...options.ids].join(' ')} (add --yes to skip the question). It is never reported as done before it is.\n`);
     return 1;
   }
+}
+
+// The end of `litgrok install`: one offer of the whole pack in place of a command list. A No is kept in
+// ~/.grok/litgrok-extensions-offer.json, so the next install and update stay quiet; the product's own --yes is not
+// consent, and a run without a terminal only prints one line (litgrok.mjs).
+const OFFER_FILE = 'litgrok-extensions-offer.json';
+const OFFER_SCHEMA = 'litgrok.extensions-offer/v1';
+const offerPath = (home) => join(home, '.grok', OFFER_FILE);
+
+function offerDeclined(home) {
+  try {
+    const path = offerPath(home);
+    if (!lstatSync(path).isFile()) return false;
+    const saved = JSON.parse(readFileSync(path, 'utf8'));
+    return saved?.schema === OFFER_SCHEMA && saved.answer === 'no';
+  } catch {
+    return false;
+  }
+}
+
+function installedNames(home) {
+  try {
+    const registry = JSON.parse(readFileSync(join(home, '.grok', 'installed-plugins', 'registry.json'), 'utf8'));
+    return new Set(Object.values(registry?.repos ?? {}).flatMap((repo) => Object.keys(repo?.plugins ?? {})));
+  } catch {
+    return new Set();
+  }
+}
+
+// What the offer would add, from files only (an install never starts Grok Build): the extensions Grok's registry does
+// not list and that no same-name skill of the user's shadows. A shadowing skill is named and left alone.
+export function extensionPack({ cwd, home }) {
+  const installed = installedNames(home);
+  const shadowed = EXTENSION_IDS.flatMap((id) => competingCopies(id, { cwd, home }).map(({ path }) => ({ id, path })));
+  const skip = new Set(shadowed.map(({ id }) => id));
+  return {
+    missing: EXTENSION_IDS.filter((id) => !installed.has(id) && !skip.has(id)),
+    shadowed,
+    allInstalled: EXTENSION_IDS.every((id) => installed.has(id)),
+    declined: offerDeclined(home),
+  };
+}
+
+function packQuestion({ missing, shadowed }) {
+  const count = missing.length === EXTENSION_IDS.length ? `the ${missing.length}` : `${missing.length} of the ${EXTENSION_IDS.length}`;
+  const left = shadowed.length > 0 ? ` Left alone, because a skill of yours has the same name: ${[...new Set(shadowed.map(({ path }) => path))].join(', ')}.` : '';
+  return `Install ${count} LitFamily extensions now (${missing.join(', ')})? They come from ${SHELF_URL}, and each installs with grok plugin install --trust, so Grok Build trusts their code. A same-name skill of yours is never changed or deleted.${left}`;
+}
+
+export const PACK_LATER_LINE = 'Skipped. Add them any time with: litgrok extensions install --all';
+
+/** Asks once and acts on the answer. Resolves to 'installed', 'failed', 'declined' or 'stopped'; never throws. */
+export async function offerPack({ pack, env, cwd, home, stdin, stdout, stderr, cards = null }) {
+  const question = packQuestion(pack);
+  let yes;
+  try {
+    yes = cards
+      ? await cards.confirm({ tag: 'LIT', title: 'LitFamily extensions', note: question, initial: false, yesText: 'install', noText: 'skip' })
+      : await askYesNo(stdin, stdout, question);
+  } catch {
+    return 'stopped';
+  }
+  if (yes) {
+    stdout.write(`Installing ${pack.missing.length} extension${pack.missing.length === 1 ? '' : 's'}; the shelf is fetched first.\n`);
+    const code = await runExtensions(['install', ...pack.missing, '--yes'], { env, cwd, stdout, stderr, forward: false });
+    if (code === 0) return 'installed';
+    stderr.write('The extensions were not installed completely; the error is above. Fix it, then run: litgrok extensions install --all --yes\n');
+    return 'failed';
+  }
+  try {
+    ensureDirectory(join(home, '.grok'));
+    writeAtomic(offerPath(home), `${JSON.stringify({ schema: OFFER_SCHEMA, answer: 'no' }, null, 2)}\n`);
+  } catch (error) {
+    stderr.write(`LitGrok could not remember the answer (${error instanceof Error ? error.message : String(error)}), so the next install asks again.\n`);
+  }
+  stdout.write(`${PACK_LATER_LINE}\n`);
+  return 'declined';
 }

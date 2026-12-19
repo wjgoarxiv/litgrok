@@ -17,9 +17,11 @@ const FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/rule-diet-baseline.j
 const RULE = readFileSync(new URL(`../${FIXTURE.file}`, import.meta.url), 'utf8');
 const SENTENCES_SHA256 = 'e5a2e5e97b38fd89649970320f91684405f993c464515ab41b27655e06e9a56d';
 // Parity row 7 (R04, R05) maps the three sentences of the fixed skill catalog to the hook's suggestion line: a prompt
-// without `lit` that matches no rule gets nothing, and only a matched extra is offered.
-const MAPPED_SHA256 = '497f2e06000edcc8a3366dd306967fa9f7e24f1ee14a747944d9a19b5919d570';
-const MOVED_SHA256 = '064429b8a72778c4e278d5011e9a2b69e67a728c2161f76e83cac0c3f8b77a31';
+// without `lit` that matches no rule gets nothing, and only a matched extra is offered. It also maps the baseline
+// sentence that wrote an install line for a moved skill that is not listed to the one y/N question that replaced it
+// (extensions install from one y/N answer, 2026-12-19); its clauses live in lit-route.md.
+const MAPPED_SHA256 = '7e12357d740f255ebb5ecf38871956612b07b24f77f0560bd71be5f83f4b44b6';
+const MOVED_SHA256 = 'd2d1922b3b6cd2ebde40ca0b136fd0ca02039ddadc7a28254a67475a1d316c3c';
 
 const sha256 = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const flat = (text) => text.replace(/\s+/gu, ' ');

@@ -429,14 +429,14 @@ test('D-O the suggestion rules keep recall at 0.85 or more and near-miss false p
   assert.deepEqual(offered('lit-plan draw a flowchart of the login steps'), []);
 });
 
-test('a planned skill whose extension is not installed gets its install line and a skip, never a load order', (t) => {
+test('a planned skill whose extension is not installed gets one yes/no install question and a skip on no, never a load order', (t) => {
   const fx = project(t);
   prompt(fx, PROMPT);
   const note = pre(fx).json.hookSpecificOutput.additionalContext;
-  assert.match(note, /Not installed here: .*lit-pptx.*install line.*SKIP <id>: not installed/u);
+  assert.match(note, /Not installed here: lit-scientific-visualization, lit-pptx\. Ask the user one yes\/no question \(default No, their language\): yes runs `litgrok extensions install lit-scientific-visualization lit-pptx --yes`.*grok plugin install --trust, so Grok Build trusts the extension's code\. On an explicit yes run it yourself.*on no write `SKIP <id>: not installed` and do not ask again this session/u);
   post(fx, join(SKILLS, 'litwork', 'SKILL.md'));
   const reason = stop(fx).json.reason;
-  assert.match(reason, /lit-pptx \(not installed here: give the user the install line from its note and write `SKIP lit-pptx: not installed`\)/u);
+  assert.match(reason, /lit-pptx \(not installed here: ask the user the one yes\/no install question, then load it from its installed path or write `SKIP lit-pptx: not installed`\)/u);
   assert.doesNotMatch(reason, /from its installed extension/u);
 
   const installed = project(t);

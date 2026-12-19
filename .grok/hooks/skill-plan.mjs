@@ -264,7 +264,7 @@ export function installedExtensions(home = process.env.HOME || homedir()) {
 }
 
 // Without `lit` the user asked for no skill, so only a skill loadable now is offered: a moved skill only when its
-// extension is installed, never with an install line.
+// extension is installed, never with an install question.
 function loadableNow(suggest) {
   if (!suggest.some(({ moved }) => moved)) return suggest;
   const installed = installedExtensions();
@@ -791,7 +791,7 @@ export function takeSkillPlanLine({ ledgerFile, sessionId }) {
       `LitGrok skill plan for this turn (the project rule's Skill plans section): ${planLine(plan)}.`,
       'Load each planned skill when its part starts, or write one line `SKIP <id>: <reason>`.',
       moved.length > 0 ? `Moved skills count only as ${moved.join(', ')} from the installed extension, never the same-name note in .grok/skills/.` : '',
-      absent.length > 0 ? `Not installed here: ${absent.join(', ')}. Give the user the install line from its note in .grok/skills/ and write \`SKIP <id>: not installed\`.` : '',
+      absent.length > 0 ? `Not installed here: ${absent.join(', ')}. Ask the user one yes/no question (default No, their language): yes runs \`litgrok extensions install ${absent.join(' ')} --yes\`, which fetches wjgoarxiv-skills and runs grok plugin install --trust, so Grok Build trusts the extension's code. On an explicit yes run it yourself and read the installed SKILL.md (path from \`grok plugin list --json\`); on no write \`SKIP <id>: not installed\` and do not ask again this session.` : '',
       plan.cuts.length > 0 ? `Cut: ${plan.cuts.map(({ id, reason }) => `${id} (${reason})`).join(', ')}.` : '',
     ].filter(Boolean).join(' '));
     const decide = Array.isArray(plan.decide) ? plan.decide : [];
@@ -909,7 +909,7 @@ export function skillPlanTurnEnd({ ledgerFile, sessionId, event, records = [] })
   writePlan(ledgerFile, { ...plan, checked: true });
   if (missing.length === 0) return { block: false };
   const installed = installedExtensions();
-  const names = missing.map(({ id, moved }) => (moved && !installed.has(id) ? `${id} (not installed here: give the user the install line from its note and write \`SKIP ${id}: not installed\`)` : moved ? `${id} (as \`${id}:${id}\` from its installed extension, never the same-name note in .grok/skills/)` : id));
+  const names = missing.map(({ id, moved }) => (moved && !installed.has(id) ? `${id} (not installed here: ask the user the one yes/no install question, then load it from its installed path or write \`SKIP ${id}: not installed\`)` : moved ? `${id} (as \`${id}:${id}\` from its installed extension, never the same-name note in .grok/skills/)` : id));
   return {
     block: true,
     missing: missing.map(({ id }) => id),

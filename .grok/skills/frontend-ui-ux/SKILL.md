@@ -29,15 +29,20 @@ limitations_channel: reply
 ## What to do
 
 1. Look at the skills this session lists. A plugin's skill keeps its own name, and Grok Build shows it as `frontend-ui-ux:frontend-ui-ux` (plugin `frontend-ui-ux`, skill `frontend-ui-ux`) while this note has the same name. If a `frontend-ui-ux` skill from the `frontend-ui-ux` plugin is listed, load that one and follow it for the whole request; this note adds nothing to it.
-2. Inside litwork, start-work or another lit workflow that is changing a web interface, keep going without this skill: build what the plan asks with the repository's own conventions, check the rendered page with whatever capture the session has, record in the working note that frontend-ui-ux and its interface probe are not installed, and name the install line once at the end. Never report the missing probe as passed.
-3. Otherwise, for a direct request, reply in the user's language with three things and stop, writing no file:
+2. Inside litwork, start-work or another lit workflow that is changing a web interface, keep going without this skill: build what the plan asks with the repository's own conventions, check the rendered page with whatever capture the session has, record in the working note that frontend-ui-ux and its interface probe are not installed, and offer the install once at the end as the yes/no question of step 3 (default No). Never report the missing probe as passed.
+3. Otherwise, for a direct request, write no file and make no stand-in. Ask one yes/no question, default No, in the user's language (the host's question tool if this session has one, else typed). It says:
    - one sentence on what frontend-ui-ux makes: a working web or app interface built from one locked house style, layout family and design kit, inspected with its interface probe across the responsive matrix (or a read-only review of one);
    - that it is now a LitFamily extension, kept in the wjgoarxiv-skills repository in the folder shown above, and installs beside LitGrok;
-   - the check and install lines from Install below, in a code block, and that a new session (or `r` in the Plugins tab) picks the plugin up, after which the user asks again.
+   - that yes runs `litgrok extensions install frontend-ui-ux --yes`: it fetches the shelf from GitHub and runs `grok plugin install --trust`, so Grok Build trusts the extension's code (Grok Build's own permission prompt for the command still applies), and a same-name skill of the user's is never deleted.
+   Then:
+   - On an explicit yes, run that command yourself (`npx @litfamily/litgrok extensions install frontend-ui-ux --yes` when `litgrok` is not on PATH); never hand the user the line to type. If it stops at a same-name skill of the user's, say so and ask once more before adding `--allow-shadow` (it installs beside theirs, which keeps the bare name and is never moved or deleted). If it fails, show its real error and one way forward (`litgrok extensions check`), and never say it installed.
+   - Once installed, carry on in this session: take the `path` of the `frontend-ui-ux` entry from `grok plugin list --json`, read `<path>/SKILL.md`, and follow it for the whole request (use that folder wherever it names a plugin-root variable). If the session cannot load it, say in one line that a new session (or `r` in the Plugins tab) is needed, and ask the request again then.
+   - On no or no clear answer, install nothing, do not ask again this session, and say in one line that frontend-ui-ux is not installed.
+   - A request that needs several extensions gets one question for all and one command, for example `litgrok extensions install lit-pptx lit-docx --yes`.
 
 ## Install
 
-`litgrok extensions install frontend-ui-ux` does these steps for you: it fetches the shelf, runs both checks, stops at a personal copy and changes nothing until you add `--yes`; `litgrok extensions update` and `remove frontend-ui-ux` do the rest. By hand:
+`litgrok extensions install frontend-ui-ux` does these steps for you: it fetches the shelf, runs both checks, stops at a personal copy and shows its plan; in a terminal it then asks `Install now? [y/N]`, and with `--yes` it goes ahead without asking; `litgrok extensions update` and `remove frontend-ui-ux` do the rest. By hand:
 
 wjgoarxiv-skills is public at https://github.com/wjgoarxiv/wjgoarxiv-skills. Clone it once. Then, from the project root, run the two read-only checks and install this one skill from its folder in your clone:
 
@@ -58,6 +63,7 @@ Why a plugin: the LitGrok installer owns `.grok/skills/frontend-ui-ux/` and `~/.
 
 ## Hard stops
 
+- Never install without an explicit yes in this conversation, and never add `--allow-shadow` without asking.
 - Never copy the moved skill folder over this note in `.grok/skills/frontend-ui-ux/` or `~/.grok/skills/frontend-ui-ux/`. The LitGrok installer owns that folder and refuses its next update when a file in it changed.
 - Never write a machine path into the install line; keep the placeholder until the user fills it in.
 - Never report an interface as made, checked or passed from this note.

@@ -137,7 +137,7 @@ function readUtf8(path) {
   }
 }
 
-function writeAtomic(path, text) {
+export function writeAtomic(path, text) {
   let mode = null;
   try {
     const stat = lstatSync(path);
@@ -174,7 +174,7 @@ function requireRealDirectory(path, { create }) {
   }
 }
 
-function ensureDirectory(path) {
+export function ensureDirectory(path) {
   if (requireRealDirectory(path, { create: true }) === 'missing') {
     requireRealDirectory(dirname(path), { create: false });
     mkdirSync(path);

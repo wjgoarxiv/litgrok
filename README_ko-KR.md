@@ -141,7 +141,7 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
 | `--round` | 아이콘 글꼴이 없을 때 상태 행의 둥근 끝을 위한 작은 글꼴을 추가함 | 상태 행의 끝이 네모일 때 |
 | `--user` | `~/.grok/`에 설치해 어느 프로젝트에서나 스킬과 규칙이 있게 함 | 모든 프로젝트에서 쓰고 싶을 때 |
 | `--user`에 붙인 `--status-line` | LIT 상태 행을 켬 | Grok은 상태 행을 사용자 설정에서만 읽음 |
-| `@latest` 자리의 `--package @litfamily/litgrok@1.1.2` | 이 릴리스로 고정 | 팀 전체가 같은 파일을 쓰게 하고 싶을 때 |
+| `@latest` 자리의 `--package @litfamily/litgrok@1.1.3` | 이 릴리스로 고정 | 팀 전체가 같은 파일을 쓰게 하고 싶을 때 |
 
 <details>
 <summary>같은 패키지를 두는 곳: 이 프로젝트, 사용자 계정, Grok Bot</summary>
@@ -679,13 +679,14 @@ LitGrok 옆에 설치하면 LitFamily를 온전히 다 쓸 수 있고, 나머지
 
 `litgrok install`은 지금도 스킬 폴더 43개를 복사합니다. 33개는 코어 스킬이고, 열 개는 확장의 예전 이름으로 남겨 둔 짧은
 안내입니다. 슬래시 이름이나 `lit`으로 시작하는 요청, 그 스킬을 미리 불러오는 에이전트가 확장을 찾으면 이 안내가 받아서
-설치 한 줄을 알려 줍니다. 어떤 스킬이 어디에 있는지, `litgrok extensions install`이 확장 하나를 다시 들이는 네 단계가
+예/아니오 질문 하나를 하고, 예라고 하면 직접 설치합니다. 설치 명령을 손으로 칠 필요가 없습니다. 어떤 스킬이 어디에 있는지, `litgrok extensions install`이 확장 하나를 다시 들이는 네 단계가
 무엇인지 그림으로 정리했습니다.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.ko.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.ko.light.png" width="960" alt="LitGrok의 코어와 확장을 그린 도식. litgrok install은 .grok/skills에 스킬 폴더 43개를 복사한다. 왼쪽은 이것만으로 완결되는 코어 33개를 다섯 묶음으로 보여 준다. 계획·구현·리뷰: litwork, lit-plan, start-work, review-work, deep-interview, lit-brainstorm, lit-crucible, litgoal, lit-team, ultra-brainstorm. 리서치: litresearch, autoresearch, autoconference, lit-hijack, browser-drive, lit-comprehend. 코드: lit-code, lit-commit, debugging, refactor, structural-search, lsp, lsp-setup, comment-checker, lit-burnoff, lit-burnoff-file, lit-init, rules. 이어서 일하기: lit-handoff, lit-adhd, wikify. 문장과 호스트: lit-humanizer, litgrok. 가운데는 같은 이름의 안내 10개로, 각각 화살표로 wjgoarxiv-skills의 variants/litgrok/ 폴더를 가리킨다: lit-pptx, lit-docx, lit-diagram-drawer, lit-schematic, lit-scientific-visualization, frontend-ui-ux, visual-qa, lit-typographic-motion, readme-studio, lit-xlsx. 아래는 litgrok extensions install skill --yes가 확장 하나를 다시 들이는 네 단계다. 1, 확인: grok plugin list --json과 스킬 폴더 8곳을 보고, 개인 사본이 있으면 멈춘다. 2, 옮겨 두기: 저장소의 사본을 통째로 ~/.grok/extension-backups의 날짜 폴더에 둔다. 3, 복사: grok plugin uninstall 다음 grok plugin install folder --trust. 4, 설치 기록: Grok Build의 registry.json을 grok plugin list --json으로 읽으며, 소스와 저장소 경로와 시각이 남는다. 덧붙인 카드: 다른 동사는 litgrok extensions list, check, update, remove, prune-backups이고, 손으로 할 때는 각 안내에 git clone과 설치 줄이 그대로 있다." /></picture></p>
 
 Grok Build용 확장은 스킬마다 `variants/litgrok/` 아래 자기 폴더가 있고, 그 폴더 하나가 필요한 파일을 모두 담은 스킬
-하나짜리 플러그인입니다. 프로젝트 루트에서 실행하세요. 첫 줄은 계획만 보여 주고, `--yes`를 붙이면 실제로 합니다.
+하나짜리 플러그인입니다. 프로젝트 루트에서 실행하세요. 터미널에서는 계획을 보여 주고 `Install now? [y/N]`을 묻습니다(Enter는 아니오). `y`
+하나로 설치가 끝납니다. `--yes`는 질문을 건너뛰고, `--dry-run`, CI, 파이프에서는 계획만 보여 주고 멈춥니다.
 
 ```bash
 litgrok extensions install lit-pptx
@@ -706,7 +707,9 @@ wjgoarxiv-skills clone>"`으로 그 클론을 씁니다. 그다음 아래 손 �
 
 </details>
 
-다른 동사도 같은 방식으로, 먼저 보여 주고 `--yes`가 있을 때만 실행합니다.
+`update`와 `remove`도 같은 방식으로 `Update now? [y/N]`, `Remove now? [y/N]`을 묻습니다. 설치하는 질문에는 `--trust`가
+들어 있다고 분명히 적습니다. Grok Build가 확장의 코드를 신뢰하게 되기 때문입니다. `prune-backups`는 `--yes`가 있을 때만
+지웁니다.
 
 | 동사 | 하는 일 |
 | --- | --- |
@@ -718,6 +721,12 @@ wjgoarxiv-skills clone>"`으로 그 클론을 씁니다. 그다음 아래 손 �
 
 여러 개를 한 번에 고르려면 `--family decks|documents|figures|design|video-covers`나 `--all`을 씁니다. `litgrok doctor`는
 확인 결과를 한 줄로 요약해 줍니다.
+
+터미널에서 `litgrok install`과 `litgrok update`가 끝나면 아직 없는 확장 전체를 `[y/N]` 하나로 권합니다. 같은 이름의 내 스킬은
+건드리지 않고 이름만 알려 줍니다. Enter는 아니오이고, 아니오는 `~/.grok/litgrok-extensions-offer.json`에 기억해 다음
+업데이트에서 다시 묻지 않습니다. LitGrok 자체의 `--yes`는 확장 설치에 대한 동의가 아닙니다. 터미널이 없으면 한 줄만
+출력하고 묻지 않습니다. Grok Build 세션에서 없는 확장을 요청하면 같은 질문을 한 번 하고, 예라고 하면
+`litgrok extensions install <skill> --yes`를 대신 실행합니다.
 
 영상과 README 커버는 확장 가운데 두 가지가 만듭니다. `lit-typographic-motion`(연출안을 먼저 쓰고 QA 검사를 거친 짧은
 영상, 또는 소리 없는 README 커버 루프)과 `readme-studio`입니다. `litgrok motion-runtime` 명령은 스킬과 함께 빠졌고,

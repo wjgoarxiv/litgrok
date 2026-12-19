@@ -78,7 +78,7 @@ async function olderInstall(context, { bodyText = 'an old deck reference\n', rec
   return { grok, manifestPath, body: join(grok, body) };
 }
 
-test('install output names the extension shelf, the clone line and the plugin line, in under a dozen lines', async (t) => {
+test('install output names the extension shelf and one command, no command list, in under a dozen lines', async (t) => {
   const context = sandbox(t);
   const result = await install(['install', '--project', '--yes'], context);
   assert.equal(result.code, 0, result.stderr);
@@ -89,14 +89,9 @@ test('install output names the extension shelf, the clone line and the plugin li
   assert.match(block, /LitFamily extensions/u);
   assert.match(block, /decks, documents, spreadsheets, figures, design and video covers/u);
   assert.ok(block.includes(SHELF), 'names the shelf');
-  assert.ok(block.includes(CLONE_LINE), 'gives the clone line');
-  assert.ok(block.includes(PLUGIN_LINE), 'gives the plugin line the notes print');
-  assert.ok(block.includes('litgrok extensions install <skill> --yes'), 'gives the install verb');
-  assert.match(block, /checks for other copies first/u, 'says the verb checks first');
-  assert.match(block, /litgrok extensions list, update, remove and check/u, 'names the other verbs');
-  assert.match(block, /each skill's note/u, 'points at the manual route in each note');
+  assert.ok(block.includes('Add them any time: litgrok extensions install --all'), 'one line, no command list');
+  assert.ok(!block.includes(CLONE_LINE) && !block.includes(PLUGIN_LINE), 'the manual lines stay in the notes and docs, not first in the card');
   assert.doesNotMatch(block, /same-name cop/u, 'a clean home has no finding line');
-  assert.match(block, /full LitFamily experience/u);
   for (const id of ['lit-pptx', 'lit-docx', 'lit-xlsx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion']) {
     assert.ok(block.includes(id), `names ${id}`);
   }

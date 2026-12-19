@@ -11,7 +11,7 @@ remove the packaged `.grok` tree only at documented project or user paths. One a
 font files `SymbolsNerdFontMono-Regular.ttf` and `SymbolsNerdFontMono-LICENSE.txt` in the user's font folder and their
 manifest at `~/.grok/litgrok-icon-font.json`, and `~/.grok/litgrok-hud.json` keeps that run's time and the `--glyphs` choice, and the colour depth (`truecolor` or `256`) that `install --user --status-line` positively observed in a real terminal (never from silence, SSH or tmux). The `litgrok auto-handoff`
 command is the one other writer: it saves `.grok/litgrok/auto-handoff.json` in the project on the
-user's request (so does `litgrok start-work autonomy <mode>` with `~/.grok/litgrok-autonomy.json`), and the opt-in status-line command keeps a per-session context record in the
+user's request (so does `litgrok start-work autonomy <mode>` with `~/.grok/litgrok-autonomy.json`), the one answer `litgrok install` remembers about the extension pack is `~/.grok/litgrok-extensions-offer.json`, and the opt-in status-line command keeps a per-session context record in the
 temporary HUD state root. The package-owned hooks keep four more kinds of project state under
 `.grok/litgrok/`: the session ledger, a handoff packet per session written by `PreCompact` and reloaded
 once by `PreToolUse` (`handoff/`, off with `LITGROK_COMPACT_HANDOFF=0`), `notices.jsonl`, a hash and
@@ -122,6 +122,18 @@ skill needs `npm run sync:lock -- --accept-new <id>`, a removed one
 example into a stub) needs its floor edited by hand in the same commit. Only
 Git-tracked files are measured, so `git add` a new skill before syncing; the
 sync also refuses a pack that would ship an untracked file.
+
+## Extensions install from one y/N answer
+
+Wherever LitGrok proposes an extension, the user answers y/N and LitGrok does the rest; nobody types an install command.
+The agent part lives in the ten same-name notes, the skill-plan hint and `lit-route.md`, because Grok Build discards the
+stdout of an allowing `UserPromptSubmit` hook: one question in the user's language (default No), `litgrok extensions
+install <id> --yes` run by the agent on an explicit yes, then the installed `SKILL.md` read from the `path` in
+`grok plugin list --json`. Every question says LitGrok installs with `--trust`. The terminal part is `litgrok extensions
+install|update|remove` asking `[y/N]` in a terminal without `--yes`, and the one offer of the pack at the end of
+`litgrok install` (a No is kept in `~/.grok/litgrok-extensions-offer.json`; LitGrok's own `--yes` is no consent). Never
+delete or move a same-name skill of the user's, and never add `--allow-shadow` without asking. The manual lines stay in the
+notes and docs as the fallback.
 
 ## State and cleanup
 

@@ -60,9 +60,9 @@ test('planning and read-only primaries plan alone, and the read-only skills neve
   for (const id of list.slice(2)) assert.match(readFileSync(join(root, '.grok', 'skills', id, 'SKILL.md'), 'utf8'), /^goal: never$/mu, id);
 });
 
-test('an extension skill is offered only when listed, otherwise with its real install line', () => {
+test('an extension skill is offered only when listed, otherwise as one yes/no install question with the real command', () => {
   const text = section();
-  assert.match(text, /When this session does not list it, write `<id> \(not installed: litgrok extensions install <id> --yes\)` once and `SKIP <id>: not installed`/u);
+  assert.match(text, /When this session does not list it, ask the user one yes\/no question in their language \(default No;[^)]*\): a yes runs `litgrok extensions install <id> --yes`.*`grok plugin install --trust`, so Grok Build trusts the extension's code.*On an explicit yes run it yourself \(never hand over the line\).*On no or an unclear answer write `SKIP <id>: not installed` and do not ask again this session/u);
   assert.match(String(EXTENSIONS_USAGE), /litgrok extensions install <id\.\.\.>[^\n]*\[--yes\]/u, 'the install line matches the real command');
 });
 

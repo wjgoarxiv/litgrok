@@ -29,6 +29,8 @@ const MOVED = {
 const PRODUCT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const SKILLS = join(PRODUCT_ROOT, '.grok', 'skills');
 const PLACEHOLDER = '<path to your wjgoarxiv-skills clone>';
+// A note loads only when its skill is invoked. 6,000 held the three-part reply; 7,500 holds the one-question install flow.
+const NOTE_CAP = 7500;
 const note = (id) => readFileSync(join(SKILLS, id, 'SKILL.md'), 'utf8');
 const tracked = (prefix) => spawnSync('git', ['-C', PRODUCT_ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', prefix], { encoding: 'utf8' })
   .stdout.split('\n').filter(Boolean);
@@ -38,7 +40,7 @@ test('each moved skill is a same-name note, SKILL.md alone', () => {
   for (const id of Object.keys(MOVED)) {
     assert.deepEqual(tracked(`.grok/skills/${id}`), [`.grok/skills/${id}/SKILL.md`], `${id} keeps no body file`);
     const bytes = statSync(join(SKILLS, id, 'SKILL.md')).size;
-    assert.ok(bytes < 6000, `${id} note is ${bytes} bytes`);
+    assert.ok(bytes < NOTE_CAP, `${id} note is ${bytes} bytes`);
   }
 });
 
@@ -174,7 +176,7 @@ test('each note checks before it installs, and gives the update, move-aside and 
     assert.ok(install.includes(moveAsideLine), `${id} moves a personal copy aside whole`);
     assert.doesNotMatch(install, /\brm -r|\brm -f|\brm -rf/u, `${id} deletes nothing`);
     assert.match(text, new RegExp(`\\ndescription: "Moved: ${id} `, 'u'), `${id}'s own description is what the check skips`);
-    assert.ok(statSync(join(SKILLS, id, 'SKILL.md')).size < 6000, `${id} note stays short`);
+    assert.ok(statSync(join(SKILLS, id, 'SKILL.md')).size < NOTE_CAP, `${id} note stays short`);
   }
 });
 
@@ -185,7 +187,7 @@ test('each note names the litgrok extensions verbs before the manual lines', () 
     const verb = install.indexOf(`\`litgrok extensions install ${id}\``);
     assert.ok(verb !== -1, `${id} names its install verb`);
     assert.ok(verb < install.indexOf('```bash'), `${id} names the verb before the manual lines`);
-    assert.match(install, /changes nothing until you add `--yes`/u, `${id} says the verb previews first`);
+    assert.match(install, /shows its plan; in a terminal it then asks `Install now\? \[y\/N\]`, and with `--yes` it goes ahead without asking/u, `${id} says the verb shows its plan, then asks`);
     assert.ok(install.includes('`litgrok extensions update`') && install.includes(`\`remove ${id}\``), `${id} names update and remove`);
   }
 });
@@ -226,5 +228,29 @@ test('the check and move-aside lines do what the note says in bash and zsh', (t)
       assert.ok(saved.every((folder) => !folder.includes(`${join('skills', '')}`)), `${shell} ${id}: no backup sits under a skills folder`);
       assert.deepEqual(sh(personalLine(id)).stdout.trim(), '', `${shell} ${id}: the check is clean afterwards`);
     }
+  }
+});
+
+// The agent part of "extensions install from one y/N answer": a missing extension is one question, an explicit yes runs
+// the product's own install, and the request goes on from the installed SKILL.md. The manual lines stay as the fallback.
+test('each note asks one y/N question, runs the install itself on a yes, and carries on from the installed SKILL.md', () => {
+  for (const id of Object.keys(MOVED)) {
+    const text = note(id);
+    const what = text.slice(text.indexOf('\n## What to do\n'), text.indexOf('\n## Install\n'));
+    assert.match(what, /write no file and make no stand-in\. Ask one yes\/no question, default No, in the user's language/u, `${id} asks one question`);
+    assert.ok(what.includes(`that yes runs \`litgrok extensions install ${id} --yes\``), `${id} says what a yes runs`);
+    assert.match(what, /runs `grok plugin install --trust`, so Grok Build trusts the extension's code/u, `${id} says --trust plainly`);
+    assert.match(what, /same-name skill of the user's is never deleted/u, `${id} promises not to delete a user skill`);
+    assert.match(what, /host's question tool/u, `${id} uses the host question tool when there is one`);
+    assert.match(what, /On an explicit yes, run that command yourself/u, `${id} runs the install on a yes`);
+    assert.match(what, /never hand the user the line to type/u, `${id} does not hand over the line`);
+    assert.match(what, /ask once more before adding `--allow-shadow`/u, `${id} asks before --allow-shadow`);
+    assert.match(what, /show its real error and one way forward[^\n]*never say it installed/u, `${id} shows a failed install`);
+    assert.match(what, /`grok plugin list --json`, read `<path>\/SKILL\.md`, and follow it for the whole request/u, `${id} carries on from the installed SKILL.md`);
+    assert.match(what, /a new session \(or `r` in the Plugins tab\) is needed/u, `${id} names the reload when it cannot load in-session`);
+    assert.match(what, /On no or no clear answer, install nothing, do not ask again this session/u, `${id} handles no`);
+    assert.match(what, /one question for all and one command/u, `${id} asks once for several`);
+    assert.match(text, /Never install without an explicit yes in this conversation/u, `${id} stops at no yes`);
+    assert.doesNotMatch(what, /after which the user asks again|reply in the user's language with three things and stop/u, `${id} no longer ends on a command list`);
   }
 });

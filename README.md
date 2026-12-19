@@ -141,7 +141,7 @@ Its last card should say `LitGrok … is ready` (`Status: Ready` with `--yes`) a
 | `--round` | Adds a small icon font when none is here, for round ends in the status row | The row draws square ends |
 | `--user` | Installs under `~/.grok/`, so the skills and rule are in every project | You want LitGrok everywhere |
 | `--status-line`, added to `--user` | Adds the LIT status row | Grok reads the row only from user settings |
-| `--package @litfamily/litgrok@1.1.2` in place of `@latest` | Pins this release | A team wants everyone on the same files |
+| `--package @litfamily/litgrok@1.1.3` in place of `@latest` | Pins this release | A team wants everyone on the same files |
 
 <details>
 <summary>Where the same package can live: this project, your user account or Grok Bot</summary>
@@ -691,13 +691,14 @@ the full LitFamily experience, and leave out the rest.
 
 `litgrok install` still copies 43 skill folders: the 33 core skills and a short note under each extension's old name.
 A request for one, by its slash name, a bare `lit` prompt or an agent that preloads it, still reaches that note, which
-gives the install line. The picture shows which skills sit where and the four steps `litgrok extensions install` takes
+asks one yes/no question and, on a yes, installs it for you; nobody has to type the install command. The picture shows which skills sit where and the four steps `litgrok extensions install` takes
 to bring one back.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/diagrams/core-extensions.en.dark.png" /><img src="./docs/assets/readme/diagrams/core-extensions.en.light.png" width="960" alt="Diagram titled Core and extensions in LitGrok. litgrok install copies 43 skill folders into .grok/skills. On the left, the core, 33 skills complete on its own, in five groups. Plan, build and review: litwork, lit-plan, start-work, review-work, deep-interview, lit-brainstorm, lit-crucible, litgoal, lit-team, ultra-brainstorm. Research: litresearch, autoresearch, autoconference, lit-hijack, browser-drive, lit-comprehend. Code: lit-code, lit-commit, debugging, refactor, structural-search, lsp, lsp-setup, comment-checker, lit-burnoff, lit-burnoff-file, lit-init, rules. Carrying work over: lit-handoff, lit-adhd, wikify. Prose and the host: lit-humanizer, litgrok. In the middle, ten same-name notes, each pointing with an arrow to its folder under wjgoarxiv-skills variants/litgrok/: lit-pptx, lit-docx, lit-diagram-drawer, lit-schematic, lit-scientific-visualization, frontend-ui-ux, visual-qa, lit-typographic-motion, readme-studio, lit-xlsx. Below, bringing one extension back with litgrok extensions install skill --yes, in four steps: 1, check: grok plugin list --json and the eight skills folders, and a personal copy stops it; 2, move aside: each store copy, whole, into a dated folder under ~/.grok/extension-backups; 3, copy: grok plugin uninstall, then grok plugin install folder --trust; 4, receipt: Grok Build's registry.json, read back by grok plugin list --json, with source, store path and time. Notes: the other verbs are litgrok extensions list, check, update, remove and prune-backups; by hand, each note keeps the git clone and install lines." /></picture></p>
 
 For Grok Build each extension is its own folder under `variants/litgrok/`, a one-skill plugin with everything it reads
-inside it. Run from the project root; the first line only prints the plan, and `--yes` carries it out:
+inside it. Run from the project root. In a terminal the command prints its plan and asks `Install now? [y/N]` (Enter is
+No); the answer `y` does the whole install. `--yes` skips the question, and `--dry-run`, CI or a pipe stop after the plan:
 
 ```bash
 litgrok extensions install lit-pptx
@@ -719,7 +720,8 @@ plugin list is the receipt: LitGrok writes no record of its own.
 
 </details>
 
-The other verbs work the same way, printing first and acting only with `--yes`:
+`update` and `remove` ask `Update now? [y/N]` and `Remove now? [y/N]` the same way; the question names `--trust` wherever
+the extension is installed, because Grok Build then trusts the extension's code. `prune-backups` deletes only with `--yes`:
 
 | Verb | What it does |
 | --- | --- |
@@ -731,6 +733,12 @@ The other verbs work the same way, printing first and acting only with `--yes`:
 
 Pick several at once with `--family decks|documents|figures|design|video-covers` or `--all`. `litgrok doctor` prints a
 one-line summary of the check.
+
+At the end of `litgrok install` and `litgrok update` in a terminal, one `[y/N]` offers every extension you do not have
+yet (a same-name skill of yours is left alone and named). Enter is No, and a No is remembered in
+`~/.grok/litgrok-extensions-offer.json`, so the next update does not ask. LitGrok's own `--yes` is not consent to the
+pack; a run without a terminal prints one line and asks nothing. Inside a Grok Build session, a request for a
+missing extension gets the same question once, and a yes runs `litgrok extensions install <skill> --yes` for you.
 
 Films and README covers come from two of the extensions: `lit-typographic-motion` (a treatment first, then a short film
 checked by a QA gate, or a silent README cover loop) and `readme-studio`. The `litgrok motion-runtime` command left with

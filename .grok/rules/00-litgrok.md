@@ -65,7 +65,7 @@ When a hook rule matched a diagram, data figure, equipment drawing or film reque
 
 A `lit` prompt may need several skills: base `litwork`, plus each section below whose trigger matches, plus a named
 discipline; planning and read-only leads plan alone. With two or more, the first reply line is
-`Skill plan: 1 <lead> (lead) → 2 <id> → 3 <id> …`. Load each planned skill when its part starts, never all up front, or write one line `SKIP <id>: <reason>`. A moved skill counts only as `<id>:<id>` loaded from its installed extension, never the same-name stub in `.grok/skills/`. The hook names the plan on the first tool call; caps, leads and `lit +<alias>` are in `lit-route.md`.
+`Skill plan: 1 <lead> (lead) → 2 <id> → 3 <id> …`. Load each planned skill when its part starts, never all up front, or write one line `SKIP <id>: <reason>`. A moved skill counts only as `<id>:<id>` loaded from its installed extension, never the same-name stub in `.grok/skills/`. A moved skill that is not listed is one y/N question (default No; it installs with `--trust`): on a yes run `litgrok extensions install <id> --yes` yourself, never hand over the line, then use the installed skill (`lit-route.md`). The hook names the plan on the first tool call; caps, leads and `lit +<alias>` are in `lit-route.md`.
 
 - `ultra-brainstorm …` or `lit ultra-brainstorm …` opens `ultra-brainstorm`, whose one launch question comes first.
 - `lit team <goal>` opens `lit-team`: this session orchestrates the team.
@@ -115,7 +115,7 @@ An old skill or agent name typed by the user (`hyperplan`, `init-deep`, `git-mas
 `prometheus-planner`, `boulder-executor`, `oracle-verifier` agents) resolves by the table in `lit-route.md`.
 `review-plan <plan>`, `/review-plan`, `lit plan review` and `lit 계획 리뷰` as a prompt's first words are entries, not old names: load `review-work` in plan review, as `lit review plan` does.
 
-<!-- litfamily:litgrok:start v=1.1.2 pre=0a -->
+<!-- litfamily:litgrok:start v=1.1.3 pre=0a -->
 ## LitGrok ground rules
 
 Grok Build reads this file on every turn. These lines are the working agreement. The sections above still choose the skill.

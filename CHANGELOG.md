@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.3 — 2026-12-19
+
+- Extensions install from one y/N answer. In a Grok Build session, a request for a moved skill that is not installed now gets one yes/no question in your language (default No) instead of a command to copy; on a yes the agent runs `litgrok extensions install <skill> --yes` itself and carries on from the installed skill. The question says LitGrok installs with `--trust`, so Grok Build trusts the extension's code, and a same-name skill of yours is never deleted.
+- In a terminal, `litgrok extensions install`, `update` and `remove` print their plan and ask `Install now? [y/N]` (`Update now?`, `Remove now?`); Enter is No. `--yes`, `--dry-run`, CI and runs without a terminal never wait.
+- At the end of `litgrok install` and `litgrok update` in a terminal, one `[y/N]` offers every extension you do not have yet instead of listing commands. A No (or Enter) is remembered in `~/.grok/litgrok-extensions-offer.json`, so the next update does not ask; LitGrok's own `--yes` is not consent, and a run without a terminal prints one line. A failed install shows the real error and is never reported as installed. The manual lines stay in each note and in the docs.
+- After you update to 1.1.3, Grok Build will ask you to review the hooks again. Run `/hooks-trust` and approve them: the text of the skill-plan hook changed in this release (it now asks the yes/no question for a skill that is not installed), and Grok Build asks for a new review whenever a hook's text changes. Nothing else is needed.
+
 ## 1.1.2 — 2026-12-18
 
 - A `start-work` run no longer treats a tracked script as written by the run when git already held its exact text before the run began, so a worktree checked out during a run no longer blocks its own scripts. An edited or untracked script is still stopped.

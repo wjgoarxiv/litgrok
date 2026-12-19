@@ -12,7 +12,7 @@ import { GLYPH_CHOICES, announcesTruecolor, hasIconFont, hudSettingsPath, readHu
 import { AGENT_COMMAND, AGENT_HINTS, AGENT_POINTER, agentGuide } from './agent-guide.mjs';
 import { applyStoredGround, backupIfSectionAbsent, decideGround, groundReport, ruleSourceForInstall, runGround } from './ground-rule.mjs';
 import { cardTerminal, colorCode, colorDepth, createCards } from './install-cards.mjs';
-import { competingSummary, extensionsDoctorLine, runExtensions } from './extensions.mjs';
+import { competingSummary, extensionPack, extensionsDoctorLine, interactiveTerminal, offerPack, runExtensions } from './extensions.mjs';
 import { ARCHIVE_VARIABLE, ICON_FONT, addIconFont, grokOnPath, hudNote, observeDepth, planIconFont, removableFont, removeHudSettings, removeIconFont, roundEnds, saveDepth, saveGlyphs, statusLineNote, unsafeSettings } from './round-ends.mjs';
 import { installNotifications, installStatusLine, removeNotifications, removeStatusLine, statusLineOn } from './status-line-config.mjs';
 
@@ -1207,16 +1207,17 @@ function oldEngineCaches(env, home, manifest, ownedBefore) {
   });
 }
 
-function extensionLines(caches, competing) {
+// `ask` (a question follows the card) and `quiet` (the person already said No) carry no command; `line` is the one line
+// a run that cannot ask prints; `installed` says there is nothing left to offer.
+function extensionLines(caches, competing, mode = 'line') {
   return [
     "LitGrok's core is complete and works on its own.",
     'Ten skills that make files (decks, documents, spreadsheets, figures, design and video covers) are now',
     `LitFamily extensions, kept on the extension shelf at ${SHELF_URL}:`,
     'lit-pptx, lit-docx, lit-xlsx, lit-scientific-visualization, lit-diagram-drawer, lit-schematic,',
     'frontend-ui-ux, visual-qa, readme-studio and lit-typographic-motion.',
-    'Install the ones you use for the full LitFamily experience: litgrok extensions install <skill> --yes',
-    'It fetches the shelf, checks for other copies first and runs grok plugin install; litgrok extensions list, update, remove and check work the same way.',
-    `By hand, as each skill's note shows: git clone ${SHELF_URL}, then grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/<skill>" --trust`,
+    ...(mode === 'line' ? ['Add them any time: litgrok extensions install --all'] : []),
+    ...(mode === 'installed' ? ['All ten are installed here; litgrok extensions update keeps them current.'] : []),
     ...(competing.length > 0
       ? [`Found ${competing.length === 1 ? 'a same-name copy' : `${competing.length} same-name copies`} of these skills outside the plugin store (${competing[0]}${competing.length > 1 ? ', ...' : ''}); run litgrok extensions check for the fix.`]
       : []),
@@ -1232,11 +1233,11 @@ function commandsApart(line) {
   return first ? [lead, { command: first }, ...(second ? ['then', { command: second }] : [])] : [line];
 }
 
-function extensionsCard(colors, caches, competing = []) {
+function extensionsCard(colors, caches, competing = [], mode = 'line') {
   const titleColor = 'title';
   return [
     `  ${paint('╭─ LITFAMILY EXTENSIONS', titleColor, colors)}`,
-    ...extensionLines(caches, competing).map((line) => `  │ ${line}`),
+    ...extensionLines(caches, competing, mode).map((line) => `  │ ${line}`),
     `  ${paint('╰─', titleColor, colors)}`,
     '',
   ].join('\n');
@@ -1739,6 +1740,7 @@ export async function run(args, context = {}) {
   if (args[0] === 'ground') return runGround(args.slice(1), context);
   if (args[0] === 'extensions') {
     return runExtensions(args.slice(1), {
+      stdin: context.stdin ?? process.stdin,
       env: context.env ?? process.env,
       cwd: context.cwd ?? process.cwd(),
       stdout: context.stdout ?? process.stdout,
@@ -1976,13 +1978,22 @@ export async function run(args, context = {}) {
     // A depth that was recorded or is kept, or a --status-line run that left the default, says which card the user gets.
     const hudLine = options.command === 'install' && options.scope === 'user' && (options.statusLine || readHudSettings({ ...env, HOME: home }).depth)
       ? hudNote({ ...env, HOME: home }, { tty: Boolean(stdout.isTTY) }) : null;
+    // The offer of the extension pack: asked once at the very end of an interactive install or update, never with the
+    // product's own --yes, and never again after a No. Every other run prints one line (extensionLines).
+    const pack = options.command === 'install' && caches ? extensionPack({ cwd, home }) : null;
+    const asking = pack !== null && pack.missing.length > 0 && !pack.declined && host === null && !options.yes
+      && interactiveTerminal({ env, stdin, stdout });
+    const quiet = pack !== null && pack.declined && !options.yes && interactiveTerminal({ env, stdin, stdout });
+    const mode = pack === null ? 'line' : asking ? 'ask' : pack.allInstalled ? 'installed' : quiet ? 'quiet' : 'line';
+    const offer = () => (asking ? offerPack({ pack, env, cwd, home, stdin, stdout, stderr, cards }) : null);
     if (!cards) {
       stdout.write(receiptCard(options, displayRoot, colors, { ...result, host }));
-      if (caches) stdout.write(extensionsCard(colors, caches, competingSummary({ env, cwd })));
+      if (caches) stdout.write(extensionsCard(colors, caches, competingSummary({ env, cwd }), mode));
       if (permissionLine) stdout.write(`${permissionLine}\n`);
       if (statusNote) stdout.write(`${statusNote}\n`);
       if (hudLine) stdout.write(`${hudLine}\n`);
       if (ends) stdout.write(`${ends}\n`);
+      await offer();
       return;
     }
     const ground = options.command === 'install' && options.scope === 'user'
@@ -1997,13 +2008,14 @@ export async function run(args, context = {}) {
       if (ends) cards.line(ends);
       return;
     }
-    const lines = extensionLines(caches, competingSummary({ env, cwd }));
+    const lines = extensionLines(caches, competingSummary({ env, cwd }), mode);
     // The first five lines are one paragraph.
     cards.text([lines.slice(0, 5).join(' '), ...lines.slice(5).flatMap(commandsApart)], 'LitFamily extensions');
     if (permissionLine) cards.line(permissionLine);
     if (statusNote) cards.line(statusNote);
     if (hudLine) cards.line(hudLine);
     cards.line(ends);
+    await offer();
   }
 
   const progress = cards ? new CardProgress(cards, options) : new InstallProgress(stdout, colors);
