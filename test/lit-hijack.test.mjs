@@ -76,8 +76,8 @@ describe("lit-hijack enrollment", () => {
     }
   });
 
-  it("is documented in both guides, both skills pages, both references, both READMEs, the npm READMEs and the changelog", () => {
-    for (const doc of ["docs/guide.md", "docs/guide_ko-KR.md", "docs/skills.md", "docs/skills_ko-KR.md", "docs/reference.md", "docs/reference_ko-KR.md", "README.md", "README_ko-KR.md", "docs/npm/README.md", "docs/npm/README_ko-KR.md", "CHANGELOG.md"]) {
+  it("is documented in both guides, both skills pages, both references, the npm READMEs and the changelog", () => {
+    for (const doc of ["docs/guide.md", "docs/guide_ko-KR.md", "docs/skills.md", "docs/skills_ko-KR.md", "docs/reference.md", "docs/reference_ko-KR.md", "docs/npm/README.md", "docs/npm/README_ko-KR.md", "CHANGELOG.md"]) {
       assert.match(read(doc), /lit-hijack/u, `${doc} must document the skill`);
     }
     assert.ok(existsSync(join(root, "docs", "assets", "skills", "lit-hijack.webp")), "skills page snapshot");

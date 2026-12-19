@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.5 — 2026-12-19
+
+- `lit adhd recap` no longer takes its north star from a plan whose first lines say `Status: dropped` (or superseded, abandoned, cancelled), even when every row of it is ticked.
+- "Running now" names the herdr agents at work in the project, so a next step that waits for another session always has a name. The Korean next step reads right after any plan title.
+- The README is short now: install, first use, the real screens and the extensions, in English and Korean. The details moved to the [guide](https://github.com/wjgoarxiv/litgrok/blob/main/docs/guide.md), which opens with a list of contents. The npm page is up to date with the run that asks nothing, the extensions that install from one answer and the status card's version.
+- Two sessions that start at the same moment in a new project no longer trip over the state folder that both create.
+
 ## 1.1.4 — 2026-12-19
 
 - `lit adhd recap` now draws a journey map. The plans you finished sit on one route in date order, and the route turns dotted at what runs now and ends at the north star. Under it: what runs now, what waits on you (commits not pushed in the worktrees HANDOFF names, parked steps, a start-work run you cancelled, HANDOFF "Ask" items, a session that asked something), the distance to the north star read from the plan's own table, and one next step in a heavy frame, with a footer of what could not be read. A number appears only when a record holds it, and a north-star bar counts as passed only when the plan row it names is ticked; anything else stays unknown.

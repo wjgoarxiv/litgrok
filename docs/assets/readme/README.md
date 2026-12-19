@@ -29,12 +29,12 @@ Readers who prefer reduced motion get `../cover-motion-still.webp`, its still
 frame (SHA-256 `945576d2e0ad3174a9c4b83e967d5698bd2f3705d10637e24badae168ea81c55`).
 The WebP files ship in the package so the npmjs page can load them.
 
-`../showcase/` holds the pictures of the README's "What you can make" section:
-captures of LitGrok's own installer, status line, hooks and `lit adhd` collector,
+`../showcase/` holds the pictures of the README's "What you see" section and the
+guide's "More screens" section: captures of LitGrok's own installer, status line, hooks and `lit adhd` collector,
 and four outputs of the extension pack. They are shown on GitHub only and stay
 outside the npm package.
 
-`diagrams/` holds the three Tokyo Night drawings on the GitHub landing pages
+`diagrams/` holds the three Tokyo Night drawings in the guide pages
 (the install path, the `lit` route, and the core and extensions), each in
 English and Korean with a light and a dark PNG. `schematic/` holds the same
 route drawn as a small process plant: a looping WebP per language and theme,

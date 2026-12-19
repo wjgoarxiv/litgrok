@@ -103,6 +103,6 @@ test('ships at least 30 lenses', () => {
 test('is enrolled in the manifest, the rule, the docs and the host-note list', () => {
   assert.ok(JSON.parse(read(root, '.grok-plugin', 'plugin.json')).skills.includes('./.grok/skills/ultra-brainstorm'));
   assert.match(read(root, '.grok', 'rules', '00-litgrok.md'), /`ultra-brainstorm …` or `lit ultra-brainstorm …` opens `ultra-brainstorm`/u);
-  for (const doc of ['docs/skills.md', 'docs/skills_ko-KR.md', 'README.md', 'README_ko-KR.md', 'CHANGELOG.md']) assert.match(read(root, doc), /ultra-brainstorm/u, doc);
+  for (const doc of ['docs/skills.md', 'docs/skills_ko-KR.md', 'docs/guide.md', 'docs/guide_ko-KR.md', 'CHANGELOG.md']) assert.match(read(root, doc), /ultra-brainstorm/u, doc);
   assert.match(read(root, 'test', 'cursor-plugin.test.mjs'), /'ultra-brainstorm'/u);
 });

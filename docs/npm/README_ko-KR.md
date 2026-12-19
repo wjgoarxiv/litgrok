@@ -1,18 +1,18 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/cover-motion-still.webp" /><source media="(prefers-reduced-motion: no-preference)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/cover-motion.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/cover-motion.webp" width="100%" alt="LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitGrok의 모서리가 둥근 상태 카드가 단계 지도, 작업 게이지, 스킬 줄, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며 일곱 제품 이름 줄에서 LITGROK가 켜지고, 아래에서는 Grok Build 프롬프트에 요청이 입력됩니다." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/cover-motion-still.webp" /><source media="(prefers-reduced-motion: no-preference)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/cover-motion.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/cover-motion.webp" width="100%" alt="LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitGrok의 모서리가 둥근 상태 카드가 단계 지도, 작업 게이지, 스킬 줄, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며 일곱 제품 이름 줄에서 LITGROK가 켜지고, 아래에서는 Grok Build 프롬프트에 요청이 입력됩니다." /></picture></p>
 
 <h1 align="center">LitGrok</h1>
 <p align="center"><strong>Keep the work lit.</strong></p>
 
 LitGrok은 xAI Grok Build에 붙이는 추가 기능입니다. Grok이 "다 됐어요"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 이어서 시작할 수 있도록 기록을 남기게 합니다. npm 명령 한 줄이면 스킬과 프로젝트 규칙, 훅이 프로젝트에 들어갑니다.
 
-**[GitHub에서 README 전체 보기](https://github.com/wjgoarxiv/litgrok/blob/main/README_ko-KR.md)** · [안내서](https://github.com/wjgoarxiv/litgrok/blob/main/docs/guide_ko-KR.md) · [전체 스킬](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills_ko-KR.md) · [English](https://github.com/wjgoarxiv/litgrok#readme) · [설치](#30초-설치) · [상세 안내](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/reference_ko-KR.md)
+**[GitHub에서 README 전체 보기](https://github.com/wjgoarxiv/litgrok/blob/main/README_ko-KR.md)** · [안내서](https://github.com/wjgoarxiv/litgrok/blob/main/docs/guide_ko-KR.md) · [전체 스킬](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills_ko-KR.md) · [English](https://github.com/wjgoarxiv/litgrok#readme) · [설치](#30초-설치) · [상세 안내](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/reference_ko-KR.md)
 
 <p align="center">
-<a href="#30초-설치"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/readme/badge-version.svg" alt="1.1.4" /></a>
-<a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/readme/badge-license.svg" alt="MIT 라이선스" /></a>
+<a href="#30초-설치"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/readme/badge-version.svg" alt="1.1.5" /></a>
+<a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/readme/badge-license.svg" alt="MIT 라이선스" /></a>
 </p>
 
-<p align="center"><a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/reference_ko-KR.md"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 상세 안내</a> &nbsp; <a href="#30초-설치">설치</a> &nbsp; <a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/cover-motion.webp"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/readme/lucide-play.svg" width="16" alt="" /> 커버 모션</a> &nbsp; <a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> MIT</a></p>
+<p align="center"><a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/reference_ko-KR.md"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 상세 안내</a> &nbsp; <a href="#30초-설치">설치</a> &nbsp; <a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/cover-motion.webp"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/readme/lucide-play.svg" width="16" alt="" /> 커버 모션</a> &nbsp; <a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> MIT</a></p>
 
 Grok Build에게 기능을 하나 부탁하면 코드를 쓰고 끝났다고 말합니다. 그런데 다음 날 보니 테스트는 한 번도 돌지 않았습니다. 새 세션을 열면 프로젝트 설명을 처음부터 다시 해야 합니다.
 
@@ -59,7 +59,7 @@ Node.js와 Grok Build가 있으면 됩니다. 써 보고 싶은 프로젝트에�
 npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
 ```
 
-파일은 `<project>/.grok/`에 들어갑니다. `~/.grok/`에 설치하려면 `--user`를, 이 릴리스로 고정하려면 `--package @litfamily/litgrok@1.1.4`을 쓰세요. `--dry-run`을 붙이면 파일을 쓰기 전에 들어갈 경로를 모두 보여 줍니다.
+파일은 `<project>/.grok/`에 들어갑니다. `~/.grok/`에 설치하려면 `--user`를, 이 릴리스로 고정하려면 `--package @litfamily/litgrok@1.1.5`를 쓰세요. `--dry-run`을 붙이면 파일을 쓰기 전에 들어갈 경로를 모두 보여 줍니다. 마지막에는 확장 스킬을 설치할지 `[y/N]`으로 한 번 묻고, Enter는 아니오입니다.
 
 로컬 패키지로 써 보려면 실제 절대 경로를 변수에 넣고 두 줄을 따로 실행하세요.
 
@@ -80,7 +80,7 @@ npm exec --yes --package "$LITGROK_PACK" -- litgrok install
 
 ## 다음 세션으로 이어 가기
 
-큰 변경이라면 `/lit-plan`으로 계획을 만들고, 저장된 계획을 읽어 본 뒤 `/start-work <plan path>`를 실행하세요. 멈추기 전에는 이렇게 요청합니다.
+큰 변경이라면 `/lit-plan`으로 계획을 만들고, 저장된 계획을 읽어 본 뒤 `yes`라고 답하세요. LitGrok이 프로젝트 파일의 사본을 저장하고, Grok은 아무것도 묻지 않고 계획을 끝까지 진행합니다. push, 배포, 태그, 버전 올리기, 프로젝트 밖에 쓰기는 건너뛰고, 파일을 되돌리는 명령과 함께 마지막 보고 하나에 적습니다. 묻는 실행을 쓰려면 `litgrok start-work autonomy ask`를 실행하세요. 멈추기 전에는 이렇게 요청합니다.
 
 ```text
 /lit-handoff 지금까지 만든 것, 확인한 것, 남은 일을 기록하고 저장 경로를 알려줘.
@@ -88,7 +88,7 @@ npm exec --yes --package "$LITGROK_PACK" -- litgrok install
 
 다음 세션에서는 돌려받은 경로를 Grok Build에 알려 주고, 그 문서를 읽은 뒤 현재 파일 상태부터 확인하고 이어 가라고 요청하세요.
 
-긴 세션은 핸드오프를 스스로 쓰게 할 수 있습니다. `litgrok auto-handoff on <percent>`로 원하는 퍼센트를 직접 정해 자동 핸드오프를 켜면, 컨텍스트가 그 퍼센트에 닿을 때 LitGrok이 모델에게 핸드오프를 요청합니다. 켜기 전까지는 꺼져 있고, 컨텍스트 퍼센트는 선택 사항인 상태 행에서 읽습니다. [자동으로 되는 일과 직접 할 일](https://github.com/wjgoarxiv/litgrok/blob/main/README_ko-KR.md#자동-핸드오프)
+긴 세션은 핸드오프를 스스로 쓰게 할 수 있습니다. `litgrok auto-handoff on <percent>`로 원하는 퍼센트를 직접 정해 자동 핸드오프를 켜면, 컨텍스트가 그 퍼센트에 닿을 때 LitGrok이 모델에게 핸드오프를 요청합니다. 켜기 전까지는 꺼져 있고, 컨텍스트 퍼센트는 선택 사항인 상태 행에서 읽습니다. [자동으로 되는 일과 직접 할 일](https://github.com/wjgoarxiv/litgrok/blob/main/docs/guide_ko-KR.md#자동-핸드오프-자세히)
 
 ## 자주 쓰는 명령
 
@@ -97,20 +97,21 @@ npm exec --yes --package "$LITGROK_PACK" -- litgrok install
 | `/litwork` | 범위가 정해진 작업에 쓸 체크리스트를 시작합니다. |
 | `handoff` 또는 `/lit-handoff` | 확인한 결과와 다음 할 일을 다음 세션으로 건넵니다. |
 | `/lit-brainstorm` | 열린 질문을 여러 선택지와 고를 수 있는 짧은 목록으로 펼칩니다. |
-| `/lit-plan` | 확인 기준이 붙은 계획을 씁니다. |
-| `/start-work <승인된 계획>` | 승인한 계획을 실행합니다. |
+| `/lit-plan` | 확인 기준이 붙은 계획을 쓰고, `yes`라고 답하기 전에는 아무것도 고치지 않습니다. |
+| `/start-work <승인된 계획>` | 승인한 계획을 묻지 않고 한 줄씩 실행한 뒤 보고 하나를 냅니다. |
+| `lit adhd`, `lit adhd recap` | `lit-adhd` 스킬이 지금 할 일 한 가지를 알려 주거나, 지나온 길 전체를 여정 지도로 그립니다. |
 | `/review-work` | 작업 전에는 계획을, 작업 후에는 변경 사항을 근거와 함께 검토합니다. |
 | `/litresearch` | 출처를 따라갈 수 있는 범위 안에서 조사하고, 근거보다 크게 말하지 않습니다. |
 
 세션이 불러온 전체 목록은 `/skills`에서 보입니다. [GitHub의 스킬 갤러리](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills_ko-KR.md)에서는 43개 스킬을 결과 그림과 함께 볼 수 있습니다.
 
-코드 밖의 일도 있습니다. `lit-pptx`와 `lit-docx`는 wjgoarxiv-skills로 발표자료와 보고서, Word 문서를 그 일에 맞게 고른 디자인 방향으로 만들고(답변에 다른 두 방향도 함께 알려 줍니다), `/frontend-ui-ux`는 화면을 만들어 확인하는 wjgoarxiv-skills를 알려 주며, `/readme-studio`는 저장소 사실에 근거한 README를 쓰는 wjgoarxiv-skills를 알려 줍니다. `lit-humanizer`는 딱딱한 한국어나 영어 문장을 다시 쓰고, `lit-schematic`은 검사된 P&ID, 설비 배치도, 아이소메트릭 단면도를 그리는 wjgoarxiv-skills를 알려 주며, `lit-hijack`은 공개된 기법을 출처 기록과 라이선스 검사, 동등성 증명과 함께 가져오고, `lit-adhd`는 최근 세션 전체를 여섯 줄 카드로 알려 주고(`lit adhd recap`은 끝난 계획, 나를 기다리는 것, 북극성까지의 거리를 여정 지도로 보여 줍니다), `ultra-brainstorm`은 비용을 먼저 보여 준 뒤 값싼 아이디어 에이전트 백 개 이상을 워크플로 하나로 돌리며, `lit team <목표>`는 이 세션을 팀의 지휘자로 만듭니다.
+코드 밖의 일도 있습니다. 발표자료(`lit-pptx`), Word 문서(`lit-docx`), Excel 통합 문서(`lit-xlsx`), 웹 페이지(`/frontend-ui-ux`), README(`/readme-studio`), 설비 도면(`lit-schematic`), 다이어그램, 데이터 그래프, 짧은 영상은 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) 선반의 확장 스킬 열 개가 만듭니다. 이런 것을 부탁하면 Grok이 설치할지 한 번 묻고, 예라고 답하면 직접 설치한 뒤 하던 일을 이어 갑니다. 코어에 든 스킬로는 딱딱한 한국어나 영어 문장을 다시 쓰는 `lit-humanizer`, 공개된 기법을 글은 베끼지 않고 내 스킬로 옮겨 오는 `lit-hijack`, 비용을 먼저 보여 준 뒤 값싼 아이디어 에이전트 백 개 이상을 워크플로 하나로 돌리는 `ultra-brainstorm`, 이 세션을 팀의 지휘자로 만드는 `lit team <목표>`가 있습니다.
 
 ## 설치하면 달라지는 것
 
-설치 프로그램이 스킬, 에이전트, 프로젝트 규칙, 훅을 `.grok/`에 복사합니다. [`hooks/hooks.json`](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/hooks/hooks.json)에 있는 훅 등록 열두 개는 신뢰한 Git 루트에서만 동작하고, `.grok/litgrok/session-ledger/`에 이벤트 순서를 남깁니다. 모든 작업은 Grok 세션 안에서 돌고 백그라운드 작업은 없습니다. 세션이 끝나면 다음 세션이 이어받을 때까지 그 자리에 멈춰 있습니다.
+설치 프로그램이 스킬, 에이전트, 프로젝트 규칙, 훅을 `.grok/`에 복사합니다. [`hooks/hooks.json`](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/hooks/hooks.json)에 있는 훅 등록 열두 개는 신뢰한 Git 루트에서만 동작하고, `.grok/litgrok/session-ledger/`에 이벤트 순서를 남깁니다. 모든 작업은 Grok 세션 안에서 돌고 백그라운드 작업은 없습니다. 세션이 끝나면 다음 세션이 이어받을 때까지 그 자리에 멈춰 있습니다.
 
-지금 어떤 LitGrok 스킬이 동작 중인지, 어떤 모델을 쓰는지, 컨텍스트를 얼마나 썼는지 보고 싶으면 `install --user --status-line`으로 상태 행을 켜세요. `~/.grok/config.toml`에 `[ui.status_line]`을 넣고, 파일이 이미 있으면 먼저 백업합니다. 프롬프트가 작업 흐름 스킬을 시작하면 지금 단계, 돌고 있는 도구, 마지막 테스트 결과도 함께 보입니다. 턴이 끝날 때 Grok의 터미널 알림을 받으려면 `--notify`를 붙이세요. 어두운 배경의 truecolor 터미널에서는 상태 행이 테두리 하나로 묶인 카드가 되어 불꽃 알약, 단계 지도, 작업 게이지를 담고 아랫변에 컨텍스트 게이지를 둡니다. 게이지는 1퍼센트마다 움직입니다. 글자가 쓰지 않는 자리에는 노을이 그려지며, 턴이 도는 동안 화면을 다시 그릴 때마다 한 단계씩 움직이고 턴 사이에는 멈춰 있습니다. 터미널이나 Nerd Font가 그릴 수 있으면 끝이 둥글고, `install --glyphs round`나 `square`로 선택을 저장할 수 있으며, `install --round`는 아이콘 글꼴이 없을 때 작은 글꼴을 추가합니다. `LITGROK_HUD_MOTION=off`는 움직임을 멈추고 `LITGROK_HUD_COLOR=256`은 테두리 없는 줄을 씁니다.
+지금 어떤 LitGrok 스킬이 동작 중인지, 어떤 모델을 쓰는지, 컨텍스트를 얼마나 썼는지 보고 싶으면 `install --user --status-line`으로 상태 행을 켜세요. `~/.grok/config.toml`에 `[ui.status_line]`을 넣고, 파일이 이미 있으면 먼저 백업합니다. 프롬프트가 작업 흐름 스킬을 시작하면 지금 단계, 돌고 있는 도구, 마지막 테스트 결과도 함께 보입니다. 턴이 끝날 때 Grok의 터미널 알림을 받으려면 `--notify`를 붙이세요. 어두운 배경의 truecolor나 256색 터미널에서는 상태 행이 테두리 하나로 묶인 카드가 되어 설치된 버전이 적힌 불꽃 알약, 단계 지도, 작업 게이지를 담고 아랫변에 컨텍스트 게이지를 둡니다. 게이지는 1퍼센트마다 움직입니다. 글자가 쓰지 않는 자리에는 노을이 그려지며, 턴이 도는 동안 화면을 다시 그릴 때마다 한 단계씩 움직이고 턴 사이에는 멈춰 있습니다. 터미널이나 Nerd Font가 그릴 수 있으면 끝이 둥글고, `install --glyphs round`나 `square`로 선택을 저장할 수 있으며, `install --round`는 아이콘 글꼴이 없을 때 작은 글꼴을 추가합니다. `LITGROK_HUD_MOTION=off`는 움직임을 멈추고 `LITGROK_HUD_COLOR=16`은 테두리 없는 줄을 씁니다.
 
 `install`, `uninstall`, `--help`는 터미널 폭에 맞춘 신스웨이브 LIT 마크로 시작합니다. 터미널이 좁거나 블록 글자를 그릴 수 없을 때, 출력이 파이프나 로그로 갈 때는 `LIT · grok build` 한 줄만 나옵니다.
 
@@ -149,6 +150,6 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok uninstall --user
 
 LitGrok 덕분에 같은 설명을 덜 반복하게 됐다면, [GitHub 스타](https://github.com/wjgoarxiv/litgrok) 하나가 다른 Grok Build 사용자에게 이 프로젝트를 알리는 데 도움이 됩니다.
 
-[상세 안내](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/reference_ko-KR.md) · [변경 이력](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/CHANGELOG.md) · [개인정보](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/privacy.md) · [MIT 라이선스](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/LICENSE) · [상표 정책](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/TRADEMARK.md)
+[상세 안내](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/reference_ko-KR.md) · [변경 이력](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/CHANGELOG.md) · [개인정보](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/privacy.md) · [MIT 라이선스](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/LICENSE) · [상표 정책](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/TRADEMARK.md)
 
 커버의 모션은 LitFamily 모션 스킬로 만든 브랜드 연출입니다. 그려서 움직인 그림이라 실제 Grok 세션을 녹화한 장면은 들어 있지 않습니다.

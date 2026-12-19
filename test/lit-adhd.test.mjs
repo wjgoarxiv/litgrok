@@ -303,6 +303,13 @@ const collectThree = (extra = {}) => {
 };
 
 describe("lit-adhd round-3 brief", () => {
+  it("the Korean brief names the plan to start without a particle that breaks after a vowel", () => {
+    const data = { ...collectThree(), next: { kind: "start-plan", target: { plan: "plans/준비.md" }, say: "go" } };
+    const card = renderBrief(data, { lang: "ko" });
+    assert.match(card, /start-work로 "plans\/준비\.md" 시작/u);
+    assert.doesNotMatch(card, /준비\.md을/u);
+  });
+
   it("keeps a finished plan as complete and counts it", () => {
     const data = collectThree();
     const shipped = data.roadmap.plans.find((plan) => plan.plan === "plans/shipped.md");

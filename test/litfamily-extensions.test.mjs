@@ -243,8 +243,8 @@ test('the extensions row respects the one-line HUD and never comes from the repo
   assert.equal(existsSync(join(PRODUCT_ROOT, '.grok', '.litgrok-extensions-notice.json')), false, 'and writes no marker into the repository');
 });
 
-test('README and README_ko-KR carry an Extensions section in the same framing', () => {
-  const english = readFileSync(join(PRODUCT_ROOT, 'README.md'), 'utf8');
+test('the guides carry an Extensions section in the same framing, and both READMEs point at it', () => {
+  const english = readFileSync(join(PRODUCT_ROOT, 'docs', 'guide.md'), 'utf8');
   assert.match(english, /\n## Extensions\n/u);
   const section = english.slice(english.indexOf('\n## Extensions\n'), english.indexOf('\n## ', english.indexOf('\n## Extensions\n') + 5));
   assert.match(section, /core is complete and works on its own/u);
@@ -258,7 +258,7 @@ test('README and README_ko-KR carry an Extensions section in the same framing', 
   assert.ok(section.includes(MOVE_ASIDE), 'the English section moves a personal copy aside');
   assert.doesNotMatch(section, /\brm -r/u);
   assert.doesNotMatch(english, /#skills-that-moved-to-wjgoarxiv-skills/u, 'old anchors point at the new section');
-  const korean = readFileSync(join(PRODUCT_ROOT, 'README_ko-KR.md'), 'utf8');
+  const korean = readFileSync(join(PRODUCT_ROOT, 'docs', 'guide_ko-KR.md'), 'utf8');
   assert.match(korean, /\n## 확장 스킬\n/u);
   const koSection = korean.slice(korean.indexOf('\n## 확장 스킬\n'), korean.indexOf('\n## ', korean.indexOf('\n## 확장 스킬\n') + 5));
   assert.match(koSection, /LitFamily 확장/u);
@@ -276,6 +276,18 @@ test('README and README_ko-KR carry an Extensions section in the same framing', 
     assert.ok(text.indexOf('litgrok extensions install lit-pptx') < text.indexOf('```bash\ngit clone'), `the ${name} section gives the verb before the manual lines`);
     assert.match(text, /--allow-shadow/u, `the ${name} section names --allow-shadow`);
     assert.match(text, /extension-backups/u);
+  }
+  for (const [file, heading, link, oldAnchor] of [
+    ['README.md', '## Extensions', './docs/guide.md#extensions', /#skills-that-moved-to-wjgoarxiv-skills/u],
+    ['README_ko-KR.md', '## 확장 스킬', './docs/guide_ko-KR.md#확장-스킬', /#wjgoarxiv-skills로-옮긴-스킬/u],
+  ]) {
+    const page = readFileSync(join(PRODUCT_ROOT, file), 'utf8');
+    const start = page.indexOf(`\n${heading}\n`);
+    assert.ok(start > 0, `${file} has the section`);
+    const short = page.slice(start, page.indexOf('\n## ', start + 4));
+    for (const id of ['lit-pptx', 'lit-docx', 'lit-xlsx', 'lit-diagram-drawer', 'lit-schematic', 'lit-scientific-visualization', 'frontend-ui-ux', 'visual-qa', 'lit-typographic-motion', 'readme-studio']) assert.ok(short.includes(`\`${id}\``), `${file} names ${id}`);
+    assert.ok(short.includes(`](${link})`), `${file} links the full section`);
+    assert.doesNotMatch(page, oldAnchor, `${file}: old anchors point at the new section`);
   }
 });
 

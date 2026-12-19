@@ -9,17 +9,17 @@ import test from 'node:test';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ASSETS = 'docs/assets/readme';
-const COVER = 'https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/cover-motion.webp';
+const COVER = 'https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/cover-motion.webp';
 const COVER_FALLBACK = COVER;
-const MOTION_STILL = 'https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/cover-motion-still.webp';
-const STATIC_COVER = 'https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/cover.webp';
+const MOTION_STILL = 'https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/cover-motion-still.webp';
+const STATIC_COVER = 'https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/cover.webp';
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 const sha = (path) => createHash('sha256').update(readFileSync(join(ROOT, path))).digest('hex');
 const displayRows = [...JSON.parse(read('test/fixtures/lit-mark/ignition-b.json')).banner.map((row) => row.text.trimEnd()), '', 'grok'];
 
 const GITHUB_PAGES = [
-  ['README.md', 'docs/reference.md', '#install-in-30-seconds'],
-  ['README_ko-KR.md', 'docs/reference_ko-KR.md', '#30초-설치'],
+  ['README.md', 'docs/reference.md', '#install'],
+  ['README_ko-KR.md', 'docs/reference_ko-KR.md', '#설치'],
 ];
 const NPM_PAGES = [
   ['docs/npm/README.md', 'docs/reference.md', '#install-in-30-seconds', 'https://github.com/wjgoarxiv/litgrok#readme'],
@@ -131,7 +131,7 @@ test('npm READMEs lead with the pinned motion cover and send readers to the full
     assert.doesNotMatch(text, /(?:src|srcset|href)="\.{0,2}\/|\]\(\.{0,2}\//u, `${name}: npm-rendered README must not contain relative file URLs`);
     assert.doesNotMatch(text, /<details>\n<summary>[^\n]+<\/summary>\n\n```text\n/u, `${name}: the copyable ASCII block lives only on the GitHub pages the generator maintains`);
     for (const icon of ['book-open', 'play', 'shield-check']) {
-      assert.ok(text.includes(`src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/readme/lucide-${icon}.svg"`));
+      assert.ok(text.includes(`src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/readme/lucide-${icon}.svg"`));
     }
   }
 });
@@ -205,7 +205,10 @@ test('README artwork retains approved bytes, notices and static release metadata
 });
 
 const SHOWCASE = 'docs/assets/showcase';
-const SHOWCASE_SHOTS = ['install-banner', 'install-done', 'hud-working', 'hud-your-turn', 'hud-handoff', 'hud-done', 'goal-question', 'inbox', 'done', 'adhd-verdict-en', 'adhd-verdict-ko'];
+// The README shows the first row; the guide's "More screens" section shows every capture.
+const README_SHOTS = ['hud-working', 'hud-your-turn', 'end-report'];
+const GUIDE_SHOTS = ['install-banner', 'install-done', 'hud-working', 'hud-your-turn', 'hud-handoff', 'hud-done', 'end-report', 'goal-question', 'inbox', 'done'];
+const SHOWCASE_SHOTS = [...GUIDE_SHOTS, 'adhd-verdict-en', 'adhd-verdict-ko', 'recap-en', 'recap-ko'];
 const SHOWCASE_EXTENSION_ROW = ['pid', 'deck-night', 'docx-report', 'page'];
 
 test('the old robot, Ignition and moved-skill art is gone and no page or package entry names it', () => {
@@ -225,9 +228,9 @@ test('the old robot, Ignition and moved-skill art is gone and no page or package
   }
 });
 
-test('the showcase folder holds exactly the shots and the extension row that both READMEs show, outside the package', () => {
+test('the showcase folder holds exactly the shots and the extension row that the READMEs and guides show, outside the package', () => {
   const folder = readdirSync(join(ROOT, SHOWCASE)).sort();
-  assert.deepEqual(folder, [...SHOWCASE_SHOTS, ...SHOWCASE_EXTENSION_ROW].map((name) => `${name}.webp`).sort(), 'the folder holds what the READMEs show and nothing else');
+  assert.deepEqual(folder, [...SHOWCASE_SHOTS, ...SHOWCASE_EXTENSION_ROW].map((name) => `${name}.webp`).sort(), 'the folder holds what the READMEs and guides show and nothing else');
   for (const name of folder) {
     const bytes = readFileSync(join(ROOT, SHOWCASE, name));
     assert.equal(bytes.subarray(0, 4).toString('ascii'), 'RIFF', name);
@@ -238,16 +241,20 @@ test('the showcase folder holds exactly the shots and the extension row that bot
   const files = JSON.parse(read('package.json')).files;
   assert.ok(!files.some((entry) => !entry.startsWith('!') && (entry === SHOWCASE || entry.startsWith(`${SHOWCASE}/`))), 'the showcase stays on GitHub');
   const expected = {
-    'README.md': [...SHOWCASE_SHOTS.filter((name) => name !== 'adhd-verdict-ko'), ...SHOWCASE_EXTENSION_ROW],
-    'README_ko-KR.md': [...SHOWCASE_SHOTS.filter((name) => name !== 'adhd-verdict-en'), ...SHOWCASE_EXTENSION_ROW],
+    'README.md': [...README_SHOTS, 'recap-en', ...SHOWCASE_EXTENSION_ROW],
+    'README_ko-KR.md': [...README_SHOTS, 'recap-ko', ...SHOWCASE_EXTENSION_ROW],
+    'docs/guide.md': [...GUIDE_SHOTS, 'adhd-verdict-en', 'recap-en'],
+    'docs/guide_ko-KR.md': [...GUIDE_SHOTS, 'adhd-verdict-ko', 'recap-ko'],
   };
   for (const [page, names] of Object.entries(expected)) {
     const text = read(page);
-    const shown = [...text.matchAll(/<img src="\.\/docs\/assets\/showcase\/([\w-]+)\.webp" width="(\d+)" alt="([^"]{40,})"/gu)];
+    const shown = [...text.matchAll(/<img src="\.\/(?:docs\/)?assets\/showcase\/([\w-]+)\.webp" width="(\d+)" alt="([^"]{40,})"/gu)];
     assert.deepEqual(shown.map((match) => match[1]), names, `${page}: the showcase pictures, in order`);
     assert.doesNotMatch(text, /assets\/showcase\/[\w-]+\.webp"[^>]*alt=""/u, `${page}: every showcase picture has alt text`);
-    const extension = text.indexOf(SHOWCASE_EXTENSION_ROW[0] + '.webp');
-    assert.ok(extension > text.indexOf('install-banner.webp') && extension > text.indexOf(`${names.at(-5)}.webp`), `${page}: the extension row closes the showcase`);
+    if (page.startsWith('README')) {
+      const extension = text.indexOf(SHOWCASE_EXTENSION_ROW[0] + '.webp');
+      assert.ok(extension > text.indexOf(`${names[0]}.webp`) && extension > text.indexOf(`${names.at(-5)}.webp`), `${page}: the extension row closes the showcase`);
+    }
     assert.ok(text.includes('https://github.com/wjgoarxiv/wjgoarxiv-skills'), `${page}: the extension row names the pack`);
   }
 });
@@ -270,9 +277,10 @@ test('the skills pages give every packaged skill one shipped 240 px snapshot in 
     ['README_ko-KR.md', 'docs/skills_ko-KR.md', '# LitGrok 스킬 한눈에 보기', `스킬 ${skills.length}개를 한 줄씩 정리했습니다.`, '커버의 모션은 LitFamily 모션 스킬로 만든 브랜드 연출'],
   ]) {
     const text = read(name);
+    const guide = read(page.replace('skills', 'guide'));
     const navLink = text.indexOf(`href="./${page}"`);
     assert.ok(navLink > 0 && navLink < text.indexOf('\n## '), `${name}: the top nav links the skills page`);
-    assert.ok(text.includes(motion), `${name}: the cover note names the motion skill`);
+    assert.ok(guide.includes(motion), `${name}: the cover note in the guide names the motion skill`);
     assert.equal([...text.matchAll(/assets\/skills\//gu)].length, 0, `${name}: the gallery lives on its own page`);
     const section = read(page);
     assert.equal(section.split('\n')[0], heading, `${page}: titled as the skills page`);
@@ -390,14 +398,14 @@ test('the guide pages place the promo after the screen captures with a reduced-m
     assert.match(section, new RegExp(`<img src="\\./assets/promo/${prefix}-preview\\.webp" width="880" alt="[^"]{60,}" />`, 'u'), `${name}: img fallback with a descriptive alt`);
     assert.ok(section.includes(`<a href="./assets/promo/${prefix}.mp4">`) && section.includes(`](./assets/promo/${prefix}.mp4)`), `${name}: the MP4 is linked twice`);
     const screens = text.slice(text.indexOf(screensHeading(name)), start);
-    assert.equal([...text.matchAll(/<picture>/gu)].length - [...screens.matchAll(/<picture>/gu)].length, 1, `${name}: the promo is the only picture outside the screen captures`);
+    const handoffPictures = [...text.matchAll(/<picture><source media="\(prefers-color-scheme: dark\)" srcset="\.\/assets\/auto-handoff\//gu)].length;
+    const drawings = [...text.matchAll(/<picture><source media="[^"]*" srcset="\.\/assets\/readme\/(?:diagrams|schematic)\//gu)].length;
+    assert.equal(drawings, 4, `${name}: the install, route, plant and core-and-extensions drawings each appear once`);
+    assert.equal([...text.matchAll(/<picture>/gu)].length - [...screens.matchAll(/<picture>/gu)].length - handoffPictures - drawings, 1, `${name}: besides the automatic-handoff captures and the four drawings, the promo is the only picture outside the screen captures`);
     const landing = read(readme);
     assert.doesNotMatch(landing, /assets\/promo\//u, `${readme}: the film lives in the guide`);
     assert.ok(landing.includes(`href="./${name}#${slug(heading.slice(3))}"`), `${readme}: the top nav links the film`);
-    const handoffPictures = [...landing.matchAll(/<picture><source media="\(prefers-color-scheme: dark\)" srcset="\.\/docs\/assets\/auto-handoff\//gu)].length;
-    const drawings = [...landing.matchAll(/<picture><source media="[^"]*" srcset="\.\/docs\/assets\/readme\/(?:diagrams|schematic)\//gu)].length;
-    assert.equal(drawings, 4, `${readme}: the install, route, plant and core-and-extensions drawings each appear once`);
-    assert.equal([...landing.matchAll(/<picture>/gu)].length - handoffPictures - drawings, 2, `${readme}: besides the automatic-handoff captures and the four drawings, the pictures are the cover and the mascot under it; the demo slot plays the session film`);
+    assert.equal([...landing.matchAll(/<picture>/gu)].length, 2, `${readme}: the pictures are the cover and the mascot under it; the demo slot plays the session film and the drawings live in the guide`);
     const mascot = landing.indexOf('<picture><source media="(prefers-reduced-motion: reduce)" srcset="./docs/assets/readme/mascot-still.webp" />');
     assert.ok(mascot > landing.indexOf('cover-motion.webp') && mascot < landing.indexOf('<h1 '), `${readme}: the mascot loop sits directly under the cover, still first`);
     const card = landing.lastIndexOf('<table>', mascot);

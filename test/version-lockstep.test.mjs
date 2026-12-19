@@ -102,7 +102,7 @@ test("a drifted Cursor plugin manifest fails and names its file", () => withVers
 }));
 
 test("host versions that extend the release semver are not counted as pins", () => withVersionFixture((root) => {
-  const target = join(root, "README.md");
+  const target = join(root, "docs", "guide.md");
   const original = readFileSync(target, "utf8");
   writeFileSync(target, `${original}\nObserved Grok Build ${VERSION}.4.\n`, "utf8");
   const result = runGuard(root);

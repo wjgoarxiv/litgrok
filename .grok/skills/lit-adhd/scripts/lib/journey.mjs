@@ -176,7 +176,7 @@ const countOf = (progress) => ({ done: known(progress?.done) ? progress.done : n
  */
 export const buildJourney = ({
   folder = "unknown", now = Date.now(), since = "7d", sinceMs = 7 * DAY_MS, plans = [], droppedPlans = [], run = null, cancelled = null,
-  handoff = null, handoffChangedMs = null, northStar = null, pushes = [], sessions = [], next = null, sources = {},
+  handoff = null, handoffChangedMs = null, northStar = null, pushes = [], sessions = [], herdr = null, next = null, sources = {},
 } = {}) => {
   const named = (plan) => ({ plan: plan.plan, title: titleOf(plan), summaryKo: plan.summaryKo ?? null });
   const byPath = (path) => plans.find((plan) => plan.plan === path) ?? null;
@@ -201,10 +201,21 @@ export const buildJourney = ({
   const restartOfNext = nextPlan ? restarts.find((item) => item.plan === nextPlan.plan) : null;
   const upNext = nextPlan ? [{ mark: "next", kind: "plan", ...named(nextPlan), atMs: nextPlan.changedMs, ...countOf(nextPlan.progress), ...(restartOfNext ? { cancelledAtMs: restartOfNext.atMs } : {}) }] : [];
 
+  // The herdr agents the wait step counts (as next-step.mjs counts them), once per lane and less those already listed as sessions.
+  const listed = new Set(sessions.filter((session) => ["active", "waiting-on-user"].includes(session.status)).map((session) => session.id8));
+  const seen = new Set();
+  const agents = (herdr?.agents ?? []).filter((agent, index) => {
+    if (!agent || agent.self || !["working", "blocked"].includes(agent.status) || listed.has(agent.id8)) return false;
+    const key = agent.id8 || agent.pane || `herdr-${index}`;
+    return !seen.has(key) && seen.add(key);
+  });
   const self = sessions.find((session) => session.self) ?? null;
   const running = {
     self: self ? { title: flat(self.title ?? "unknown"), skill: null, stage: null } : null,
-    sessions: sessions.filter((session) => !session.self && session.status === "active").slice(0, 3).map((session) => flat(session.title ?? "unknown")),
+    sessions: [
+      ...sessions.filter((session) => !session.self && session.status === "active").map((session) => flat(session.title ?? "unknown")),
+      ...agents.map((agent) => flat([agent.agent, agent.title].filter(Boolean).join(" · "))),
+    ].slice(0, 3),
     runs: now_.filter((station) => station.kind === "run").map(({ plan, title, summaryKo, done, total }) => ({ plan, title, summaryKo, done, total })),
     lanes: lanes.length ? { total: lanes.length, reports, unknown: lanes.filter((lane) => lane.report === null).length, names: lanes.map((lane) => lane.work || lane.id) } : null,
     cancelled: restarts,
@@ -314,7 +325,7 @@ const WORDS = {
     wait: (n) => `다른 세션 ${n}개가 작업 중: 끝날 때까지 기다리기`, noNext: "기록된 다음 단계가 없어요",
     kinds: {
       "resume-frame": ({ skill, stage }) => `멈춘 ${skill}(${stage}) 이어가기`, "approve-boundary": ({ title }) => `${title}의 멈춘 단계 승인 또는 거절`,
-      "continue-work": ({ title }) => `${title} 계속 실행`, "start-plan": ({ title }) => `${title}을 start-work로 시작`,
+      "continue-work": ({ title }) => `${title} 계속 실행`, "start-plan": ({ title }) => `start-work로 "${title}" 시작`,
     },
     unread: (list) => `못 읽음: ${list}`, allRead: "모든 기록 읽음", window: (since) => `기간: 최근 ${sinceKo(since)}`,
   },

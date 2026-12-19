@@ -646,14 +646,15 @@ test('the pieces are wired into the package surfaces a user touches', () => {
   assert.match(privacy, /auto-handoff\.json/u);
 });
 
-test('both READMEs describe the feature and label what is automatic on this host', () => {
+test('both guides describe the feature and label what is automatic on this host, and both READMEs link them', () => {
   const required = [
-    ['README.md', /^## Automatic handoff$/mu],
-    ['README_ko-KR.md', /^## 자동 핸드오프$/mu],
+    ['docs/guide.md', /^## Automatic handoff in detail$/mu, 'README.md', './docs/guide.md#automatic-handoff-in-detail'],
+    ['docs/guide_ko-KR.md', /^## 자동 핸드오프 자세히$/mu, 'README_ko-KR.md', './docs/guide_ko-KR.md#자동-핸드오프-자세히'],
   ];
-  for (const [file, heading] of required) {
+  for (const [file, heading, readme, link] of required) {
     const text = readFileSync(join(PRODUCT_ROOT, file), 'utf8');
     assert.match(text, heading, file);
+    assert.ok(readFileSync(join(PRODUCT_ROOT, readme), 'utf8').includes(`](${link})`), `${readme} links ${link}`);
     for (const needle of ['litgrok auto-handoff on', 'LITGROK_AUTO_HANDOFF_PERCENT', SAVED_LINE, '--status-line', '/hooks-trust']) {
       assert.ok(text.includes(needle), `${file} must mention ${needle}`);
     }

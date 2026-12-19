@@ -15,16 +15,16 @@
       "why": "Release history retains prior headings; the current release heading must be present without rewriting older entries."
     },
     {
-      "path": "README.md",
+      "path": "docs/guide.md",
       "kind": "pinned",
       "occurrences": 1,
-      "why": "The GitHub landing page uses repository-relative artwork and live registry badges; only the pinned-install example carries the release."
+      "why": "The guide's pinned-install example carries the release; the README itself names no version."
     },
     {
-      "path": "README_ko-KR.md",
+      "path": "docs/guide_ko-KR.md",
       "kind": "pinned",
       "occurrences": 1,
-      "why": "The GitHub landing page uses repository-relative artwork and live registry badges; only the pinned-install example carries the release."
+      "why": "The guide's pinned-install example carries the release; the README itself names no version."
     },
     {
       "path": "docs/npm/README.md",

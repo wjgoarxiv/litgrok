@@ -174,7 +174,7 @@ const autoHandoffQuotes = {
   'auto-handoff-env': ['export LITGROK_AUTO_HANDOFF=1 LITGROK_AUTO_HANDOFF_PERCENT=50', 'Automatic handoff: ON at 50 percent', 'Percent: 50, from LITGROK_AUTO_HANDOFF_PERCENT', 'LITGROK_AUTO_HANDOFF in this environment overrides .grok/litgrok/auto-handoff.json.'],
 };
 
-test('both GitHub pages show every automatic-handoff capture in its section, themed and quoted', () => {
+test('both guide pages show every automatic-handoff capture in its section, themed and quoted', () => {
   const folder = join(ROOT, 'docs/assets/auto-handoff');
   assert.deepEqual(readdirSync(folder).sort(), Object.keys(autoHandoff).sort());
   for (const [name, expected] of Object.entries(autoHandoff)) {
@@ -183,7 +183,7 @@ test('both GitHub pages show every automatic-handoff capture in its section, the
     assert.equal(bytes.subarray(8, 16).toString(), 'WEBPVP8L', `${name} is a lossless WebP`);
     assert.equal(createHash('sha256').update(bytes).digest('hex'), expected, name);
   }
-  for (const [file, heading] of [['README.md', '## Automatic handoff'], ['README_ko-KR.md', '## 자동 핸드오프']]) {
+  for (const [file, heading] of [['docs/guide.md', '## Automatic handoff in detail'], ['docs/guide_ko-KR.md', '## 자동 핸드오프 자세히']]) {
     const content = read(file);
     const start = content.indexOf(`\n${heading}\n`);
     assert.ok(start > 0, `${file} has the section`);
@@ -192,7 +192,7 @@ test('both GitHub pages show every automatic-handoff capture in its section, the
     assert.deepEqual(pictures.map((html) => /auto-handoff\/([\w-]+)-light\.webp/u.exec(html)?.[1]), Object.keys(autoHandoffQuotes), `${file} shows the four captures in order`);
     for (const html of pictures) {
       const name = /auto-handoff\/([\w-]+)-light\.webp/u.exec(html)[1];
-      assert.ok(html.includes(`srcset="./docs/assets/auto-handoff/${name}-dark.webp"`), `${file}: dark source for ${name}`);
+      assert.ok(html.includes(`srcset="./assets/auto-handoff/${name}-dark.webp"`), `${file}: dark source for ${name}`);
       const alt = /alt="([^"]+)"/u.exec(html)?.[1] ?? '';
       for (const quote of autoHandoffQuotes[name]) assert.ok(alt.includes(quote), `${file}: alt of ${name} must quote "${quote}"`);
     }

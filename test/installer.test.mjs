@@ -104,7 +104,7 @@ test('publishes executable litgrok-ai and litgrok installer aliases', () => {
     'litgrok-ai': 'bin/litgrok.mjs',
     litgrok: 'bin/litgrok.mjs',
   });
-  assert.equal(packageJson.version, '1.1.4');
+  assert.equal(packageJson.version, '1.1.5');
 
   const executable = statSync(join(PRODUCT_ROOT, 'bin', 'litgrok.mjs'));
   assert.ok(executable.isFile(), 'bin/litgrok.mjs must be a regular file');
@@ -928,7 +928,7 @@ test('landing docs link the repository cover and retain the complete lifecycle i
   assert.match(packageJson.description, /installer/i);
   assert.ok(!packageJson.files.includes('cover.png'), 'the heavy cover must not be enrolled in npm');
 
-  const npmPrefix = 'https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/';
+  const npmPrefix = 'https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/';
   for (const [readmeName, prefix] of [['README.md', './'], ['README_ko-KR.md', './'], ['docs/npm/README.md', npmPrefix], ['docs/npm/README_ko-KR.md', npmPrefix]]) {
     const landing = readFileSync(join(PRODUCT_ROOT, readmeName), 'utf8');
     const english = readmeName.endsWith('README.md');
@@ -947,7 +947,9 @@ test('landing docs link the repository cover and retain the complete lifecycle i
     assert.equal([...landing.matchAll(/width="100%"/gu)].length, 1, `${readmeName} leads with one full-width picture`);
     const referenceUrl = prefix === './' ? `./${referencePath}` : `https://cdn.jsdelivr.net/npm/@litfamily/litgrok@${packageJson.version}/${referencePath}`;
     assert.ok(landing.includes(referenceUrl), `${readmeName}: the detailed reference must use its repository-relative (GitHub) or packaged npm-safe URL`);
-    const readme = `${landing}\n${readFileSync(join(PRODUCT_ROOT, referencePath), 'utf8')}`;
+    // The GitHub README is short: the guide beside it holds the install switches and the pinned release.
+    const guide = prefix === './' ? readFileSync(join(PRODUCT_ROOT, referencePath.replace('reference', 'guide')), 'utf8') : '';
+    const readme = `${landing}\n${guide}\n${readFileSync(join(PRODUCT_ROOT, referencePath), 'utf8')}`;
     assert.match(readme, /npm exec --yes --package @litfamily\/litgrok@latest -- litgrok install/);
     assert.match(readme, /npm exec --yes --package @litfamily\/litgrok@latest -- litgrok install --dry-run/);
     assert.match(readme, /npm exec --yes --package @litfamily\/litgrok@latest -- litgrok install --user/);
@@ -955,7 +957,7 @@ test('landing docs link the repository cover and retain the complete lifecycle i
     assert.match(readme, /grok inspect/);
     assert.match(readme, /\/skills/);
     assert.match(readme, /does not|하지 않습니다/);
-    assert.match(readme, /1\.1\.4/);
+    assert.match(readme, /1\.1\.5/);
     assert.doesNotMatch(readme, /skill-observer|skill-loop|Skill learning loop/i);
     assert.match(readme, /37/);
     assert.match(readme, /\.grok\/rules\/00-litgrok\.md/);

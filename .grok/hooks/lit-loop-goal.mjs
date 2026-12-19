@@ -93,9 +93,13 @@ function goalDirectory(cwd) {
   let cursor = cwd;
   for (const part of GOAL_DIR) {
     cursor = join(cursor, part);
-    const status = lstatSync(cursor, { throwIfNoEntry: false });
-    if (status === undefined) mkdirSync(cursor, { mode: 0o700 });
-    else if (!status.isDirectory() || status.isSymbolicLink()) return null;
+    try {
+      mkdirSync(cursor, { mode: 0o700 });
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error;
+    }
+    const status = lstatSync(cursor);
+    if (!status.isDirectory() || status.isSymbolicLink()) return null;
     // `.grok/litgrok/` holds runtime state only; keep it out of the user's commits as the hooks do.
     if (part === 'litgrok') {
       try {

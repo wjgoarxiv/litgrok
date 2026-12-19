@@ -23,7 +23,11 @@ export function noticeHash(text) {
 function realDirectory(path, { create = false } = {}) {
   let status = lstatSync(path, { throwIfNoEntry: false });
   if (status === undefined && create) {
-    mkdirSync(path, { mode: 0o700 });
+    try {
+      mkdirSync(path, { mode: 0o700 });
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error;
+    }
     status = lstatSync(path);
   }
   return status !== undefined && status.isDirectory() && !status.isSymbolicLink();

@@ -258,6 +258,9 @@ const herdrAgent = (agent, env, redact) => ({
   status: typeof agent?.agent_status === "string" ? agent.agent_status : "unknown",
   pane: typeof agent?.pane_id === "string" ? clipToWidth(redact(agent.pane_id), 40) : "unknown",
   id8: typeof agent?.agent_session?.value === "string" ? agent.agent_session.value.slice(0, 8) : null,
+  // The name and pane title are what the journey map's "running" section shows for an agent it counts.
+  agent: typeof agent?.agent === "string" ? clipToWidth(redact(agent.agent), 40) : null,
+  title: typeof agent?.terminal_title_stripped === "string" ? clipToWidth(redact(agent.terminal_title_stripped), NAME_MAX) : null,
   self: Boolean(env.HERDR_PANE_ID) && agent?.pane_id === env.HERDR_PANE_ID,
 });
 
@@ -517,7 +520,8 @@ export const collectRewind = ({
   const localPlans = orderedPlans.filter((plan) => plan.local);
   const handed = handoffOf(start, budget, redact, home);
   const { run, cancelled } = runOf([...new Set([stateRoot, start])], budget, now, sinceMs);
-  const starPlans = localPlans.filter((plan) => plan.northStar);
+  // A dropped or superseded plan sets no star; one that is also fully ticked stays in `orderedPlans`, so it is left out here.
+  const starPlans = localPlans.filter((plan) => !plan.dropped && plan.northStar);
   const pointed = handed?.pointer ? starPlans.find((plan) => plan.plan === handed.pointer) : null;
   const starPlan = pointed ?? [...starPlans].sort((a, b) => (b.changedMs ?? 0) - (a.changedMs ?? 0))[0] ?? null;
   const northStar = starPlan ? { plan: starPlan.plan, title: starPlan.title, ...starPlan.northStar } : null;
@@ -538,6 +542,7 @@ export const collectRewind = ({
     northStar,
     pushes: pushesOf(start, worktreeState, handed?.text ?? null, exec, redact),
     sessions: data.sessions,
+    herdr: data.herdr,
     next: data.next,
     sources: journeySources,
   });

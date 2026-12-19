@@ -1543,7 +1543,7 @@ test('the run is wired into the shipped hooks, registrations, package, rule, ski
   assert.equal(plugin.hooks.PreToolUse.at(-1).matcher, undefined, 'the guard hook sees every tool, the shell tool included');
   const pkg = JSON.parse(readFileSync(join(PRODUCT_ROOT, 'package.json'), 'utf8'));
   assert.ok(pkg.files.includes('.grok/hooks'));
-  for (const doc of ['.grok/rules/00-litgrok.md', '.grok/skills/start-work/SKILL.md', 'docs/reference.md', 'docs/reference_ko-KR.md', 'README.md', 'README_ko-KR.md', 'CHANGELOG.md']) {
+  for (const doc of ['.grok/rules/00-litgrok.md', '.grok/skills/start-work/SKILL.md', 'docs/reference.md', 'docs/reference_ko-KR.md', 'docs/guide.md', 'docs/guide_ko-KR.md', 'CHANGELOG.md']) {
     assert.match(readFileSync(join(PRODUCT_ROOT, doc), 'utf8'), /lit approve x/u, doc);
   }
 });

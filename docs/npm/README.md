@@ -1,18 +1,18 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/cover-motion-still.webp" /><source media="(prefers-reduced-motion: no-preference)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/cover-motion.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitGrok's round-cornered status card frames the screen with its stage map, task gauge, skills row and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITGROK, and a Grok Build prompt types a request at the bottom." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/cover-motion-still.webp" /><source media="(prefers-reduced-motion: no-preference)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/cover-motion.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitGrok's round-cornered status card frames the screen with its stage map, task gauge, skills row and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITGROK, and a Grok Build prompt types a request at the bottom." /></picture></p>
 
 <h1 align="center">LitGrok</h1>
 <p align="center"><strong>Keep the work lit.</strong></p>
 
 LitGrok is an add-on for xAI's Grok Build. It makes Grok check its own work before it says "done", and leaves a note so the next session starts where this one stopped. One npm command adds its skills, project rule and hooks to your project.
 
-**[Full README on GitHub](https://github.com/wjgoarxiv/litgrok#readme)** · [Guide](https://github.com/wjgoarxiv/litgrok/blob/main/docs/guide.md) · [All skills](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills.md) · [한국어](https://github.com/wjgoarxiv/litgrok/blob/main/README_ko-KR.md) · [Install](#install-in-30-seconds) · [Reference](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/reference.md)
+**[Full README on GitHub](https://github.com/wjgoarxiv/litgrok#readme)** · [Guide](https://github.com/wjgoarxiv/litgrok/blob/main/docs/guide.md) · [All skills](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills.md) · [한국어](https://github.com/wjgoarxiv/litgrok/blob/main/README_ko-KR.md) · [Install](#install-in-30-seconds) · [Reference](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/reference.md)
 
 <p align="center">
-<a href="#install-in-30-seconds"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/readme/badge-version.svg" alt="1.1.4" /></a>
-<a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/readme/badge-license.svg" alt="MIT license" /></a>
+<a href="#install-in-30-seconds"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/readme/badge-version.svg" alt="1.1.5" /></a>
+<a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/readme/badge-license.svg" alt="MIT license" /></a>
 </p>
 
-<p align="center"><a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/reference.md"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Docs</a> &nbsp; <a href="#install-in-30-seconds">Install</a> &nbsp; <a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/cover-motion.webp"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/readme/lucide-play.svg" width="16" alt="" /> Cover motion</a> &nbsp; <a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> MIT</a></p>
+<p align="center"><a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/reference.md"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Docs</a> &nbsp; <a href="#install-in-30-seconds">Install</a> &nbsp; <a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/cover-motion.webp"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/readme/lucide-play.svg" width="16" alt="" /> Cover motion</a> &nbsp; <a href="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> MIT</a></p>
 
 You ask Grok Build for a feature. It writes the code and says it is finished, and a day later you find the tests never ran. You open a new session and explain the whole project again.
 
@@ -59,7 +59,7 @@ You need Node.js and Grok Build. In an interactive terminal, from the project yo
 npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
 ```
 
-The files land in `<project>/.grok/`. Add `--user` to install under `~/.grok/` instead, or use `--package @litfamily/litgrok@1.1.4` to pin this release. Add `--dry-run` to see every destination before anything is written.
+The files land in `<project>/.grok/`. Add `--user` to install under `~/.grok/` instead, or use `--package @litfamily/litgrok@1.1.5` to pin this release. Add `--dry-run` to see every destination before anything is written. At the end the installer offers the extension skills with one `[y/N]`; Enter means no.
 
 Trying a local package instead? Put its real absolute path in a variable, then run these two lines separately:
 
@@ -80,7 +80,7 @@ Then open `index.html` yourself and add, complete and delete an item. That click
 
 ## Carry the work into the next session
 
-For a larger change, start with `/lit-plan`, read the plan it saves, then run `/start-work <plan path>`. Before you stop, ask:
+For a larger change, start with `/lit-plan`, read the plan it saves, and answer `yes`. LitGrok saves a copy of your project files, and Grok works through the plan without asking you anything. A push, a publish, a tag, a version bump or a write outside the project is skipped and listed in one report at the end, with the line that puts your files back. `litgrok start-work autonomy ask` brings back a run that asks. Before you stop, ask:
 
 ```text
 /lit-handoff Record what we built, what we checked, and what remains. Tell me where you saved the handoff.
@@ -88,7 +88,7 @@ For a larger change, start with `/lit-plan`, read the plan it saves, then run `/
 
 Next time, give Grok Build the path it returned and ask it to read the handoff and check the current files before it continues.
 
-Long sessions can write their own handoff. Turn on automatic handoff with `litgrok auto-handoff on <percent>`, choosing the percent yourself, and LitGrok asks the model for a handoff when the context reaches it. It stays off until you do, and it reads the context percent from the optional status row. [What runs by itself and what you run](https://github.com/wjgoarxiv/litgrok#automatic-handoff)
+Long sessions can write their own handoff. Turn on automatic handoff with `litgrok auto-handoff on <percent>`, choosing the percent yourself, and LitGrok asks the model for a handoff when the context reaches it. It stays off until you do, and it reads the context percent from the optional status row. [What runs by itself and what you run](https://github.com/wjgoarxiv/litgrok/blob/main/docs/guide.md#automatic-handoff-in-detail)
 
 ## Routes people use
 
@@ -97,20 +97,21 @@ Long sessions can write their own handoff. Turn on automatic handoff with `litgr
 | `/litwork` | Starts the shipped work checklist for a bounded task. |
 | `handoff` or `/lit-handoff` | Carries the checked result and the next step into another session. |
 | `/lit-brainstorm` | Opens a question into many options and a short list to pick from. |
-| `/lit-plan` | Writes a plan with concrete checks. |
-| `/start-work <approved-plan>` | Executes a plan you approved. |
+| `/lit-plan` | Writes a plan with concrete checks and edits nothing until you answer `yes`. |
+| `/start-work <approved-plan>` | Runs a plan you approved row by row without asking, then gives one report. |
+| `lit adhd`, `lit adhd recap` | The `lit-adhd` skill shows the one thing to do now, or draws the whole road so far as a journey map. Korean by default; add `--en` for English. |
 | `/review-work` | Reviews a plan before work or a change after it, with its evidence. |
 | `/litresearch` | Runs bounded, source-traceable research without overstating the evidence. |
 
 `/skills` lists everything your session loaded. The [skills gallery on GitHub](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills.md) shows all 43 with a picture of each result.
 
-Beyond code, `lit-pptx` and `lit-docx` point you to wjgoarxiv-skills for slide decks, reports and Word documents, each in a design direction it picks for the job and names in the reply with two alternatives (thirteen for decks, six restrained ones for documents); `/frontend-ui-ux` points you to wjgoarxiv-skills, which builds and checks interfaces, `/readme-studio` points you to wjgoarxiv-skills, which writes source-checked READMEs, `lit-humanizer` rewrites stiff English or Korean prose, `lit-schematic` points you to wjgoarxiv-skills, which draws checked P&IDs, equipment layouts and isometric cutaways, `lit-hijack` ports published techniques clean-room with provenance, licence gate and parity proof, `lit-adhd` answers "where was I" across every recent session in a six-line card (`lit adhd recap` draws a journey map of plans, what waits on you and the north star), `ultra-brainstorm` runs a hundred or more cheap idea agents as one workflow after showing the cost, and `lit team <goal>` turns the session into the orchestrator of its own team.
+Beyond code, ten extension skills on the [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) shelf make slide decks (`lit-pptx`), Word documents (`lit-docx`), Excel workbooks (`lit-xlsx`), web pages (`/frontend-ui-ux`), READMEs (`/readme-studio`), equipment drawings (`lit-schematic`), diagrams, data plots and short films. Ask for one, and Grok asks once whether to install it; after your yes it installs the skill and goes on with your request. In the core, `lit-humanizer` rewrites stiff English or Korean prose, `lit-hijack` ports a published technique into your own skill without copying its text, `ultra-brainstorm` runs a hundred or more cheap idea agents as one workflow after showing the cost, and `lit team <goal>` turns the session into the orchestrator of its own team.
 
 ## What changes after install
 
-The installer copies the skills, agents, project rule, and hooks into `.grok/`. The twelve hook registrations in [`hooks/hooks.json`](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/hooks/hooks.json) run only in a trusted Git root, and they log the order of events in `.grok/litgrok/session-ledger/`. Everything runs inside your Grok session, and nothing runs in the background; when the session ends, the work waits for the next one.
+The installer copies the skills, agents, project rule, and hooks into `.grok/`. The twelve hook registrations in [`hooks/hooks.json`](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/hooks/hooks.json) run only in a trusted Git root, and they log the order of events in `.grok/litgrok/session-ledger/`. Everything runs inside your Grok session, and nothing runs in the background; when the session ends, the work waits for the next one.
 
-If you'd like a status row showing the active LitGrok skill, the model and how much context is used, add it with `install --user --status-line`. It writes `[ui.status_line]` into `~/.grok/config.toml` and backs up an existing file first. Once a prompt starts a workflow skill, the row also shows the workflow stage, the tool running now and the last test result. Add `--notify` for Grok's terminal notification when a turn finishes. In a truecolor terminal on a dark background the row is one framed card with a flame pill, a stage map, a task gauge and the context gauge, which moves at every percent, on its bottom edge, and a sunset fills the part no text uses: it moves a step at each redraw while a turn runs and stands still between turns. Ends are round where your terminal or a Nerd Font can draw them; `install --glyphs round` or `square` saves your choice, and `install --round` adds a small icon font when none is here. `LITGROK_HUD_MOTION=off` holds the scene still and `LITGROK_HUD_COLOR=256` keeps the plain rows.
+If you'd like a status row showing the active LitGrok skill, the model and how much context is used, add it with `install --user --status-line`. It writes `[ui.status_line]` into `~/.grok/config.toml` and backs up an existing file first. Once a prompt starts a workflow skill, the row also shows the workflow stage, the tool running now and the last test result. Add `--notify` for Grok's terminal notification when a turn finishes. In a truecolor or 256-colour terminal on a dark background the row is one framed card with a flame pill that carries the installed version, a stage map, a task gauge and the context gauge, which moves at every percent, on its bottom edge, and a sunset fills the part no text uses: it moves a step at each redraw while a turn runs and stands still between turns. Ends are round where your terminal or a Nerd Font can draw them; `install --glyphs round` or `square` saves your choice, and `install --round` adds a small icon font when none is here. `LITGROK_HUD_MOTION=off` holds the scene still and `LITGROK_HUD_COLOR=16` draws the plain unframed rows.
 
 `install`, `uninstall` and `--help` open with the synthwave LIT mark, sized to the terminal. A narrow terminal, one that cannot draw block glyphs, or output to a pipe or a log gets the single line `LIT · grok build`.
 
@@ -149,6 +150,6 @@ If the status row is missing, add it with `install --user --status-line`. Grok r
 
 If LitGrok saves you some re-explaining, a [star on GitHub](https://github.com/wjgoarxiv/litgrok) helps other Grok Build users find it.
 
-[Reference](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/reference.md) · [Changelog](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/CHANGELOG.md) · [Privacy](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/docs/privacy.md) · [MIT license](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/LICENSE) · [Trademark policy](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.4/TRADEMARK.md)
+[Reference](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/reference.md) · [Changelog](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/CHANGELOG.md) · [Privacy](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/docs/privacy.md) · [MIT license](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/LICENSE) · [Trademark policy](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.5/TRADEMARK.md)
 
 The cover is brand motion made with the LitFamily motion skill: animated artwork, with no Grok session recorded in it.
