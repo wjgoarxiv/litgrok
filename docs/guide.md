@@ -104,7 +104,7 @@ Add `--notify` to the same command for a finish alert. It writes a `[ui.notifica
 <details>
 <summary>What the row shows</summary>
 
-In a truecolor or 256-colour terminal on a dark background the row is a framed card. When no LitGrok skill is active it has four lines: `🔥 LIT · ready` on the top edge, the state inside beside a two-row sun over a line of sea, and `ctx 42%` with its gauge, the size of the window, the model with its reasoning effort (shown only when Grok reports one), the session's cost so far and the Git branch on the bottom edge. The card shows no version number. The context gauge stays orange until 70%, turns yellow there and red at 90%. A value Grok does not send shows as `?` or is left out. With 16 colours or none, on a light background, or in a row under 35 cells the same facts are one unframed line, like `[🔥LIT vX.Y.Z] | Grok 4.5 [high] │ ctx [█▎░] 42%/2m │ $0.42 │ git main`.
+In a truecolor or 256-colour terminal on a dark background the row is a framed card. When no LitGrok skill is active it has four lines: `🔥 LIT · ready` on the top edge, the state inside beside a two-row sun over a line of sea, and `ctx 42%` with its gauge, the size of the window, the model with its reasoning effort (shown only when Grok reports one), the session's cost so far and the Git branch on the bottom edge. The top-edge pill carries the installed version (`🔥 LIT v<version>`) and gives it up first when the row is narrow. The context gauge stays orange until 70%, turns yellow there and red at 90%. A value Grok does not send shows as `?` or is left out. With 16 colours or none, on a light background, or in a row under 35 cells the same facts are one unframed line, like `[🔥LIT vX.Y.Z] | Grok 4.5 [high] │ ctx [█▎░] 42%/2m │ $0.42 │ git main`.
 
 The label comes from your latest prompt. LitGrok looks for the first of these names that appears in it: `lit-scientific-visualization`, `lit-handoff`, `lit-brainstorm`, `lit-adhd`, `lit-rewind`, `autoconference`, `autoresearch`, `lit-plan`, `litwork` or `review-work`. A bare `lit` shows as `litwork`. Names inside inline or fenced code don't count, so pasting a snippet won't change the row.
 
@@ -178,7 +178,7 @@ Day to day, most work goes through the commands below. Each one hands Grok Build
 | `/review-work` | Reviews a plan before work or a change after it, with its evidence. |
 | `/litresearch` | Runs bounded, source-traceable research without overstating the evidence. |
 | `lit team <goal>` | Makes this session the orchestrator: it splits the work, launches the team, watches it, merges and re-verifies. |
-| `lit adhd` | Answers "where was I" in six lines; `lit adhd detail` shows the board and `lit adhd recap` replays the sessions. |
+| `lit adhd` | Answers "where was I" in six lines; `lit adhd detail` shows the board and `lit adhd recap` draws a journey map: finished plans, what runs, what waits on you, the north star and one next step. |
 
 A `lit` prompt that fits several skills gets a one-line plan: `litwork` or the named lead first, then up to eight more skills, each cut named; `lit +viz +ui <task>` names them yourself. The plan reaches the model through the project rule, the first tool call and one turn-end check, since Grok Build drops what a prompt hook prints.
 

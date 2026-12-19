@@ -175,10 +175,10 @@ const stamp = (iso) => {
 const code = (text) => `\`${String(text).replace(/`/gu, "'")}\``;
 // One line of data as Markdown text: no line breaks, no tags, and its emphasis marks escaped.
 const bare = (text) => String(text).replace(/\s+/gu, " ").trim();
-const plain = (text) => bare(text).replace(/[<>`]/gu, (ch) => ({ "<": "‹", ">": "›", "`": "'" }[ch])).replace(/[*_|[\]\\]/gu, (ch) => `\\${ch}`);
+export const plain = (text) => bare(text).replace(/[<>`]/gu, (ch) => ({ "<": "‹", ">": "›", "`": "'" }[ch])).replace(/[*_|[\]\\]/gu, (ch) => `\\${ch}`);
 
 // The last question the session asked, from its last assistant words.
-const lastQuestion = (result, escape = plain) => {
+export const lastQuestion = (result, escape = plain) => {
   const text = String(result ?? "");
   const found = [...text.matchAll(/[^.!?。？\n]{4,}[?？]/gu)].at(-1)?.[0];
   return found ? escape(clipToWidth(bare(found), 90)) : null;

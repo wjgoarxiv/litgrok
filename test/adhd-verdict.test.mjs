@@ -193,11 +193,11 @@ describe("lit-adhd verdict CLI", () => {
     assert.equal(readFileSync(victim, "utf8"), "keep");
   });
 
-  it("--recap draws the per-session brief and refuses an unknown session id", () => {
+  it("--recap draws the journey map, and with a session id that session's brief, refusing an unknown id", () => {
     const cwd = project();
     const all = run(cwd, ["--recap", "--lang", "en"]);
     assert.equal(all.code, 0, all.err);
-    assert.match(all.out, /^## 🧭 /u);
+    assert.match(all.out, /^╭─ 🔥 LIT · lit adhd · where you are /u);
     const missing = run(cwd, ["--recap", "zzzz9999"]);
     assert.equal(missing.code, 66);
   });
@@ -238,7 +238,8 @@ describe("lit-recap folded into lit-adhd", () => {
     assert.equal(existsSync(join(root, ".grok", "skills", "lit-recap")), false);
     const skill = read(".grok", "skills", "lit-adhd", "SKILL.md");
     assert.match(skill, /`--verdict` \(the card below\)/u);
-    assert.match(skill, /`--recap \[<session>\]`/u);
+    assert.match(skill, /`--recap --format md`/u);
+    assert.match(skill, /`--recap <session>`/u);
     assert.match(skill, /lit-recap moved into lit-adhd \(lit adhd recap\)\./u);
     const rule = ruleWithDetails(join(root, ".grok"));
     assert.match(rule, /`lit recap`/u);

@@ -21,6 +21,8 @@ const GAUGE_CELLS = 7;
 export { MIN_CARD_CELLS };
 // A wider card would spend Grok's 1024 characters on empty cells.
 const MAX_CARD_CELLS = 200;
+// Above every drop number on the card (6 at most), so the brand pill's version is the first thing a tight row gives up.
+const VERSION_CLIP = 7;
 const MAX_LINES = 5;
 // The map row keeps these cells for the tool in flight, so the sun does not move as tools come and go.
 const CARD_RIGHT_EDGE = 20;
@@ -91,10 +93,11 @@ export function gauge(percent, cells, colour, round) {
 
 const pillSegment = (text, stops, round, options = {}) => {
   const inside = (value) => value.slice(1, -1);
-  const { colourAt = null, inkOf = null, before = '', ...rest } = options;
+  const { colourAt = null, inkOf = null, before = '', bare = null, ...rest } = options;
   const build = (value) => `${before} ${value} `;
+  // A pill with a `bare` form (the label without its version) gives the version up first, then keeps the label whole.
   return segment(build(text), (value) => `${dim(before)}${pill(inside(value.slice(before.length)), stops, round, colourAt, inkOf)}`, {
-    ...rest, minCells: width(build('')) + 1, shrink: (cells) => build(clipCells(text, Math.max(1, cells - width(build(''))))),
+    ...rest, minCells: width(build('')) + 1, shrink: (cells) => (bare ? build(bare) : build(clipCells(text, Math.max(1, cells - width(build('')))))),
   });
 };
 
@@ -270,7 +273,7 @@ function sessionSegment({ name, phase, failed, glyphs }) {
  * blank lines under it tell the next run whether the terminal has grown.
  */
 export function cardLines(card) {
-  const { glyphs, round, phase, activity, workflow, live, looks, discipline, warning, others, figures, notice, now, motion, running, shownLines, spinner, toolName } = card;
+  const { glyphs, round, phase, activity, workflow, live, looks, discipline, version, warning, others, figures, notice, now, motion, running, shownLines, spinner, toolName } = card;
   const W = Math.min(MAX_CARD_CELLS, card.maxCells);
   if (W < MIN_CARD_CELLS) return null;
   const ellipsis = glyphs.ellipsis;
@@ -289,13 +292,15 @@ export function cardLines(card) {
   const working = Boolean(discipline || workflow?.stage);
 
   const label = `${glyphs.fire ? `${glyphs.fire} ` : ''}LIT`;
+  const versioned = version ? `${label} v${version}` : label;
   const crumb = discipline ?? (workflow?.stage ? 'workflow' : phase.phase === 'running' ? 'session' : 'ready');
   const name = rewind ? `✺ REWIND ${crumb}` : clipCells(crumb, 32, ellipsis);
   const bright = tone === 'turn' ? AMBER : running ? ROLES.accent : WHITE;
-  // The brand: 🔥 LIT on the Tokyo Night stops, each letter in its own step's hue. The card shows no version. The
-  // rewind look's rainbow title leaves no room in Grok's 1024 characters for the per-step inks, so there the letters
-  // are the dark ink, which reads at 7:1 or better on every stop.
-  const title = [pillSegment(label, BRAND_STOPS, round, { inkOf: rewind ? null : toneInk }), segment(name, rewind ? rainbow : (text) => fg(text, bright, true), { clip: 0.5, minCells: 2 })];
+  // The brand: 🔥 LIT v<version> on the Tokyo Night stops, each letter in its own step's hue. A source run with no
+  // manifest has no version and keeps 🔥 LIT; a narrow row, or a line near Grok's 1024-character cut, gives the version
+  // up before anything else on the card. The rewind look's rainbow title leaves no room in Grok's 1024 characters for
+  // the per-step inks, so there the letters are the dark ink, which reads at 7:1 or better on every stop.
+  const title = [pillSegment(versioned, BRAND_STOPS, round, { inkOf: rewind ? null : toneInk, ...(version ? { clip: VERSION_CLIP, bare: label } : {}) }), segment(name, rewind ? rainbow : (text) => fg(text, bright, true), { clip: 0.5, minCells: 2 })];
   if (phase.timer) title.push(segment(phase.timer, dim, { drop: 4, lead: ' ', leadPainted: ' ' }));
   const status = [];
   if (activity && phase.phase !== 'idle' && activity.tools > 0) status.push(segment(glyphs.tools(activity.tools), dim, { drop: 6 }));

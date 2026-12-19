@@ -141,7 +141,7 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
 | `--round` | 아이콘 글꼴이 없을 때 상태 행의 둥근 끝을 위한 작은 글꼴을 추가함 | 상태 행의 끝이 네모일 때 |
 | `--user` | `~/.grok/`에 설치해 어느 프로젝트에서나 스킬과 규칙이 있게 함 | 모든 프로젝트에서 쓰고 싶을 때 |
 | `--user`에 붙인 `--status-line` | LIT 상태 행을 켬 | Grok은 상태 행을 사용자 설정에서만 읽음 |
-| `@latest` 자리의 `--package @litfamily/litgrok@1.1.3` | 이 릴리스로 고정 | 팀 전체가 같은 파일을 쓰게 하고 싶을 때 |
+| `@latest` 자리의 `--package @litfamily/litgrok@1.1.4` | 이 릴리스로 고정 | 팀 전체가 같은 파일을 쓰게 하고 싶을 때 |
 
 <details>
 <summary>같은 패키지를 두는 곳: 이 프로젝트, 사용자 계정, Grok Bot</summary>
@@ -264,7 +264,7 @@ LitGrok만으로는 슬라이드, 보고서, 그림을 만들지 않습니다. L
 신뢰와 재시작)이 나옵니다.
 
 <table>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-banner.webp" width="820" alt="터미널에서 실행한 litgrok install: 줄무늬 노을 위의 픽셀 LIT 마크, 현재 버전과 Grok Build skills, project rules, hooks가 적힌 litgrok 줄, Installs into ~/.grok, user scope, 408 files, byte-identical copies 안내, 그리고 LIT 1/1 Ground rules 카드에 Yes 버튼과 No (default) 버튼, 키 안내 y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · 첫 질문</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-banner.webp" width="820" alt="터미널에서 실행한 litgrok install: 줄무늬 노을 위의 픽셀 LIT 마크, 현재 버전과 Grok Build skills, project rules, hooks가 적힌 litgrok 줄, Installs into ~/.grok, user scope, 409 files, byte-identical copies 안내, 그리고 LIT 1/1 Ground rules 카드에 Yes 버튼과 No (default) 버튼, 키 안내 y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · 첫 질문</td></tr>
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-done.webp" width="820" alt="마무리 카드: LitGrok 설치 완료. Installed: scope ~/.grok, files 408 written, status line configured, ground rules in your user rule. Settings: model route host-owned, model picker and output styles left to Grok Build. Next: project hooks require trust from a Git project root; restart Grok Build." /><br /><b>litgrok install</b> · 설치 결과</td></tr>
 </table>
 
@@ -401,8 +401,10 @@ go
   때만 합니다(체크된 계획, 커밋). 세션이 스스로 끝났다고 한 말은 세지 않고, push나 배포는 나에게 묻는 질문으로만 나옵니다.
   권하는 일이 마음에 들면 `go`를 입력하면 됩니다. 아무것도 바꾸지 않습니다.
 - **보드**는 한 마디면 열립니다. `lit adhd 자세히`라고 하면 끝남·진행 중·나를 기다림·남음 개수, 계획마다 진행 막대가 붙은
-  마일스톤, 세션별 카드가 나옵니다. `lit adhd recap [세션]`은 세션들이 한 일을 다시 보여 줍니다. 따로 있던 lit-recap
-  스킬의 일을 이어받았고, `lit recap`이라고 해도 열립니다.
+  마일스톤, 세션별 카드가 나옵니다. `lit adhd recap`은 끝낸 계획을 날짜순 한 길에 놓고, 지금
+  돌아가는 것, 나를 기다리는 것(push 안 한 커밋, 멈춘 단계, 취소된 실행), 북극성까지의 거리, 다음 한 걸음을 여정 지도로
+  보여 줍니다. `lit adhd recap [세션]`은 그 세션이 한 일을 다시 보여 줍니다. 따로 있던 lit-recap 스킬의 일을 이어받았고,
+  `lit recap`이라고 해도 열립니다.
 - **스킬이 여럿 필요한 `lit` 프롬프트**는 한 가지로 짐작하지 않고 짧은 계획을 받습니다. `lit`은 `litwork`를 바탕에 두고
   맞는 스킬을 모두 더하며(곁에 붙는 스킬은 여덟 개까지, 빠진 것은 이유와 함께 밝힙니다), 답의 첫 줄에 그 계획을 적습니다.
   Grok은 각 스킬을 그 부분을 시작할 때 불러오거나 `SKIP <id>: <이유>`를 씁니다. Grok Build는 프롬프트 훅이 출력한 내용을

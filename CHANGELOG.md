@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.4 — 2026-12-19
+
+- `lit adhd recap` now draws a journey map. The plans you finished sit on one route in date order, and the route turns dotted at what runs now and ends at the north star. Under it: what runs now, what waits on you (commits not pushed in the worktrees HANDOFF names, parked steps, a start-work run you cancelled, HANDOFF "Ask" items, a session that asked something), the distance to the north star read from the plan's own table, and one next step in a heavy frame, with a footer of what could not be read. A number appears only when a record holds it, and a north-star bar counts as passed only when the plan row it names is ticked; anything else stays unknown.
+- The map follows `--lang ko|en`, fits 100 columns and turns into a vertical route below that, counts Hangul and emoji as two columns, and wears the LIT colours only on a colour terminal without `NO_COLOR` (`LITGROK_HUD_COLOR` picks the depth). `--glyphs ascii`, or a non-UTF-8 locale, swaps every glyph for ASCII of the same width. `--format md` draws the same five sections as markdown for a chat reply, and the skill tells the model to print it exactly as drawn. `lit adhd recap <session>` still draws that session's cards, and `lit recap` still opens the map with its moved note.
+- A plan whose first lines say `Status: dropped` (or abandoned, superseded, cancelled) is no longer open work: it leaves the roadmap count and the stale list. A `Summary-ko:` line in a plan names it in the Korean recap, and the plan scaffold mentions the line. A `` `v<version>` `` in a plan row's inline code no longer makes the plan look like an unfilled scaffold. Emoji such as ⏳ and ✅ count as two columns in every lit-adhd view, as terminals draw them.
+- The card's brand pill now shows the installed version (`🔥 LIT v1.1.4`); a narrow row, or a line near Grok's 1024-character cut, gives the version up before anything else, and a source run with no install manifest keeps `🔥 LIT`.
+- A reply that starts with `WAITING-ON-USER:` while a plan row is `BLOCKED:` or a step is parked now ends the start-work continuation with the wrap-up, instead of being nudged to carry on.
+- A plan question whose `yes` was refused because another session's run was open now survives the `lit cancel` that ends that run, so the same `yes` starts the plan afterwards.
+- After you update to 1.1.4, Grok Build will ask you to review the hooks again. Run `/hooks-trust` and approve them: the text of the card, goal and start-work hooks changed in this release, and Grok Build asks for a new review whenever a hook's text changes. Nothing else is needed.
+
 ## 1.1.3 — 2026-12-19
 
 - Extensions install from one y/N answer. In a Grok Build session, a request for a moved skill that is not installed now gets one yes/no question in your language (default No) instead of a command to copy; on a yes the agent runs `litgrok extensions install <skill> --yes` itself and carries on from the installed skill. The question says LitGrok installs with `--trust`, so Grok Build trusts the extension's code, and a same-name skill of yours is never deleted.

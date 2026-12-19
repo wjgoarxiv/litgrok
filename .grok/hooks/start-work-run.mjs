@@ -1204,6 +1204,11 @@ function driveActiveTurnEnd({ projectRoot, sessionId, event = {}, records = [], 
     }
     return wrapUp(`${work} is waiting on you.`);
   }
+  // A reply that starts with WAITING-ON-USER: while a row is BLOCKED or a step is parked is the answer the continuation
+  // asks for, so it is not asked again; rows nobody can tick (a success-criteria line) show in the wrap-up list. The
+  // reply text is `lastAssistantMessage`, a host field no Grok Build document names; without it the nudge goes on.
+  const waiting = typeof event.lastAssistantMessage === 'string' && /^\s*WAITING-ON-USER:/u.test(event.lastAssistantMessage);
+  if (waiting && (open.some((row) => row.blocked) || run.parked.length > 0)) return wrapUp(`${work} is waiting on you.`);
   const next = movable[0];
   // A step still filed under a row the model has since ticked: say so once per step, so skip-row and the close-out
   // do not read it under the wrong row. At the close the set-aside line already names every parked step.

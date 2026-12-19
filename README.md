@@ -141,7 +141,7 @@ Its last card should say `LitGrok … is ready` (`Status: Ready` with `--yes`) a
 | `--round` | Adds a small icon font when none is here, for round ends in the status row | The row draws square ends |
 | `--user` | Installs under `~/.grok/`, so the skills and rule are in every project | You want LitGrok everywhere |
 | `--status-line`, added to `--user` | Adds the LIT status row | Grok reads the row only from user settings |
-| `--package @litfamily/litgrok@1.1.3` in place of `@latest` | Pins this release | A team wants everyone on the same files |
+| `--package @litfamily/litgrok@1.1.4` in place of `@latest` | Pins this release | A team wants everyone on the same files |
 
 <details>
 <summary>Where the same package can live: this project, your user account or Grok Bot</summary>
@@ -265,7 +265,7 @@ stay with Grok Build (the model route, the model picker, the output style), and 
 and restarting.
 
 <table>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-banner.webp" width="820" alt="litgrok install in a terminal: the pixel LIT mark over a striped sunset, the line litgrok with Grok Build skills, project rules, and hooks, the intro Installs into ~/.grok, user scope, 408 files, byte-identical copies, and a card titled LIT 1/1 Ground rules with the buttons Yes and No (default), and the keys y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · the first question</td></tr>
+<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-banner.webp" width="820" alt="litgrok install in a terminal: the pixel LIT mark over a striped sunset, the line litgrok with Grok Build skills, project rules, and hooks, the intro Installs into ~/.grok, user scope, 409 files, byte-identical copies, and a card titled LIT 1/1 Ground rules with the buttons Yes and No (default), and the keys y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · the first question</td></tr>
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/install-done.webp" width="820" alt="The closing card: LitGrok is installed. Installed: scope ~/.grok, files 408 written, status line configured, ground rules in your user rule. Settings: model route host-owned, model picker and output styles left to Grok Build. Next: project hooks require trust from a Git project root; restart Grok Build." /><br /><b>litgrok install</b> · the receipt</td></tr>
 </table>
 
@@ -406,8 +406,10 @@ go
   session's own claim, and a push or a release only ever appears as a question for you. If the step is what you want,
   type `go`. Nothing is changed.
 - **The board** is one word away: `lit adhd detail` shows how much is done, in progress, waiting on you and left, each
-  plan as a milestone with a progress bar, and one card per session. `lit adhd recap [session]` replays what the
-  sessions did; it took over from the separate lit-recap skill, and `lit recap` still opens it.
+  plan as a milestone with a progress bar, and one card per session. `lit adhd recap` draws a journey map: the
+  plans you finished on one route in date order, what runs now, what waits on you (unpushed commits, parked steps, a
+  cancelled run), the distance to the north star, and one next step. `lit adhd recap [session]` replays what one
+  session did; the recap took over from the separate lit-recap skill, and `lit recap` still opens it.
 - **A `lit` prompt that needs several skills** gets a short plan instead of one guess: `lit` starts from `litwork`, adds
   every skill that fits (at most eight beside it, each cut named), and says the plan in the reply's first line. Grok
   loads each skill when its part starts or writes `SKIP <id>: <reason>`. Grok Build drops what a prompt hook prints, so
@@ -451,8 +453,8 @@ LIT card. Read it from top to bottom:
 - **Bottom edge:** the context gauge, the model, the cost and the branch. The gauge's filling cell moves at
   every percent; without colour or in ASCII the printed percent gives the exact value.
 
-That is the card of a truecolor terminal on a dark background. The LIT pill runs through the Tokyo Night colours, and the
-card shows no version number. Pills and gauges have round ends there when your terminal or an installed Nerd Font can
+That is the card of a truecolor terminal on a dark background. The LIT pill runs through the Tokyo Night colours and carries
+the installed version; a narrow row drops the version first. Pills and gauges have round ends there when your terminal or an installed Nerd Font can
 draw them, and square ones otherwise; `litgrok install --glyphs round` or `square` saves your choice. A 256-colour
 terminal gets the same card with the nearest colours and square ends. Terminals with 16 colours or none, a light
 background and narrow rows get the same facts in plain unframed rows.

@@ -40,6 +40,22 @@ test('X01: a cancel also drops a waiting plan question, so a later yes starts no
   assert.equal(existsSync(statePath(fx.root)), false, 'no run started');
 });
 
+test('X01: a yes refused by another session\'s open run keeps its question through the cancel that ends that run', (t) => {
+  const fx = project(t);
+  prompt(fx, 'start-work plans/p.md', { sessionId: 'session-a' });
+  assert.equal(current(fx).status, 'active');
+  proposeGoal({ cwd: fx.root, planArg: 'plans/p.md', run: () => ({ status: 1 }), sessionId: 'session-b' });
+  prompt(fx, 'yes', { sessionId: 'session-b' });
+  assert.equal(current(fx).sessionId, 'session-a', 'the refused yes started nothing');
+  assert.equal(existsSync(join(goalDir(fx), 'consent.json')), true, 'the question waits');
+  assert.match(prompt(fx, 'lit cancel', { sessionId: 'session-a' }).json.reason, /cancelled the run of `plans\/p\.md`/u);
+  assert.equal(current(fx).status, 'cancelled');
+  assert.equal(existsSync(join(goalDir(fx), 'consent.json')), true, 'the cancel that ends the other run leaves the refused question');
+  prompt(fx, 'yes', { sessionId: 'session-b' });
+  assert.equal(current(fx).status, 'active', 'the same yes starts the plan now');
+  assert.equal(current(fx).sessionId, 'session-b');
+});
+
 // ---- X04 start-work with no plan named ------------------------------------------------------------------------------
 
 const plan = (fx, name, ticked = false) => writeFileSync(join(fx.root, 'plans', name), `# ${name}\n\n## Todos\n\n- [${ticked ? 'x' : ' '}] 1. Row\n`);

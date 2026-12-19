@@ -515,6 +515,39 @@ test('S-A3-13 and S-A5-03 the continuation names BLOCKED, IMPOSSIBLE and WAITING
   assert.match(reason, /starts with `WAITING-ON-USER:` and stops/u);
 });
 
+// A BLOCKED row beside a row nobody can tick (a success-criteria line) kept the continuation naming the movable row, turn
+// after turn, while the reply already said WAITING-ON-USER:.
+test('9.191 (c) a WAITING-ON-USER: reply while a row is BLOCKED ends the continuation with the wrap-up list', (t) => {
+  const fx = project(t, { rows: ['First row', 'Second row', 'Third row'] });
+  start(fx);
+  writePlan(fx.root, ['First row', 'Second row', 'Third row'], { ticked: ['1'], notes: { 2: 'BLOCKED: needs a decision' } });
+  const ended = stop(fx, { lastAssistantMessage: 'WAITING-ON-USER: row 2 needs a decision.' });
+  assert.equal(ended.json.decision, 'block');
+  assert.doesNotMatch(ended.json.reason, /is still running/u);
+  assert.match(ended.json.reason, /Tell the user exactly/u);
+  assert.match(ended.json.reason, /2\. Second row \(BLOCKED: needs a decision\)/u);
+  assert.equal(stop(fx, { stopHookActive: true, lastAssistantMessage: 'WAITING-ON-USER: row 2 needs a decision.' }).stdout, '', 'the list is shown once');
+});
+
+test('9.191 (c) a WAITING-ON-USER: reply while a step is parked ends the continuation too', (t) => {
+  const fx = project(t);
+  start(fx);
+  assert.equal(shell(fx, `${GIT_PUSH} origin feat/qa`).status, 2);
+  const ended = stop(fx, { lastAssistantMessage: '  WAITING-ON-USER: the push waits for lit approve x.' });
+  assert.doesNotMatch(ended.json.reason, /is still running/u);
+  assert.match(ended.json.reason, /Tell the user exactly/u);
+});
+
+test('9.191 (c) any other reply still gets the next row, and so does a WAITING reply with nothing blocked or parked', (t) => {
+  const blocked = project(t, { rows: ['First row', 'Second row', 'Third row'] });
+  start(blocked);
+  writePlan(blocked.root, ['First row', 'Second row', 'Third row'], { ticked: ['1'], notes: { 2: 'BLOCKED: needs a decision' } });
+  assert.match(stop(blocked, { lastAssistantMessage: 'Row 2 is blocked; I wait on you.' }).json.reason, /Continue with row 3\. Third row/u);
+  const free = project(t);
+  start(free);
+  assert.match(stop(free, { lastAssistantMessage: 'WAITING-ON-USER: done for now.' }).json.reason, /Continue with row 1\. First row/u);
+});
+
 test('S-A3-14 and S-A3-15 a replay that reaches its budget stays parked; output is labelled untrusted', (t) => {
   const fx = project(t);
   start(fx);

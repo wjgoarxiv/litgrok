@@ -1,6 +1,6 @@
 ---
 name: lit-adhd
-description: Where was I, as a verdict card across recent sessions, the next step and what to type; "detail" adds the roadmap board, "recap [session]" the recap. 어디까지, 브리핑.
+description: Where was I, as a verdict card across recent sessions, the next step and what to type; "detail" adds the roadmap board, "recap" draws the journey map. 어디까지, 브리핑.
 user-invocable: true
 argument-hint: "[detail | recap [session]] [--en]"
 goal: never
@@ -21,7 +21,7 @@ The line is advisory prompt guidance. It does not prove that Grok Build selected
 | Ask | Skill | Why |
 | --- | --- | --- |
 | "Where was I? Brief every recent session on one screen." | `lit-adhd` | Drawn KPI board: do this now, at a glance, milestones, done lately, still to do, don't forget. Session cards on request. |
-| "Recap the recent sessions, or one of them." | `lit-adhd` (`lit adhd recap [session]`) | The recap view replaced the separate lit-recap skill; `lit recap` and `litrecap` still open it. |
+| "Recap where things stand, or one session." | `lit-adhd` (`lit adhd recap [session]`) | The recap draws a journey map: finished plans on one route, what runs, what waits on you, the north star and one next step. With a session id it draws that session's cards. It replaced the separate lit-recap skill; `lit recap` and `litrecap` still open it. |
 | "Save where this session stands for the next one." | `lit-handoff` | A handoff file the next session reads; `lit-adhd` reads handoffs as one source among several. |
 | "Keep this session on track toward its goal." | `litgoal` | Goals live in their session; the brief shows open plans, not goal ledgers. |
 | "Is this port correct and safe to merge?" | `review-work` | Work review reads the diff. |
@@ -48,14 +48,15 @@ lit adhd recap 3fa9c1d2
 | --- | --- |
 | `lit adhd`, `lit rewind`, no view word | `--verdict` (the card below) |
 | `lit adhd detail`, `자세히`, "show every session" | `--brief --detail` (the KPI board, then the per-session brief under a `---` rule) |
-| `lit adhd recap [session]` | `--recap [<session>]` (the per-session brief alone; one session when its id or first eight characters is given) |
-| `lit recap`, `litrecap` | `--recap [<session>] --moved` (the same view, with the moved note as its first line) |
+| `lit adhd recap` | `--recap --format md` (the journey map as markdown; see "The recap") |
+| `lit adhd recap <session>` | `--recap <session>` (that session's cards alone; its id or first eight characters) |
+| `lit recap`, `litrecap` | `--recap --format md --moved` (the same map, with the moved note as its first line) |
 
 ```text
 node <SKILL_ROOT>/scripts/rewind.mjs --verdict
 ```
 
-The collector draws Korean by default, whatever language the prompt looks like. Add `--en` only when the prompt itself contains `--en`, `in English` or `영어로` (the collector's `langForPrompt` rule); never choose English because the prompt is written in English. `SKILL_ROOT` is the directory that holds this `SKILL.md`. Resolve the helper from there, never from the working directory or another cached copy. When the prompt was `lit recap` or `litrecap`, add `--moved`: the collector then prints `lit-recap moved into lit-adhd (lit adhd recap).` as the first line of the output, and you print the output as given, adding nothing above it.
+The collector draws Korean by default, whatever language the prompt looks like. Add `--en` only when the prompt itself contains `--en`, `in English` or `영어로` (the collector's `langForPrompt` rule); never choose English because the prompt is written in English. `SKILL_ROOT` is the directory that holds this `SKILL.md`. Resolve the helper from there, never from the working directory or another cached copy. When the prompt was `lit recap` or `litrecap`, add `--moved` (and a session id only when the user gave one): the collector then prints `lit-recap moved into lit-adhd (lit adhd recap).` as the first line of the output, and you print the output as given, adding nothing above it.
 
 ### The verdict card (default)
 
@@ -100,6 +101,18 @@ The board never shows a session id, a commit hash, a raw status code (`waiting-o
 
 **Bars and gauges, required.** The board's bars are ten cells of `█` and `░` followed by `k/n` (and `(p%)` on the overall line), drawn by code only when a total above zero is recorded. In the detail brief, a gauge appears only when both numbers are real, in the form `[▉▉▉░░] 3/5` (filled `▉` done, light `░` remaining, then done/total). An unknown total has no gauge: the card states what is known in words instead. Never a question-mark gauge, never a guess, never an estimate, never a gauge of your own.
 
+### The recap (`lit adhd recap`): the journey map
+
+`lit adhd recap` replaced the separate lit-recap skill and draws a journey map. The collector (`scripts/lib/journey.mjs`: `buildJourney`, `renderJourney`, `renderJourneyMarkdown`) reads the plans, the start-work run record, HANDOFF and the north-star table and draws five sections, Korean or English by `--lang`:
+
+- a header with a one-line summary (the HANDOFF title and counts) and then **① the road so far**: finished plans (✓) and plans whose open rows are all marked `IMPOSSIBLE:` (◐) as stations on one route in date order, eight at most, then the running start-work run (●), the lanes of HANDOFF's `## Current State` table that has a Report column (●, `reports k/n present`: files that exist, never a gauge), and the open plan changed last (○), ending at ★; one numbered line per station with its date, name and a `k/n` bar. A name is the plan's `# ` title without ` — Work Plan` and a leading date; with `--lang ko` a plan's `Summary-ko:` line (first 40 lines) is used instead. Nothing is translated.
+- **② running now**: this session, other active sessions, the run, the lanes, and a run the user cancelled.
+- **③ waiting on you**: commits not pushed in each worktree and each `.worktrees/<dir>` HANDOFF names (shown as a question, never done), sessions that asked something, parked steps (`lit approve` / `lit deny`), HANDOFF Next Steps items that start with "Ask", and a cancelled run whose plan is still open ("start it again?").
+- **④ the north star**: the plan a HANDOFF line `north-star: plans/<file>.md` names, else the newest plan with a "north star" or "북극성" heading. A bar counts as passed only when the plan row its table names (`row N`) is ticked; a bar with no row makes the count `unknown` and shows no gauge. The roadmap bar is the ticked rows of the open plans. Open plans untouched for 3 days or more are listed at 100 columns. A plan whose first 40 lines say `Status: dropped` (or abandoned, superseded, cancelled) is not open work: it leaves every count and appears once as dropped.
+- **⑤ one next step** in a heavy frame: a parked step first, else the collector's next step, else the first open HANDOFF Next Steps item (one that only asks for the lane reports is skipped, and the map says so, when every report file exists). Nothing runs on its own. A footer names what could not be read.
+
+In chat, run it as markdown, `--recap --format md --lang <ko|en>`, and print what it draws exactly as drawn: the title, the one-line blockquote, the route in its text block, the plan table, the sections, the north-star table and bars, the next-step quote and the footer. Do not translate, reorder, round or fill in a line, add a gauge of your own, or turn an unknown into a number; what the map marks unknown stays unknown. In a terminal the same collector draws plain text at 100 columns (60 or more degrades to a vertical route; no line is wider than `--width`, the terminal, or `COLUMNS`), counting Hangul and emoji glyphs as two columns. It is coloured only on a terminal without `NO_COLOR` (`LITGROK_HUD_COLOR` picks the depth, truecolor or 256) and uses ASCII glyphs with `--glyphs ascii` or a non-UTF-8 locale. `--json` carries the same facts under `journey`.
+
 Reader mode is the default conversational projection: the board is the result, so give it and nothing more. Collector metadata such as byte budgets, source maps and file paths stays internal; technical or audit detail appears only when the current request asks for it, and `--json` serves that audit request. A material failure, risk or uncertainty stays visible, and the brief already carries it: a source that read `unknown` is named once on its last line, and a truncated read says older sessions were not read.
 
 ## #contract.output_channels
@@ -131,6 +144,7 @@ limitations_channel: inline
 - Do not add a reminder, a milestone or a count the board does not hold.
 - Do not offer more than one next step, and do not start it.
 - Do not answer `lit recap` from memory of this conversation. The recap is the collector's `--recap` view.
+- Do not rewrite the journey map, translate its plan titles or HANDOFF lines, or fill in a north-star bar the plan's table does not tie to a ticked row.
 
 ## Where the records come from
 
@@ -181,7 +195,7 @@ Grok Build keeps no workflow stack on disk. The collector leaves those lists emp
 
 ## Where lit-recap went
 
-lit-recap was a separate skill that rebuilt one session's story by hand. Its job is now the recap view of this skill, drawn by the same collector from the same records, so the recap and the card never disagree. `lit recap`, `litrecap` and `lit adhd recap [session]` all open it; the first two say once that lit-recap moved. No `/lit-recap` skill ships any more, so that slash name no longer appears in `/skills`.
+lit-recap was a separate skill that rebuilt one session's story by hand. Its job is now the recap view of this skill, drawn by the same collector from the same records, so the recap and the card never disagree. `lit recap`, `litrecap` and `lit adhd recap [session]` all open it (the journey map, or that session's cards with an id); the first two say once that lit-recap moved. No `/lit-recap` skill ships any more, so that slash name no longer appears in `/skills`.
 
 ## Stack behavior
 

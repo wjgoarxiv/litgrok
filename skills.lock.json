@@ -55,7 +55,7 @@
       "maxSkillBytes": 29000,
       "minFiles": 14,
       "maxFiles": 21,
-      "maxBytes": 202000
+      "maxBytes": 240000
     },
     "lit-brainstorm": {
       "minSkillBytes": 10800,
@@ -153,7 +153,7 @@
       "maxSkillBytes": 10200,
       "minFiles": 6,
       "maxFiles": 9,
-      "maxBytes": 72000
+      "maxBytes": 72500
     },
     "lit-pptx": {
       "minSkillBytes": 3800,
@@ -369,12 +369,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 22026,
-        "sha256": "5de6ada81ed134d98b852878e4b57abcfce53c1d3b06e31ae5bf1f7c69d99abc"
+        "bytes": 25772,
+        "sha256": "6bd70f3a944edc3930143860b13c4e4da85931cfc6224ffaad8d4f27ee77b2f4"
       },
-      "files": 15,
-      "bytes": 159309,
-      "sha256": "a6bd2d2614ca1c4289521788774f5721483d033cfe0261612080ff9ef1da1cb7"
+      "files": 16,
+      "bytes": 236708,
+      "sha256": "870855af9896eeeaa0d52a84c6e0f7dcacc1696dd74b2aa5d401640ee7d39b43"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -499,8 +499,8 @@
         "sha256": "f33b1eaea9a320fea43390ab3c97ff299de55ac4429fc9163891b099b501fcff"
       },
       "files": 8,
-      "bytes": 71992,
-      "sha256": "73f164f4e497c3ca9d1c83fbe1dd30096a70db0f43325a8b3f95d0cd6279003b"
+      "bytes": 72098,
+      "sha256": "0b4b0fe8e922fc21439c5b6c8271adfbe4aeaa828062d5f90c28730e25059b35"
     },
     "lit-pptx": {
       "skillMd": {
@@ -858,6 +858,7 @@
     ".grok/skills/lit-adhd/scripts/lib/brief.mjs",
     ".grok/skills/lit-adhd/scripts/lib/collect.mjs",
     ".grok/skills/lit-adhd/scripts/lib/gauge.mjs",
+    ".grok/skills/lit-adhd/scripts/lib/journey.mjs",
     ".grok/skills/lit-adhd/scripts/lib/next-step.mjs",
     ".grok/skills/lit-adhd/scripts/lib/plan-task-rows.mjs",
     ".grok/skills/lit-adhd/scripts/lib/project-state-root.mjs",

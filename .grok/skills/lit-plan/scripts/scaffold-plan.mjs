@@ -55,6 +55,7 @@ export function buildPlanSkeleton(slug) {
 ## TL;DR (For humans)
 <!-- Fill this LAST, after the detailed plan below is written, so it summarizes the REAL plan. -->
 <!-- Plain language for a non-engineer: NO file paths, NO todo numbers, NO wave or subagent names. -->
+<!-- Optional: a line "Summary-ko: 한 줄 요약" here names this plan in the Korean lit adhd recap. -->
 
 **What you'll get:** <fill last — deliverables in human terms, 1-2 sentences>
 

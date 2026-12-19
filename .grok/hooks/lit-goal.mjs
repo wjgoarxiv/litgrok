@@ -134,6 +134,8 @@ function startRefusal({ workspaceRoot, sessionId, plan, now }) {
     const state = readRecord(join(ledger, name));
     if (!state || state.sessionId === sessionId || state.stage !== 'work' || state.ended !== false) continue;
     if (now - Date.parse(state.updatedAt) > RUN_FRESH_MS) continue;
+    // The work row a cancelled or ended run left behind is not a run going on: the cancel that ends it lets a refused yes start.
+    if (run && run.sessionId === state.sessionId && run.status !== 'active') continue;
     // A run whose own plan has every row ticked is finished, whatever its row still says.
     if (typeof state.planPath === 'string' && finished(root, state.planPath)) continue;
     return `another session's start-work is running (session ${String(state.sessionId).slice(0, 8)})`;
@@ -221,8 +223,9 @@ export function answerGoalPrompt({ workspaceRoot, sessionId, prompt, eventCwd = 
   let directory = goalDirectory(workspaceRoot);
   // A go hint is for the turn that typed `go`; the next prompt drops it unread.
   if (directory !== null) dropGoHint(directory, sessionId);
-  // A typed cancel also drops a waiting plan question, so a later `yes` starts nothing.
-  if (directory !== null && CANCEL_PROMPT.test(String(prompt ?? ''))) removeRecord(directory, 'consent.json');
+  // A typed cancel also drops a waiting plan question, so a later `yes` starts nothing. A question whose start was refused
+  // (another session's run was open) stays: the cancel that ends that run is what lets it start.
+  if (directory !== null && CANCEL_PROMPT.test(String(prompt ?? '')) && readRecord(join(directory, 'consent.json'))?.refused !== true) removeRecord(directory, 'consent.json');
   let reply = consentAnswer(prompt);
   const go = reply === null && isGoPrompt(prompt);
   const found = findConsent(workspaceRoot, eventCwd, now);
@@ -256,6 +259,8 @@ export function answerGoalPrompt({ workspaceRoot, sessionId, prompt, eventCwd = 
     const condition = reply === 'yes goal' ? consent.condition : null;
     const reason = typeof consent.condition === 'string' ? GOAL_STATUS.declinedGoal : consent.reason ?? null;
     const refusal = startRefusal({ workspaceRoot, sessionId, plan, now });
+    // The question stays, marked as refused, so the `lit cancel` that ends the other run does not drop it.
+    if (refusal) writeRecord(found.directory, 'consent.json', { ...consent, refused: true });
     if (refusal) return { did: 'refused', id, status: answer(directory, id, 'refused', GOAL_STATUS.refused(refusal), now) };
     removeRecord(found.directory, 'consent.json');
     // The same row change `/start-work <plan>` makes: this session is now in the work stage.
