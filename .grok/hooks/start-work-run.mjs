@@ -1223,7 +1223,12 @@ function driveActiveTurnEnd({ projectRoot, sessionId, event = {}, records = [], 
   const parkedNote = run.parked.length ? ` ${run.parked.length} parked step${run.parked.length === 1 ? ' waits' : 's wait'} for the wrap-up list.` : '';
   // A model that stopped to ask "may I start?" gets the answer here: the typed start was it.
   const approvalNote = done === 0 ? ' The typed start-work was the user\'s approval of this plan: do not ask again, begin with this row.' : '';
-  return nudge('continue', `${tickNote}start-work ${work} is still running: ${done} of ${plan.rows.length} rows are ticked. Continue with row ${rowLabel(next)} and tick it in the plan when its check passes. ${CONTINUE_GUIDE}${approvalNote}${parkedNote}${charterNote(run)}`);
+  // The second nudge for a row that has not moved, the last the budget allows, offers the mid-run check once per row.
+  const offered = Array.isArray(run.crucibleOffered) ? run.crucibleOffered : [];
+  const offer = unchanged && run.budget.nudges === 1 && !offered.includes(next.id);
+  if (offer) run.crucibleOffered = [...offered, next.id];
+  const checkNote = offer ? ` This is the last nudge for row ${rowLabel(next)}: if it keeps failing, load the \`lit-crucible\` skill for a mid-run check of ${codeSpan(run.plan)} (CONTINUE, FIX or STOP) before another try. It is a skill, not a shell command.` : '';
+  return nudge('continue', `${tickNote}start-work ${work} is still running: ${done} of ${plan.rows.length} rows are ticked. Continue with row ${rowLabel(next)} and tick it in the plan when its check passes. ${CONTINUE_GUIDE}${approvalNote}${parkedNote}${charterNote(run)}${checkNote}`);
 }
 
 // ---- answers ----------------------------------------------------------------------------------------

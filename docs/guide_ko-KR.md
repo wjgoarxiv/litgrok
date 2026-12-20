@@ -143,6 +143,8 @@ Build가 프롬프트 훅의 출력을 버리기 때문입니다.
 | 5. 검토 | `/review-work` | 파일을 고치지 않는 여러 갈래로 검토하고, 발견한 문제부터 알려 줍니다 |
 | 6. 넘겨주기 | `handoff` 또는 `/lit-handoff` | 만든 것, 확인한 것, 남은 것을 `.handoff/HANDOFF.md`에 남깁니다 |
 
+`lit crucible`은 이미 있는 계획도 점검하며, 답변 첫 줄에 세 가지 모드 중 어느 쪽인지 밝힙니다. 계획이 없으면 예전처럼 계획 준비 자료를 만듭니다. 계획이 있고 체크한 행이 없으면 프리모템입니다. 실패할 만한 원인을 최대 다섯 가지, 각각 해당 계획 행과 작은 확인 하나와 함께 적고, 실행이 사람을 기다릴 지점과 멈춰야 할 신호도 알려 줍니다. 실행 중이거나 체크한 행이 있으면 `CONTINUE`, `FIX`(고칠 계획 줄만), `STOP`(사람이 정해야 할 한 가지, 해당 행 아래 `BLOCKED:` 줄로 기록) 중 하나로 답합니다. 판단은 세션 자신의 요약이 아니라 파일 경로와 `git` 원본 출력만 받은 읽기 전용 `explore` 도우미가 새로 맡습니다. `lit crucible plans/<이름>.md`로 계획을 지정하며, 열린 계획이 여럿인데 경로가 없으면 어느 것인지 묻습니다. Grok Build는 프롬프트 훅의 출력을 버리므로 모드는 스킬 문서가 정합니다. 훅이 하는 일은 하나, 진행이 없는 행에 대한 `Stop` 훅의 두 번째 재촉에서 이 점검을 그 행에 한 번만 알려 주는 것입니다. 훅이 볼 수 없는 두 경우, 되돌리기 어려운 단계 바로 전과 계획이 믿은 사실이 틀렸다고 드러났을 때는 `start-work` 문서에 적혀 있습니다. 행이 여덟 개 이상이거나 푸시, 배포, 마이그레이션, 삭제 행이 있는 계획이면 `lit-plan`이 승인 질문 바로 위, 마지막 줄 바로 위 줄에 프리모템을 권합니다.
+
 ## 자주 쓰는 명령
 
 스킬 43개, 에이전트 11개, 프로젝트 규칙 하나, 훅 등록 열두 개가 들어 있고, 평소에는 아래 명령 몇 가지만 입력해도
@@ -338,8 +340,8 @@ LitGrok만으로는 슬라이드, 보고서, 그림을 만들지 않습니다. L
 신뢰와 재시작)이 나옵니다. 그 카드 뒤에는 아직 없는 [확장](#확장-스킬)을 설치할지 `[y/N]`으로 한 번 묻습니다.
 
 <table>
-<tr><td colspan="2" valign="top"><img src="./assets/showcase/install-banner.webp" width="820" alt="터미널에서 실행한 litgrok install: 줄무늬 노을 위의 픽셀 LIT 마크, 현재 버전과 Grok Build skills, project rules, hooks가 적힌 litgrok 줄, Installs into ~/.grok, user scope, 409 files, byte-identical copies 안내, 그리고 LIT 1/1 Ground rules 카드에 Yes 버튼과 No (default) 버튼, 키 안내 y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · 첫 질문</td></tr>
-<tr><td colspan="2" valign="top"><img src="./assets/showcase/install-done.webp" width="820" alt="마무리 카드: LitGrok 설치 완료. Installed: scope ~/.grok, files 409 written, status line configured, ground rules in your user rule. Settings: model route host-owned, model picker and output styles left to Grok Build. Next: project hooks require trust from a Git project root; restart Grok Build." /><br /><b>litgrok install</b> · 설치 결과</td></tr>
+<tr><td colspan="2" valign="top"><img src="./assets/showcase/install-banner.webp" width="820" alt="터미널에서 실행한 litgrok install: 줄무늬 노을 위의 픽셀 LIT 마크, 현재 버전과 Grok Build skills, project rules, hooks가 적힌 litgrok 줄, Installs into ~/.grok, user scope, byte-identical copies 안내, 그리고 LIT 1/1 Ground rules 카드에 Yes 버튼과 No (default) 버튼, 키 안내 y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · 첫 질문</td></tr>
+<tr><td colspan="2" valign="top"><img src="./assets/showcase/install-done.webp" width="820" alt="마무리 카드: LitGrok 설치 완료. Installed: scope ~/.grok, files written, status line configured, ground rules in your user rule. Settings: model route host-owned, model picker and output styles left to Grok Build. Next: project hooks require trust from a Git project root; restart Grok Build." /><br /><b>litgrok install</b> · 설치 결과</td></tr>
 </table>
 
 ### 일하는 모습 지켜보기
@@ -427,7 +429,7 @@ LitGrok만으로는 슬라이드, 보고서, 그림을 만들지 않습니다. L
 | `--round` | 아이콘 글꼴이 없을 때 상태 행의 둥근 끝을 위한 작은 글꼴을 추가함 | 상태 행의 끝이 네모일 때 |
 | `--user` | `~/.grok/`에 설치해 어느 프로젝트에서나 스킬과 규칙이 있게 함 | 모든 프로젝트에서 쓰고 싶을 때 |
 | `--user`에 붙인 `--status-line` | LIT 상태 행을 켬 | Grok은 상태 행을 사용자 설정에서만 읽음 |
-| `@latest` 자리의 `--package @litfamily/litgrok@1.1.7` | 이 릴리스로 고정 | 팀 전체가 같은 파일을 쓰게 하고 싶을 때 |
+| `@latest` 자리의 `--package @litfamily/litgrok@1.1.8` | 이 릴리스로 고정 | 팀 전체가 같은 파일을 쓰게 하고 싶을 때 |
 
 <details>
 <summary>같은 패키지를 두는 곳: 이 프로젝트, 사용자 계정, Grok Bot</summary>

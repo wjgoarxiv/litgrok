@@ -23,7 +23,7 @@ export const QUESTIONS = Object.freeze([
   { ask: 'Send a terminal notification when a turn finishes?', standard: 'no', flags: ['--user', '--notify'], other: 'yes' },
   { ask: 'Add the short LitGrok ground rules to the LitGrok rule file?', standard: 'yes', flags: ['--no-ground'], other: 'no' },
   { ask: 'Which ends should the status row draw?', standard: 'auto, or the choice saved earlier', flags: ['--glyphs'], other: 'round, square or auto after the flag' },
-  { ask: 'At what context percent should the automatic handoff run?', standard: 'off, or the choice saved earlier', flags: ['--auto-handoff'], other: 'a whole number from 1 to 99, or off, after the flag; 80 is a good start. It is saved for every project with --user, and for this project without it' },
+  { ask: 'At what context percent should the automatic handoff run?', standard: 'off, or the choice saved earlier', flags: ['--auto-handoff'], other: 'a whole number from 1 to 99, or off, after the flag; 40 is a good start. It is saved for every project with --user, and for this project without it' },
   { ask: 'Which permission mode should this install record?', standard: 'safe', flags: ['--permission-mode', '--yolo'], other: 'safe, balanced or yolo after the first flag, or yolo with the second' },
 ]);
 

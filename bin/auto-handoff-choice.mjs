@@ -12,7 +12,7 @@ const hooks = () => import('../.grok/hooks/auto-handoff.mjs');
 export const FLAG = '--auto-handoff';
 const TITLE = 'Auto handoff';
 const NOTE = 'When the chat fills up, LIT writes a handoff note so nothing is lost. At how much context?';
-const START = 80;
+const START = 40;
 const INFO = 'A Grok Build hook cannot start /compact, so LIT writes the note and asks you to run it; a start-work run writes it and goes on. Grok compacts by itself at 85% by default, so pick a lower point.';
 const PLAIN = 'Auto handoff: at what context percent should LIT write a handoff note? A whole number from 1 to 99, or off';
 

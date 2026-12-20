@@ -206,6 +206,9 @@ const REFERENCE_SETS = new Map([
     'plan-schema.md',
     'start-work-handoff-contract.md',
   ]],
+  ['lit-crucible', [
+    'premortem.md',
+  ]],
   ['lit-hijack', [
     'capture-and-provenance.md',
     'clean-room-build.md',

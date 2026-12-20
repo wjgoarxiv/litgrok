@@ -77,7 +77,7 @@ Check first that Node.js and Grok Build are installed and that this folder is th
    - Add the short LitGrok ground rules to the LitGrok rule file? Default: yes. --no-ground: no.
    - Which ends should the status row draw? Default: auto, or the choice saved earlier. --glyphs: round, square or auto after the flag.
    - Which permission mode should this install record? Default: safe. --permission-mode --yolo: safe, balanced or yolo after the first flag, or yolo with the second.
-   - At what context percent should the automatic handoff run? Default: off, or the choice saved earlier. --auto-handoff: a whole number from 1 to 99, or off, after the flag; 80 is a good start. With --user it holds for every project; without it, for this project only.
+   - At what context percent should the automatic handoff run? Default: off, or the choice saved earlier. --auto-handoff: a whole number from 1 to 99, or off, after the flag; 40 is a good start. With --user it holds for every project; without it, for this project only.
    - Icon font: --round adds SymbolsNerdFontMono-Regular.ttf and its license to ~/Library/Fonts (macOS) or ${XDG_DATA_HOME:-~/.local/share}/fonts (Linux), only when no icon font is here. On Windows it adds no font.
 3. Wait for my yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for me.
 4. Install:

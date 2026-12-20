@@ -314,3 +314,12 @@ test('X23 case 5: a plan with no task rows is skipped for the older valid one', 
   sessionStart(fx);
   assert.match(firstCall(fx), /`plans\/p\.md`/u);
 });
+
+test('litgrok why names lit-crucible for `lit crucible`, with no plan', async () => {
+  for (const prompt of ['lit crucible plans/a.md', 'lit +crucible plans/a.md']) {
+    const out = [];
+    const status = await litgrok(['why', prompt], { env: {}, stdout: { write: (text) => out.push(text) }, stderr: { write: () => {} } });
+    assert.ok(!status, prompt);
+    assert.match(out.join(''), /lit-crucible/u, prompt);
+  }
+});

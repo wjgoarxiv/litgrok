@@ -36,6 +36,7 @@ function turnStart(records, promptId) {
   return {
     since: start ? Date.parse(start.recordedAt) : null,
     litPlanTurn: start?.discipline === 'lit-plan',
+    crucibleTurn: start?.discipline === 'lit-crucible',
   };
 }
 
@@ -69,7 +70,9 @@ export function evaluatePlanGate({ event, workspaceRoot, sessionId, ledgerFile }
   if (event.subagentType !== undefined) return { block: false };
 
   const records = readLedgerRecords(ledgerFile, sessionId);
-  const { since, litPlanTurn } = turnStart(records, event.promptId);
+  const { since, litPlanTurn, crucibleTurn } = turnStart(records, event.promptId);
+  // A premortem or mid-run turn judges a plan that exists; it asks for no plan file, in any permission mode.
+  if (crucibleTurn) return { block: false };
   const planMode = event.permissionMode === 'plan' || litPlanTurn;
   const written = plansWrittenSince(workspaceRoot, since);
   const newest = written[0];

@@ -143,6 +143,8 @@ skip any step you do not need. Every step is a skill you call by name with a sla
 | 5. Review | `/review-work` | Read-only review lanes, findings first |
 | 6. Hand off | `handoff` or `/lit-handoff` | What was built, checked and left, saved to `.handoff/HANDOFF.md` |
 
+`lit crucible` also judges a plan you already have, and it says which of its three modes it is in on the first line. With no plan it makes the planning packet as before. With a plan and no ticked row it is a premortem: up to five likely causes of failure, each with its plan row and one small check, where the run would wait for you, and what should make you stop. During a run, or once a row is ticked, it answers `CONTINUE`, `FIX` (only the plan lines to change) or `STOP` (the one decision you need to make, written as a `BLOCKED:` line under the row), judged by a fresh read-only `explore` helper that is given file paths and the raw `git` output rather than the session's own summary. `lit crucible plans/<name>.md` names the plan; with several open plans and no path it asks which one. Grok Build drops the output of a prompt hook, so the skill text chooses the mode. The one thing a hook does is the `Stop` hook's second nudge for a row that has not moved, which mentions the check once for that row. Two cases no hook can see are named in the `start-work` text: right before a step that is hard to undo, and when a fact the plan relied on proves wrong. `lit-plan` offers the premortem on the line above the last one (the approval question) for a plan of eight or more rows, or one with a push, publish, migration or delete row.
+
 ## The routes you will use most
 
 It ships 43 skills, 11 agents, one project rule, and twelve hook registrations, and most days you type a handful of
@@ -343,8 +345,8 @@ stay with Grok Build (the model route, the model picker, the output style), and 
 and restarting. After that card, one `[y/N]` offers the [extensions](#extensions) you do not have yet.
 
 <table>
-<tr><td colspan="2" valign="top"><img src="./assets/showcase/install-banner.webp" width="820" alt="litgrok install in a terminal: the pixel LIT mark over a striped sunset, the line litgrok with Grok Build skills, project rules, and hooks, the intro Installs into ~/.grok, user scope, 409 files, byte-identical copies, and a card titled LIT 1/1 Ground rules with the buttons Yes and No (default), and the keys y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · the first question</td></tr>
-<tr><td colspan="2" valign="top"><img src="./assets/showcase/install-done.webp" width="820" alt="The closing card: LitGrok is installed. Installed: scope ~/.grok, files 409 written, status line configured, ground rules in your user rule. Settings: model route host-owned, model picker and output styles left to Grok Build. Next: project hooks require trust from a Git project root; restart Grok Build." /><br /><b>litgrok install</b> · the receipt</td></tr>
+<tr><td colspan="2" valign="top"><img src="./assets/showcase/install-banner.webp" width="820" alt="litgrok install in a terminal: the pixel LIT mark over a striped sunset, the line litgrok with Grok Build skills, project rules, and hooks, the intro Installs into ~/.grok, user scope, byte-identical copies, and a card titled LIT 1/1 Ground rules with the buttons Yes and No (default), and the keys y / n answer, arrows switch, Enter = No." /><br /><b>litgrok install</b> · the first question</td></tr>
+<tr><td colspan="2" valign="top"><img src="./assets/showcase/install-done.webp" width="820" alt="The closing card: LitGrok is installed. Installed: scope ~/.grok, files written, status line configured, ground rules in your user rule. Settings: model route host-owned, model picker and output styles left to Grok Build. Next: project hooks require trust from a Git project root; restart Grok Build." /><br /><b>litgrok install</b> · the receipt</td></tr>
 </table>
 
 ### Watch the work
@@ -435,7 +437,7 @@ Its last card should say `LitGrok <version> is installed` (`Status: Ready` with 
 | `--round` | Adds a small icon font when none is here, for round ends in the status row | The row draws square ends |
 | `--user` | Installs under `~/.grok/`, so the skills and rule are in every project | You want LitGrok everywhere |
 | `--status-line`, added to `--user` | Adds the LIT status row | Grok reads the row only from user settings |
-| `--package @litfamily/litgrok@1.1.7` in place of `@latest` | Pins this release | A team wants everyone on the same files |
+| `--package @litfamily/litgrok@1.1.8` in place of `@latest` | Pins this release | A team wants everyone on the same files |
 
 <details>
 <summary>Where the same package can live: this project, your user account or Grok Bot</summary>

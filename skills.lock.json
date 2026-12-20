@@ -104,7 +104,7 @@
       "maxSkillBytes": 15000,
       "minFiles": 1,
       "maxFiles": 2,
-      "maxBytes": 15000
+      "maxBytes": 17500
     },
     "lit-diagram-drawer": {
       "minSkillBytes": 4000,
@@ -150,7 +150,7 @@
     },
     "lit-plan": {
       "minSkillBytes": 5800,
-      "maxSkillBytes": 10200,
+      "maxSkillBytes": 10400,
       "minFiles": 6,
       "maxFiles": 9,
       "maxBytes": 72500
@@ -432,12 +432,12 @@
     },
     "lit-crucible": {
       "skillMd": {
-        "bytes": 9836,
-        "sha256": "bf9a2e5f8daf4bc906988dc20cba19d2e58ec5ad2061fbb52eae048cb34d290b"
+        "bytes": 11978,
+        "sha256": "ede9bd009737dd86421ed69d57774387abb524174eb324ce79e0244de5cc4482"
       },
-      "files": 1,
-      "bytes": 9836,
-      "sha256": "b81d1d6464ca9c5e79c0daf7a8508cdc93f7adc66f0f5b9eac8d97a78e814af2"
+      "files": 2,
+      "bytes": 17456,
+      "sha256": "34a74b965239585fc3f7e52765b825ef686254938d08cbc2804f7f85528ee248"
     },
     "lit-diagram-drawer": {
       "skillMd": {
@@ -495,12 +495,12 @@
     },
     "lit-plan": {
       "skillMd": {
-        "bytes": 10086,
-        "sha256": "38ab6c7940aac57c758a34470b2e0d6d92100561db6864c0c7c2aa84ceb273eb"
+        "bytes": 10217,
+        "sha256": "5630062bbe05451c2f36813f75053fdb8122f9bcc1260c7630134732dddf3d62"
       },
       "files": 8,
-      "bytes": 70697,
-      "sha256": "b1df1450850b5d3a26371e4f99f1d99cc8e756c1c1384b202688f332bae7b81c"
+      "bytes": 70828,
+      "sha256": "8db0f6d9364a373183d005a015cdaf85f5b04a5a19ca4655c920fa26a244dcf8"
     },
     "lit-pptx": {
       "skillMd": {
@@ -571,8 +571,8 @@
         "sha256": "617d6d9a84b4842d0c75e2bd05617fd494a1f96f3987a6ec98b96e9c81a43d48"
       },
       "files": 4,
-      "bytes": 45395,
-      "sha256": "1c4e35d1c8da0e945e4ada6f43391fb523fd749ef18b70185fdadb682831a713"
+      "bytes": 46112,
+      "sha256": "45d6081c72bf87dc8a41e4d75310957fc00c3f2a6d77ef871d189abcc67cc4a1"
     },
     "litresearch": {
       "skillMd": {
@@ -648,12 +648,12 @@
     },
     "start-work": {
       "skillMd": {
-        "bytes": 22325,
-        "sha256": "bf8e25fe4a014ed6f96c6f243f244741a9f629424a2e01998abc7ac6ae12db64"
+        "bytes": 22691,
+        "sha256": "45901d52529b99afe5a765f651de731d8d77e77c78da94e55e55f0e9da1c7dfb"
       },
       "files": 1,
-      "bytes": 22325,
-      "sha256": "a111177e977a25a37fdc52154cb63400c4cd13dfe4c68a0c43bab739a131e97b"
+      "bytes": 22691,
+      "sha256": "6e953db05c1e644a85feb43e0c64e6966ac80c3d19730b4fd24e02ebabadb2c5"
     },
     "structural-search": {
       "skillMd": {
@@ -937,6 +937,7 @@
     ".grok/skills/lit-comprehend/references/micro-worlds.md",
     ".grok/skills/lit-comprehend/references/worked-explainer.md",
     ".grok/skills/lit-crucible/SKILL.md",
+    ".grok/skills/lit-crucible/references/premortem.md",
     ".grok/skills/lit-diagram-drawer/SKILL.md",
     ".grok/skills/lit-docx/SKILL.md",
     ".grok/skills/lit-handoff/SKILL.md",

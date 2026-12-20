@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.8 — 2026-12-20
+
+- `lit crucible` works on a plan you already have. Before the start it is a premortem: the likely causes of failure with the plan row each one hits, where the run would wait for you, and the signs that mean stop. While work is under way it answers `CONTINUE`, `FIX` or `STOP`, judged by a fresh read-only helper. With no plan it makes the planning packet as before, with several open plans it asks which one, and `lit crucible plans/<name>.md` names it. Grok Build drops the output of a prompt hook, so the skill text picks the mode.
+- A start-work run mentions that check once per row, on the second nudge for a row that did not move. The `start-work` text names the two cases a hook cannot see, and `lit-plan` offers the premortem under a long plan or one that pushes, publishes, migrates or deletes.
+- The install dial and the agent guide now suggest 40% as the starting point for the automatic handoff, down from 80%. It stays off until you choose, Enter on an untouched dial still changes nothing, and a saved percent still wins.
+
 ## 1.1.7 — 2026-12-20
 
 - The ultra-brainstorm launch question launches only when your whole reply is a count or one of the offered options (`100`, `40 agents`, `300 (recommended)`). A refusal that names a number, such as `No, not 100 agents`, stops it, and any other sentence with a number in it asks again.

@@ -177,6 +177,9 @@ export function interfaceMode(prompt) {
 }
 const MODE_WORDS = Object.freeze({ audit: 'audit, read-only: report, edit nothing', polish: 'polish: styling values only, keep the layout', harden: 'harden: edge cases the request names', build: 'build' });
 
+// `lit crucible …` judges a plan or makes the packet on its own: the skill is the whole turn, so no plan, core or route line.
+const CRUCIBLE_FIRST = /^\+?crucible(?![\w/-]|\.\w)/iu;
+
 /** The plan the rule describes for a prompt, or null when it keeps one skill (or is no `lit` prompt). */
 export function planSkills(prompt) {
   if (typeof prompt !== 'string') return null;
@@ -185,6 +188,7 @@ export function planSkills(prompt) {
   const rest = match[1].trim();
   const cuts = [];
   let ids;
+  if (CRUCIBLE_FIRST.test(rest) && !/^\+crucible\s+\+/iu.test(rest)) return null;
   const aliased = /^\+/u.test(rest);
   if (aliased) {
     ids = [];
@@ -418,6 +422,7 @@ export function promptRoute(prompt) {
   const rest = match[1].trim();
   // `lit workflow …`, `lit ultracode …` or "run/use a workflow" asks for the host's multi-agent workflow.
   if (/^(?:workflow|ultracode)(?![\w-])|\b(?:run|use)\s+an?\s+(?:multi-agent\s+)?workflow\b/iu.test(rest)) return 'workflow';
+  if (CRUCIBLE_FIRST.test(rest) && !/^\+crucible\s+\+/iu.test(rest)) return 'single';
   const alias = /^\+([\w-]+)/u.exec(rest)?.[1].toLowerCase();
   const lead = alias !== undefined ? ALIASES[alias] : LEADS.find(([pattern]) => pattern.test(rest))?.[1] ?? 'litwork';
   return LADDER_LEADS.has(lead) ? routeRung(`lit ${rest}`) : 'single';
@@ -438,6 +443,7 @@ export function explainRoute(prompt) {
     return { shown, workflow: 'none (no lit)', rule: offered.length ? 'suggestion rule: offered with "none", the model decides' : 'no suggestion rule fires; the rule file\'s catalog line only', runnerUp: offered[1] ?? 'none', rung: 'single', plan: offered };
   }
   const rest = match[1].trim();
+  if (CRUCIBLE_FIRST.test(rest) && !/^\+crucible\s+\+/iu.test(rest)) return { shown, workflow: 'lit-crucible', rule: 'lead word crucible: the skill is the whole turn', runnerUp: 'none', rung: 'single', plan: [], cuts: [] };
   const alias = /^\+([\w-]+)/u.exec(rest)?.[1].toLowerCase();
   const leads = LEADS.filter(([pattern]) => pattern.test(rest));
   const workflow = alias !== undefined ? ALIASES[alias] ?? `unknown alias +${alias}` : leads[0]?.[1] ?? 'litwork';

@@ -473,10 +473,12 @@ export async function recordPassiveEvent(expectedEvent) {
     const continued = entry?.entry === 'continue' && ledgerFile !== null
       ? readWorkflowState(workflowStatePath(ledgerFile), environment.sessionId)?.active ?? null
       : null;
-    const selected = entry === null || entry.entry === 'continue' ? undefined
+    // `lit crucible` selects nothing: a running lit-plan discipline stays selected beneath it.
+    const selected = entry === null || entry.entry === 'continue' || entry.discipline === 'lit-crucible' ? undefined
       : entry.discipline === 'lit-brainstorm' ? 'lit-brainstorm' : entry.stage === 'plan' ? 'lit-plan' : null;
-    const discipline = visiblePrompt !== null
-      && (LIT_PLAN_ROUTE.test(visiblePrompt) || entry?.discipline === 'lit-plan' || continued === 'lit-plan') ? 'lit-plan' : null;
+    // A crucible prompt is marked as such on its record, whatever a later line says: no lit-plan gate reads it.
+    const discipline = entry?.discipline === 'lit-crucible' ? 'lit-crucible'
+      : visiblePrompt !== null && (LIT_PLAN_ROUTE.test(visiblePrompt) || entry?.discipline === 'lit-plan' || continued === 'lit-plan') ? 'lit-plan' : null;
     let hudDiscipline = null;
     if (expectedEvent === 'UserPromptSubmit') {
       hudDiscipline = continued ?? (entry?.discipline !== undefined ? entry.discipline : hudDisciplineFromPrompt(event.prompt));

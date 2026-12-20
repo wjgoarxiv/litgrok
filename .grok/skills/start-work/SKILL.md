@@ -322,6 +322,10 @@ that step for the authorized human and mark the task incomplete. If the host
 cannot expose a requested result, document the narrower evidence rather than
 claiming success through a static approximation.
 
+Two moments call for the mid-run check before the next step: right before a step that is hard to undo (a push, publish,
+migration or delete), and when a fact the plan relied on proves wrong. Load the `lit-crucible` skill for it; it is a skill,
+never a shell command. A run also offers it once per row that stays stuck, on the Stop hook's second nudge for that row.
+
 ## Final verification wave
 
 After the last task, run the plan's full gate from the product root and inspect

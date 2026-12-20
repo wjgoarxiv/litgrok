@@ -230,7 +230,7 @@ test('Enter on an untouched dial changes nothing, and a stored default is where 
   assert.equal(first.code, 0, first.stderr);
   assert.equal(existsSync(userFile(b)), false, 'an untouched dial writes no file');
   assert.match(first.out, /✓ Auto handoff +off\n/u);
-  assert.match(first.out, /80% is a good start\./u);
+  assert.match(first.out, /40% is a good start\./u);
   mkdirSync(join(b.home, '.grok'), { recursive: true });
   writeFileSync(userFile(b), `${JSON.stringify({ enabled: true, percent: 65 })}\n`);
   const second = await install(b, ['install', '--user'], [[ASKED, ENTER]]);

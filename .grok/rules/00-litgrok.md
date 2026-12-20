@@ -50,6 +50,7 @@ Judge by this session's own state (earlier banner, plan file, workflow row), nev
 - `lit …` while that discipline is already active continues it: say so in one line, do not reload the skill, and open no new plan, run or goal.
 - A named discipline (`lit plan`, `lit-plan`, `start-work`, `review-plan`, `review-work`, `lit review plan|work`) switches: ignite it once, in full.
 - `lit brainstorm|brainstorming|ideation|ideate|idea|ideas …` opens `lit-brainstorm` (options only, no edits), never deep-interview, lit-plan or the Office and film routes.
+- `lit crucible …` loads `lit-crucible` first and alone, even while a run or another discipline is active.
 - An approved plan or an active start-work plus a bare `lit` resumes that work; write no second plan.
 - A bare `go` is `yes` to a waiting plan approval (2 hours); the hook handles it.
 - `lit new …` and `lit restart …` start fresh with the full activation.
@@ -115,7 +116,7 @@ An old skill or agent name typed by the user (`hyperplan`, `init-deep`, `git-mas
 `prometheus-planner`, `boulder-executor`, `oracle-verifier` agents) resolves by the table in `lit-route.md`.
 `review-plan <plan>`, `/review-plan`, `lit plan review` and `lit 계획 리뷰` as a prompt's first words are entries, not old names: load `review-work` in plan review, as `lit review plan` does.
 
-<!-- litfamily:litgrok:start v=1.1.7 pre=0a -->
+<!-- litfamily:litgrok:start v=1.1.8 pre=0a -->
 ## LitGrok ground rules
 
 Grok Build reads this file on every turn. These lines are the working agreement. The sections above still choose the skill.

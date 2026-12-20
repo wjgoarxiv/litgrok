@@ -26,6 +26,10 @@ When the plan names debugging, refactor, structural-search, litresearch, lit-hum
 
 Plain wording for a working method adds it as a companion after `lit-crucible`, so its core rides along: debug, root cause, find out why, why X hangs or fails, 원인 찾, 디버깅 add debugging; refactor, restructure, without changing behavior, 리팩터 add refactor; ast-grep, structural search, codemod add structural-search; humanize, sound less like AI, reads naturally, 자연스럽게 add lit-humanizer. One known `+<alias>` alone is a one-skill plan, so `lit +debug …` still gets its plan line and core.
 
+## lit crucible on a plan
+
+`lit crucible`, `lit crucible plans/<name>.md` and `/lit-crucible` at the start of a prompt open `lit-crucible`, which picks one of three modes from what exists and names it on its first line: the pre-planning packet (no plan, or a brief of its own), a plan premortem (a plan with no ticked row) or a mid-run check (an active run or a ticked row, answering `CONTINUE`, `FIX` or `STOP`). Grok drops the prompt hook's output, so the skill text chooses the mode; the hook only keeps the turn from counting as a `lit-plan` turn and leaves a running `lit-plan` discipline selected. The `Stop` hook mentions the mid-run check once per stuck row, on its second nudge for a row that did not move.
+
 ## New film selection
 
 For an authorized bare `lit` request for a new film, choose `lit-typographic-motion`. Check this before the Office and Interface sections: once the trigger matches it wins, so a video noun wins over a bare `발표` and over 타이포그래피.

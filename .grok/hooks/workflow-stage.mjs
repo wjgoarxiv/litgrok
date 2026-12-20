@@ -91,6 +91,9 @@ const SPACED_PLAN_REVIEW_PATTERN = /^\s*\/?lit\s+(?:plan\s+review(?=$|[^\w-])|ê³
 const BRAINSTORM_PATTERN = /^\s*\/?(?:lit-brainstorm|lit\s+(?:brainstorm|brainstorming|ideation|ideate|idea|ideas))(?=$|[^\w-])/iu;
 // Catch-up is no workflow stage either: it names its own discipline and leaves the row where it was.
 const ADHD_PATTERN = /^\s*\/?(?:lit-adhd|lit-rewind|lit\s+(?:adhd|rewind))(?=$|[^\w-])/iu;
+// `lit crucible` judges a plan or a run that exists (or makes the pre-planning packet): it names its own discipline and
+// leaves the row, and a running lit-plan discipline, where they were, so it is never read as a lit-plan turn.
+const CRUCIBLE_PATTERN = /^\s*\/?(?:lit-crucible|lit\s+\+?crucible)(?![\w/-]|\.\w)/iu;
 // `lit-loop` is the hyphenated spelling of a lit run, as the prompt's first or last word; a mention inside a
 // sentence is no route. `lit` and `litwork` also start a run as the prompt's last word.
 const LEADING_LOOP_PATTERN = /^\s*\/?lit-loop(?=$|[^\w-])/iu;
@@ -99,12 +102,14 @@ const TRAILING_RUN_PATTERN = /(?:^|\s)\/?(lit-loop|litwork|lit)[\s.!?ã€‚]*$/iu;
 /**
  * The stage a prompt names and how it enters it: 'switch' for a named skill (`discipline` is 'lit-plan' for the
  * spaced `lit plan`, null for the spaced `lit review`), 'continue' or 'restart' for lit. A brainstorm prompt
- * carries the discipline 'lit-brainstorm' and no stage; a catch-up prompt carries 'lit-adhd' and no stage.
+ * carries the discipline 'lit-brainstorm' and no stage; a catch-up prompt carries 'lit-adhd' and no stage; so does
+ * `lit crucible` with 'lit-crucible'.
  */
 export function entryFromPrompt(visibleText) {
   if (typeof visibleText !== 'string') return null;
   if (BRAINSTORM_PATTERN.test(visibleText)) return { stage: null, entry: 'switch', discipline: 'lit-brainstorm' };
   if (ADHD_PATTERN.test(visibleText)) return { stage: null, entry: 'switch', discipline: 'lit-adhd' };
+  if (CRUCIBLE_PATTERN.test(visibleText)) return { stage: null, entry: 'switch', discipline: 'lit-crucible' };
   if (LEADING_LOOP_PATTERN.test(visibleText)) return { stage: STAGE_OF.litwork, entry: 'switch' };
   const match = STAGE_PATTERN.exec(visibleText);
   if (!match) {

@@ -48,13 +48,13 @@ function allDirectories(directoryPath) {
   return directories;
 }
 
-test('describes @litfamily/litgrok 1.1.7 without runtime dependencies', () => {
+test('describes @litfamily/litgrok 1.1.8 without runtime dependencies', () => {
   const packagePath = join(PRODUCT_ROOT, 'package.json');
   assert.ok(isFile(packagePath), `missing ${relative(PRODUCT_ROOT, packagePath)}`);
 
   const packageJson = JSON.parse(readFileSync(packagePath, 'utf8'));
   assert.equal(packageJson.name, '@litfamily/litgrok');
-  assert.equal(packageJson.version, '1.1.7');
+  assert.equal(packageJson.version, '1.1.8');
 
   for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
     assert.deepEqual(packageJson[field] ?? {}, {}, `${field} must be empty`);
