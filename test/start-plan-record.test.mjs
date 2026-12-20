@@ -67,7 +67,7 @@ describe('a start-work run records its exact plan', () => {
     const ledger = join(cwd, '.grok', 'litgrok', 'session-ledger');
     mkdirSync(ledger, { recursive: true });
     writeFileSync(join(ledger, 'other.workflow.json'), JSON.stringify({ sessionId: 'other-session', stage: 'work', ended: false, planPath: 'plans/a.md', updatedAt: new Date().toISOString() }));
-    proposeGoal({ cwd, planArg: 'plans/b.md', run: () => ({ status: 1 }) });
+    proposeGoal({ cwd, planArg: 'plans/b.md' });
     const ledgerFile = join(ledger, 'mine.jsonl');
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 'mine', prompt: 'yes goal', ledgerFile }).did, 'started-armed');
     assert.equal(JSON.parse(readFileSync(join(ledger, 'mine.workflow.json'), 'utf8')).planPath, 'plans/b.md');

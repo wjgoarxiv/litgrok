@@ -32,7 +32,7 @@ test('X01: lit 취소 ends the run like lit cancel, with no id', (t) => {
 
 test('X01: a cancel also drops a waiting plan question, so a later yes starts nothing', (t) => {
   const fx = project(t);
-  proposeGoal({ cwd: fx.root, planArg: 'plans/p.md', run: () => ({ status: 1 }) });
+  proposeGoal({ cwd: fx.root, planArg: 'plans/p.md' });
   assert.equal(existsSync(join(goalDir(fx), 'consent.json')), true);
   prompt(fx, 'lit cancel');
   assert.equal(existsSync(join(goalDir(fx), 'consent.json')), false);
@@ -44,7 +44,7 @@ test('X01: a yes refused by another session\'s open run keeps its question throu
   const fx = project(t);
   prompt(fx, 'start-work plans/p.md', { sessionId: 'session-a' });
   assert.equal(current(fx).status, 'active');
-  proposeGoal({ cwd: fx.root, planArg: 'plans/p.md', run: () => ({ status: 1 }), sessionId: 'session-b' });
+  proposeGoal({ cwd: fx.root, planArg: 'plans/p.md', sessionId: 'session-b' });
   prompt(fx, 'yes', { sessionId: 'session-b' });
   assert.equal(current(fx).sessionId, 'session-a', 'the refused yes started nothing');
   assert.equal(existsSync(join(goalDir(fx), 'consent.json')), true, 'the question waits');
@@ -125,7 +125,7 @@ test('X05: a lock held by a live process times out with the folder and the holde
 
 
 
-const ask = (fx, status = 1) => proposeGoal({ cwd: fx.root, planArg: 'plans/p.md', run: () => ({ status }) });
+const ask = (fx, status = 1) => proposeGoal({ cwd: fx.root, planArg: 'plans/p.md' });
 
 test('X06 case 1: plain yes starts the run and arms no goal', (t) => {
   const fx = project(t);
@@ -149,8 +149,8 @@ test('X06 case 2: yes goal with a failing check arms the three-way self-ending c
 test('X06 case 3: a goal that is already met is never asked or armed', (t) => {
   const fx = project(t);
   writePlan(fx.root, undefined, { ticked: ['1', '2'] });
-  const asked = ask(fx, 0);
-  assert.match(asked.line, /already true/u);
+  const asked = ask(fx);
+  assert.match(asked.line, /plans\/p\.md has no open row/u);
   prompt(fx, 'yes goal');
   assert.equal(readGoalOwner(fx.root)?.condition ?? null, null);
 });

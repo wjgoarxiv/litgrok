@@ -5,8 +5,9 @@
 // Usage (from the project root, after the plan is written and checked):
 //   node .grok/skills/lit-plan/scripts/goal-propose.mjs plans/<slug>.md
 //
-// Compiles the plan's `## Done when` block into one goal condition, lints it, runs the check once to
-// prove the condition is false now, and records the question in `.grok/litgrok/goal/consent.json`.
+// Compiles the plan's `## Done when` block into one goal condition, lints it, and records the question in
+// `.grok/litgrok/goal/consent.json`. It starts no project command: an open plan row already keeps the condition false,
+// and the check first runs after the user's `yes`.
 // It prints the approval question: `Approve plan and start work? (yes / yes goal / edit / no)` with
 // `Goal: /goal <condition>` under it, or, when no goal can be set, `Approve plan and start work? (yes / no)`
 // followed by `No goal set: <reason>`.
@@ -19,7 +20,7 @@ import { closeSync, constants, existsSync, lstatSync, mkdirSync, openSync, readF
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { GOAL_DIR, GOAL_STATUS, compileCondition, conditionHash, consentKey, falsify, goalGuide, goalId, lintCondition, parseDoneWhen, scopeLinesHash } from './goal-condition.mjs';
+import { GOAL_DIR, GOAL_STATUS, compileCondition, conditionHash, consentKey, goalGuide, goalId, lintCondition, parseDoneWhen, planRows, scopeLinesHash } from './goal-condition.mjs';
 
 const noFollow = constants.O_NOFOLLOW ?? 0;
 
@@ -64,7 +65,7 @@ function goalDirectory(cwd) {
   return cursor;
 }
 
-export function proposeGoal({ cwd, planArg, now = Date.now(), timeoutMs, run } = {}) {
+export function proposeGoal({ cwd, planArg, now = Date.now() } = {}) {
   const planPath = resolve(cwd, String(planArg ?? ''));
   const plan = relative(cwd, planPath).replaceAll('\\', '/');
   if (!planArg || isAbsolute(plan) || plan.startsWith('..') || !/^plans\/[\w.-]+\.md$/u.test(plan)) {
@@ -79,7 +80,7 @@ export function proposeGoal({ cwd, planArg, now = Date.now(), timeoutMs, run } =
   if (/^goal:\s*never\s*$/mu.test(planText)) return { line: GOAL_STATUS.skipped('this plan is marked goal: never') };
   const directory = goalDirectory(cwd);
   if (directory === null) return { line: GOAL_STATUS.skipped('.grok/litgrok/goal is not a plain directory') };
-  const goal = goalFor({ cwd, plan, planText, timeoutMs, run });
+  const goal = goalFor({ cwd, plan, planText });
   const consent = goal.ok
     ? { version: 2, plan, condition: goal.condition, reason: null, id: goal.id, check: goal.check }
     : { version: 2, plan, condition: null, reason: goal.reason, id: goalId(plan, ''), check: null };
@@ -99,8 +100,8 @@ export function proposeGoal({ cwd, planArg, now = Date.now(), timeoutMs, run } =
   return { line, guide: goal.ok ? goalGuide('plan', goal.condition) : goalGuide('start'), consent };
 }
 
-// The goal half: a lint-clean condition that is false right now, or the reason there is none.
-function goalFor({ cwd, plan, planText, timeoutMs, run }) {
+// The goal half: a lint-clean condition that an open row keeps false, or the reason there is none.
+function goalFor({ cwd, plan, planText }) {
   const done = parseDoneWhen(planText);
   if (!done.ok) return { ok: false, reason: done.reason };
   const built = compileCondition({ plan, check: done.check });
@@ -109,8 +110,9 @@ function goalFor({ cwd, plan, planText, timeoutMs, run }) {
   if (!lint.ok) return { ok: false, reason: lint.reasons.join('; ') };
   const script = /^node (?!-)(\S+)/u.exec(done.check)?.[1];
   if (script && relative(cwd, resolve(cwd, script)).startsWith('..')) return { ok: false, reason: 'the check script is outside the project' };
-  const dry = falsify({ cwd, plan, planText, check: done.check, ...(timeoutMs ? { timeoutMs } : {}), ...(run ? { run } : {}) });
-  if (!dry.ok) return { ok: false, reason: dry.reason };
+  // A plan whose rows are all ticked would meet its goal at the first check; an open row keeps it false.
+  const rows = planRows(planText);
+  if (rows.length > 0 && !rows.some((row) => !row.checked)) return { ok: false, reason: `${plan} has no open row` };
   return { ok: true, condition: built.condition, id: built.id, check: done.check };
 }
 

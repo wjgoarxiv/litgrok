@@ -45,6 +45,18 @@ test('the launch answer is read by code, including the full option label the que
   assert.deepEqual(JSON.parse(cli.stdout), { kind: 'run', agents: 100 });
 });
 
+test('only a bare count or an offered label launches; a refusal stops, anything else asks again', () => {
+  const kinds = (replies, kind) => { for (const reply of replies) assert.equal(launchAnswer(reply).kind, kind, JSON.stringify(reply)); };
+  for (const [reply, agents] of [['100.', 100], ['40 agents', 40], ['100명', 100], ['300 (recommended)', 300], ['(Recommended) 100 (recommended minimum)', 100], ['300명 (Recommended)', 300], ['100 (recommended minimum)', 100], [' 100 ', 100], ['100。', 100], ['950', 950]]) {
+    assert.deepEqual(launchAnswer(reply), { kind: 'run', agents }, reply);
+  }
+  assert.deepEqual(launchAnswer('1,000'), { kind: 'split', agents: 1000 });
+  kinds(['No, not 100 agents', 'no 100', "don't launch 100", 'cancel the 100', '아니요, 100명은 싫어요', '100명 하지 마', '취소해 100', 'no problem, 100', 'No idea, 100?', 'No.', 'stop'], 'stop');
+  kinds(['100 is too many', '100명은 너무 많아', 'maybe 40', 'why 100', '100 or 300?', 'not sure', '-100', '1.5', '100%', '100k', 'Launch 100', 'yes, 100', '0', '100 100', 'sounds good', '100 $(touch x)'], 'ask');
+  assert.equal(launchAnswer('').kind, 'stop');
+  assert.equal(launchAnswer(undefined).kind, 'stop');
+});
+
 test('the reply reaches the parser as data through a quoted heredoc, never as a shell argument', () => {
   const skill = read(skillDir, 'SKILL.md');
   assert.match(skill, /estimate\.mjs --answer <<'LIT_REPLY_END_9Q7'\n<the reply>\nLIT_REPLY_END_9Q7\n/u, 'stdin from a quoted heredoc');
@@ -55,7 +67,7 @@ test('the reply reaches the parser as data through a quoted heredoc, never as a 
   try {
     const script = `node '${join(skillDir, 'scripts', 'estimate.mjs')}' --answer <<'LIT_REPLY_END_9Q7'\n100 $(touch x) \`touch y\`\nLIT_REPLY_END_9Q7\n`;
     const run = spawnSync('/bin/sh', ['-c', script], { cwd, encoding: 'utf8' });
-    assert.deepEqual(JSON.parse(run.stdout), { kind: 'run', agents: 100 });
+    assert.deepEqual(JSON.parse(run.stdout), { kind: 'ask' });
     assert.equal(existsSync(join(cwd, 'x')) || existsSync(join(cwd, 'y')), false, 'nothing in the reply ran');
     for (const extra of [['100'], ['100 (recommended minimum)'], ['--json']]) {
       const refused = spawnSync(process.execPath, [join(skillDir, 'scripts', 'estimate.mjs'), '--answer', ...extra], { input: '300', encoding: 'utf8' });

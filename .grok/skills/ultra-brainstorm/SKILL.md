@@ -56,7 +56,7 @@ node <SKILL_ROOT>/scripts/estimate.mjs --answer <<'LIT_REPLY_END_9Q7'
 LIT_REPLY_END_9Q7
 ```
 
-It prints `{"kind":"run","agents":N}`, `{"kind":"stop"}`, `{"kind":"ask"}` or `{"kind":"split","agents":N}`. Silence is no. A plain `no` (or `cancel`, `stop`, `아니`, `아니요`, `취소`) is `stop` and ends the skill at once: reply `ultra-brainstorm cancelled; nothing ran.` and ask nothing more. `ask` (no count, or two counts such as `100 or 300?`) asks once more, then stops. `split` means more than 950 idea agents: offer to split the run in two, since one workflow run admits at most 1,024 agent calls.
+It prints `{"kind":"run","agents":N}`, `{"kind":"stop"}`, `{"kind":"ask"}` or `{"kind":"split","agents":N}`. Silence is no. A plain `no` (or `cancel`, `stop`, `아니`, `아니요`, `취소`), or a reply that opens with a refusal even when it names a number (`No, not 100 agents`, `100명 하지 마`), is `stop` and ends the skill at once: reply `ultra-brainstorm cancelled; nothing ran.` and ask nothing more. Only a bare count or an offered label runs; a sentence with a number in it is `ask` (`100 is too many`, `100 or 300?`), which asks once more, then stops. `split` means more than 950 idea agents: offer to split the run in two, since one workflow run admits at most 1,024 agent calls.
 
 ## Step 2: the fan-out
 

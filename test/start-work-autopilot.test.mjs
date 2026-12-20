@@ -1176,7 +1176,7 @@ test('S-A4-03 a plan whose charter changed after start-work loses the commit gra
 test('S-A4-03 the approval yes starts the run; a charter edited after the question grants nothing and the model is told', (t) => {
   for (const edited of [false, true]) {
     const fx = project(t, { extra: 'Run charter: commit on feat/qa in .\n' });
-    proposeGoal({ cwd: fx.root, planArg: 'plans/p.md', run: () => ({ status: 1 }) });
+    proposeGoal({ cwd: fx.root, planArg: 'plans/p.md' });
     if (edited) writePlan(fx.root, ['First row', 'Second row'], { extra: 'Run charter: commit on main in .\n' });
     assert.equal(prompt(fx, 'yes').stdout, '');
     assert.equal(run(fx)?.status, 'active', 'yes starts the run');

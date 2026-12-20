@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.7 — 2026-12-20
+
+- The ultra-brainstorm launch question launches only when your whole reply is a count or one of the offered options (`100`, `40 agents`, `300 (recommended)`). A refusal that names a number, such as `No, not 100 agents`, stops it, and any other sentence with a number in it asks again.
+- Proposing a plan goal in lit-plan starts no command of your project. The check first runs after your `yes`. A plan whose rows are all ticked gets no goal offer (`<plan> has no open row`).
+
 ## 1.1.6 — 2026-12-20
 
 - `litgrok install` asks at what context percent the automatic handoff should run, as a dial under the ground rules question: Left and Right move 5 points, Up and Down 1, a typed number sets it, `o` turns it off and Enter keeps what you see. A user install saves it as your default for every project (`litgrok-auto-handoff.json` in the Grok config home), a project install saves it for that project.

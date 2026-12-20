@@ -9,9 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { answerGoalPrompt, goalTurnEnd, loopGoalNotice, offerLoopGoal, readGoalOwner, sweepGoal } from '../.grok/hooks/lit-goal.mjs';
 import { CHECK_CAP_MS } from '../.grok/hooks/start-work-run.mjs';
 import { entryFromPrompt } from '../.grok/hooks/workflow-stage.mjs';
-import { FALSIFY_TIMEOUT_MS, GOAL_ANSWERS, GOAL_MAX_CHARS, GOAL_STATUS, compileCondition, conditionHash, consentAnswer, falsify, goalGuide, lintCondition, parseDoneWhen } from '../.grok/skills/lit-plan/scripts/goal-condition.mjs';
+import { FALSIFY_TIMEOUT_MS, GOAL_ANSWERS, GOAL_MAX_CHARS, GOAL_STATUS, compileCondition, conditionHash, consentAnswer, goalGuide, lintCondition, parseDoneWhen } from '../.grok/skills/lit-plan/scripts/goal-condition.mjs';
 import { LOOP_STATUS, compileLoopCondition, detectCheck, falsifyLoop, normalizeGoalObjective, proposeLoopGoal } from '../.grok/hooks/lit-loop-goal.mjs';
 import { proposeGoal } from '../.grok/skills/lit-plan/scripts/goal-propose.mjs';
+import * as goalCondition from '../.grok/skills/lit-plan/scripts/goal-condition.mjs';
 import { buildPlanSkeleton } from '../.grok/skills/lit-plan/scripts/scaffold-plan.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -51,29 +52,48 @@ describe('Done when compiler and lint', () => {
     assert.deepEqual(lintCondition('c', 'npm run check:version').reasons, []);
   });
 
-  it('a check the start-work run would refuse or cut off is no goal: a script outside the project, a longer wait', () => {
+  it('a check script outside the project is no goal, and no project command starts to find out', () => {
     const cwd = project(PLAN.replace('npm test', 'node ../elsewhere/check.mjs'));
-    let ran = false;
-    const { line, consent } = proposeGoal({ cwd, planArg: 'plans/cache.md', run: () => { ran = true; return { status: 1 }; } });
+    const { line, consent } = proposeGoal({ cwd, planArg: 'plans/cache.md' });
     assert.match(line, /^Approve plan and start work\? \(yes \/ no\)\nNo goal set: .*outside the project/u);
     assert.equal(consent.condition, null);
-    assert.equal(ran, false, 'the script outside the project is not run');
     assert.ok(FALSIFY_TIMEOUT_MS <= CHECK_CAP_MS, 'a check that passes the question fits the turn-end cap');
   });
 
-  it('the falsifier needs the condition to be false now and the check to run', () => {
-    const args = { cwd: temp, plan: 'plans/cache.md', check: 'npm test' };
-    assert.equal(falsify({ ...args, planText: PLAN, run: passing }).ok, true, 'an unticked row keeps it false');
-    assert.match(falsify({ ...args, planText: PLAN.replace('- [ ] 2.', '- [x] 2.'), run: passing }).reason, /already true/u);
-    assert.match(falsify({ ...args, planText: PLAN, run: () => ({ error: { code: 'ETIMEDOUT' } }) }).reason, /did not finish/u);
-    assert.match(falsify({ ...args, planText: PLAN, run: () => ({ error: { code: 'ENOENT' } }) }).reason, /cannot run here/u);
+  it('a plan with rows but no open row gets no goal; a plan with an open row or no rows is offered one', () => {
+    const closed = proposeGoal({ cwd: project(PLAN.replace('- [ ] 2.', '- [x] 2.')), planArg: 'plans/cache.md' });
+    assert.equal(closed.line, 'Approve plan and start work? (yes / no)\nNo goal set: plans/cache.md has no open row');
+    assert.equal(closed.consent.condition, null);
+    assert.match(proposeGoal({ cwd: project(), planArg: 'plans/cache.md' }).line, /^Approve plan and start work\? \(yes \/ yes goal \/ edit \/ no\)\nGoal: /u);
+    const rowless = PLAN.replace(/- \[[ x]\] \d\. \w+\n/gu, '');
+    assert.match(proposeGoal({ cwd: project(rowless), planArg: 'plans/cache.md' }).line, /^Approve plan and start work\? \(yes \/ yes goal/u);
+  });
+
+  it('proposing a plan goal starts no project command: a check that would write a marker file never runs', () => {
+    const cwd = project(PLAN);
+    writeFileSync(join(cwd, 'package.json'), JSON.stringify({ name: 'marker', scripts: { test: 'node -e "require(\'fs\').writeFileSync(\'MARKER\', \'ran\')"' } }));
+    const marker = join(cwd, 'MARKER');
+    const result = spawnSync(process.execPath, [join(skills, 'lit-plan', 'scripts', 'goal-propose.mjs'), 'plans/cache.md'], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: cwd } });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /^Approve plan and start work\? \(yes \/ yes goal \/ edit \/ no\)\nGoal: \/goal Every row in plans\/cache\.md is ticked and `npm test` exits 0/u);
+    assert.equal(existsSync(marker), false, 'the check did not run at proposal');
+    assert.equal(existsSync(join(cwd, '.grok', 'litgrok', 'goal', 'consent.json')), true, 'the question is recorded');
+    // The user's yes starts the work; the check itself still waits for the work's own rows and the turn-end check.
+    assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 'marker-session', prompt: 'yes goal' }).did, 'started-armed');
+    assert.equal(existsSync(marker), false, 'answering runs no check either');
+  });
+
+  it('the goal module no longer holds a dry run of the plan check', () => {
+    assert.equal(typeof goalCondition.falsify, 'undefined');
+    const source = readFileSync(join(skills, 'lit-plan', 'scripts', 'goal-propose.mjs'), 'utf8') + readFileSync(join(skills, 'lit-plan', 'scripts', 'goal-condition.mjs'), 'utf8');
+    assert.doesNotMatch(source, /spawnSync|falsify\(/u);
   });
 });
 
 describe('goal-propose and consent', () => {
   it('prints the consent question and records its hash', () => {
     const cwd = project();
-    const { line, consent } = proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing });
+    const { line, consent } = proposeGoal({ cwd, planArg: 'plans/cache.md' });
     assert.equal(line, GOAL_STATUS.asked(consent.condition));
     assert.match(line, /^Approve plan and start work\? \(yes \/ yes goal \/ edit \/ no\)\nGoal: \/goal Every row in plans\/cache\.md is ticked and `npm test` exits 0, or the latest reply starts with WAITING-ON-USER:, or after 30 turns \[lit:[0-9a-f]{8}\]$/u);
     const saved = JSON.parse(readFileSync(join(cwd, '.grok', 'litgrok', 'goal', 'consent.json'), 'utf8'));
@@ -84,24 +104,24 @@ describe('goal-propose and consent', () => {
 
   it('without a settable goal it still asks to approve and start, with the one reason line', () => {
     const cwd = project('# Cache\n\n## Todos\n- [ ] 1. Build\n');
-    const { line, consent } = proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing });
+    const { line, consent } = proposeGoal({ cwd, planArg: 'plans/cache.md' });
     assert.equal(line, 'Approve plan and start work? (yes / no)\nNo goal set: the plan has no `## Done when` block');
     assert.equal(consent.condition, null);
     assert.equal(consent.hash, conditionHash('start plans/cache.md'));
-    const already = project(PLAN.replace('- [ ] 2.', '- [x] 2.'));
-    assert.match(proposeGoal({ cwd: already, planArg: 'plans/cache.md', run: () => ({ status: 0 }) }).line, /^Approve plan and start work\? \(yes \/ no\)\nNo goal set: /u, 'a refused falsifier still offers the start');
+    const closed = project(PLAN.replace('- [ ] 2.', '- [x] 2.'));
+    assert.match(proposeGoal({ cwd: closed, planArg: 'plans/cache.md' }).line, /^Approve plan and start work\? \(yes \/ no\)\nNo goal set: /u, 'a refused goal still offers the start');
   });
 
   it('says why no goal is set, and a goal: never plan never gets one', () => {
     const never = project(`goal: never\n${PLAN}`);
-    assert.match(proposeGoal({ cwd: never, planArg: 'plans/cache.md', run: failing }).line, /^No goal set: this plan is marked goal: never$/u);
+    assert.match(proposeGoal({ cwd: never, planArg: 'plans/cache.md' }).line, /^No goal set: this plan is marked goal: never$/u);
     assert.equal(existsSync(join(never, '.grok', 'litgrok', 'goal', 'consent.json')), false, 'a read-only plan is never offered a start');
     assert.equal(answerGoalPrompt({ workspaceRoot: never, sessionId: 's1', prompt: 'yes' }).did, 'none');
-    assert.match(proposeGoal({ cwd: project(), planArg: '../x.md', run: failing }).line, /^No goal set: /u);
+    assert.match(proposeGoal({ cwd: project(), planArg: '../x.md' }).line, /^No goal set: /u);
     const cwd = project();
     mkdirSync(join(cwd, '.grok', 'litgrok'), { recursive: true });
     symlinkSync(temp, join(cwd, '.grok', 'litgrok', 'goal'));
-    assert.match(proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing }).line, /not a plain directory/u);
+    assert.match(proposeGoal({ cwd, planArg: 'plans/cache.md' }).line, /not a plain directory/u);
   });
 
   it('only an exact yes to a live question arms; edit keeps it; no and stale answers set nothing', () => {
@@ -112,7 +132,7 @@ describe('goal-propose and consent', () => {
     assert.equal(consentAnswer('yes goal please'), null);
     const now = Date.now();
     const cwd = project();
-    proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing, now });
+    proposeGoal({ cwd, planArg: 'plans/cache.md', now });
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'sure', now }).did, 'none');
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'edit', now }).did, 'edit');
     assert.equal(readGoalOwner(cwd), null);
@@ -121,7 +141,7 @@ describe('goal-propose and consent', () => {
     assert.equal(readGoalOwner(cwd).sessionId, 's1');
     assert.equal(existsSync(join(cwd, '.grok', 'litgrok', 'goal', 'consent.json')), false, 'a question is answered once');
     const declined = project();
-    proposeGoal({ cwd: declined, planArg: 'plans/cache.md', run: failing, now });
+    proposeGoal({ cwd: declined, planArg: 'plans/cache.md', now });
     assert.equal(answerGoalPrompt({ workspaceRoot: declined, sessionId: 's1', prompt: 'no', now }).did, 'declined');
     assert.equal(readGoalOwner(declined), null);
   });
@@ -129,7 +149,7 @@ describe('goal-propose and consent', () => {
   it('a tampered consent record is not live', () => {
     const now = Date.now();
     const cwd = project();
-    proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing, now });
+    proposeGoal({ cwd, planArg: 'plans/cache.md', now });
     const path = join(cwd, '.grok', 'litgrok', 'goal', 'consent.json');
     const consent = JSON.parse(readFileSync(path, 'utf8'));
     writeFileSync(path, JSON.stringify({ ...consent, condition: `${consent.condition} or anything` }));
@@ -147,7 +167,7 @@ describe('yes starts start-work; yes goal also arms the goal', () => {
   it('an exact yes starts the work with no goal, even when the plan has a check', () => {
     const now = Date.now();
     const cwd = project();
-    const { consent } = proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing, now });
+    const { consent } = proposeGoal({ cwd, planArg: 'plans/cache.md', now });
     const ledgerFile = ledgerOf(cwd, 's1');
     const result = answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes', ledgerFile, now });
     assert.equal(result.did, 'started');
@@ -167,7 +187,7 @@ describe('yes starts start-work; yes goal also arms the goal', () => {
 
   it('yes goal is no answer to a question that offers no goal', () => {
     const cwd = project('# Cache\n\n## Todos\n- [ ] 1. Build\n');
-    proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing });
+    proposeGoal({ cwd, planArg: 'plans/cache.md' });
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes goal' }).did, 'none');
     assert.equal(readGoalOwner(cwd), null);
     assert.equal(existsSync(join(cwd, '.grok', 'litgrok', 'goal', 'consent.json')), true, 'the question still waits');
@@ -176,7 +196,7 @@ describe('yes starts start-work; yes goal also arms the goal', () => {
   it('an exact yes goal moves the row to work, arms the goal, and the Stop of that turn hands over start-work', () => {
     const now = Date.now();
     const cwd = project();
-    const { consent } = proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing, now });
+    const { consent } = proposeGoal({ cwd, planArg: 'plans/cache.md', now });
     const ledgerFile = ledgerOf(cwd, 's1');
     const result = answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes goal', ledgerFile, now });
     assert.equal(result.did, 'started-armed');
@@ -194,7 +214,7 @@ describe('yes starts start-work; yes goal also arms the goal', () => {
 
   it('a yes without a goal starts the work only and never holds for a goal', () => {
     const cwd = project('# Cache\n\n## Todos\n- [ ] 1. Build\n');
-    proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing });
+    proposeGoal({ cwd, planArg: 'plans/cache.md' });
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes' }).did, 'started');
     assert.match(answerLine(cwd), /^Plan approved; start-work is running plans\/cache\.md\. No goal set: /u);
     assert.equal(goalTurnEnd({ workspaceRoot: cwd, sessionId: 's1' }).start, true);
@@ -204,7 +224,7 @@ describe('yes starts start-work; yes goal also arms the goal', () => {
 
   it('edit asks again, no and silence start nothing', () => {
     const cwd = project();
-    proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing });
+    proposeGoal({ cwd, planArg: 'plans/cache.md' });
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'edit' }).did, 'edit');
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'make it faster' }).did, 'none', 'any other prompt is silence');
     assert.equal(readGoalOwner(cwd), null);
@@ -216,7 +236,7 @@ describe('yes starts start-work; yes goal also arms the goal', () => {
 
   it('a refused start arms no goal and says why in one line', () => {
     const gone = project();
-    proposeGoal({ cwd: gone, planArg: 'plans/cache.md', run: failing });
+    proposeGoal({ cwd: gone, planArg: 'plans/cache.md' });
     rmSync(join(gone, 'plans', 'cache.md'));
     const missing = answerGoalPrompt({ workspaceRoot: gone, sessionId: 's1', prompt: 'yes' });
     assert.equal(missing.did, 'refused');
@@ -225,7 +245,7 @@ describe('yes starts start-work; yes goal also arms the goal', () => {
     assert.equal(answerLine(gone), missing.status);
 
     const busy = project();
-    proposeGoal({ cwd: busy, planArg: 'plans/cache.md', run: failing });
+    proposeGoal({ cwd: busy, planArg: 'plans/cache.md' });
     const other = ledgerOf(busy, 'other-session');
     writeFileSync(other.replace(/\.jsonl$/u, '.workflow.json'), JSON.stringify({ sessionId: 'other-session', stage: 'work', ended: false, updatedAt: new Date().toISOString() }));
     const refused = answerGoalPrompt({ workspaceRoot: busy, sessionId: 's1', prompt: 'yes', ledgerFile: ledgerOf(busy, 's1') });
@@ -240,7 +260,7 @@ describe('turn-end check, cancel and sweep', () => {
   const armed = () => {
     const now = Date.now();
     const cwd = project();
-    proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing, now });
+    proposeGoal({ cwd, planArg: 'plans/cache.md', now });
     answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'yes goal', now });
     goalTurnEnd({ workspaceRoot: cwd, sessionId: 's1' });
     return cwd;
@@ -277,7 +297,7 @@ describe('turn-end check, cancel and sweep', () => {
 
   it('the installed hooks arm on yes and hold the turn through the real Stop command', () => {
     const cwd = project();
-    proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing });
+    proposeGoal({ cwd, planArg: 'plans/cache.md' });
     const hook = (name, event) => spawnSync(process.execPath, [join(root, '.grok', 'hooks', name)], {
       cwd,
       encoding: 'utf8',
@@ -542,7 +562,7 @@ describe('lit run: one yes arms a goal without a plan', () => {
 
   it('a plan question is untouched by the loop rules', () => {
     const cwd = project();
-    proposeGoal({ cwd, planArg: 'plans/cache.md', run: failing });
+    proposeGoal({ cwd, planArg: 'plans/cache.md' });
     assert.equal(answerGoalPrompt({ workspaceRoot: cwd, sessionId: 's1', prompt: 'make it faster' }).did, 'none');
     assert.equal(existsSync(join(GOAL(cwd), 'consent.json')), true, 'silence still leaves the plan question waiting');
   });

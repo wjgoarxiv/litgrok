@@ -1,7 +1,7 @@
 // goal-condition.mjs: a plan's `## Done when` block, compiled into one checkable goal condition.
 //
 // lit-plan's goal-propose.mjs and the package hooks share this module. All pure
-// except `falsify`, which runs the plan's own check once, time-boxed, with no shell. The state lives under
+// and none of it runs a project command. The state lives under
 // `<project>/.grok/litgrok/goal/`:
 //
 //   consent.json  written by goal-propose.mjs: the plan, the condition (or why there is none), the hash
@@ -13,7 +13,6 @@
 // sets or clears a Grok goal. It arms its own record, hands the user the exact
 // `/goal` line to paste, and the Stop hook runs the same check at turn end as an advisory driver.
 
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
 export const GOAL_DIR = ['.grok', 'litgrok', 'goal'];
@@ -67,7 +66,7 @@ const JUDGMENT_WORDS = [
 ];
 // Success that is only an outward act proves nothing about the work and cannot be taken back.
 const OUTWARD_ONLY = /^\s*(?:git\s+(?:push|tag)|(?:npm|pnpm|yarn)\s+publish|gh\s+(?:release|pr\s+merge))\b/iu;
-// The commands a dry run may start. Anything else is refused before it runs.
+// The commands a goal's check may name. Anything else is refused when the goal is proposed.
 const CHECK_ALLOWLIST = [
   /^npm (?:test|run [\w:.-]+)(?: --[\w-]+)*$/u,
   /^node --test(?: [\w./*-]+)*$/u,
@@ -157,23 +156,6 @@ export function lintCondition(condition, check) {
   if (OUTWARD_ONLY.test(String(check))) reasons.push('a push, publish or release is not a check of the work');
   else if (!CHECK_ALLOWLIST.some((pattern) => pattern.test(String(check)))) reasons.push(`\`${check}\` is not an allowlisted test command (use npm test, pytest, cargo test or go test, or go on without a goal)`);
   return { ok: reasons.length === 0, reasons };
-}
-
-/**
- * The falsifier: a goal that is already true would be met on its first check, so the condition must be
- * false now. Unticked rows already make it false, but the check still runs once so a command that hangs
- * or cannot start is caught before it becomes a goal.
- */
-export function falsify({ cwd, plan, planText, check, timeoutMs = FALSIFY_TIMEOUT_MS, run = spawnSync }) {
-  const open = planRows(planText).filter((row) => !row.checked).length;
-  const [command, ...args] = check.split(/\s+/u);
-  const result = run(command, args, { cwd, encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'ignore', 'ignore'], shell: false });
-  if (result.error?.code === 'ETIMEDOUT' || result.signal === 'SIGTERM') return { ok: false, reason: `\`${check}\` did not finish within ${Math.round(timeoutMs / 1000)} s` };
-  // A check script that the plan itself creates does not exist until the work runs: false now, not broken.
-  const plannedScript = ['bash', 'sh'].includes(command) && args.length === 1 && String(planText).includes(`${args[0]}`) && open > 0;
-  if (result.error || (result.status === 127 && !plannedScript)) return { ok: false, reason: `\`${check}\` cannot run here` };
-  if (result.status === 0 && open === 0) return { ok: false, reason: `the goal is already true (${plan} is all ticked and \`${check}\` exits 0)` };
-  return { ok: true, open, exit: result.status };
 }
 
 /** The user's whole prompt as a consent answer: exactly yes, yes goal, edit or no, in any case. */

@@ -31,16 +31,28 @@ export const costLine = (agents, models = MODELS) => {
 };
 
 const STOP_WORDS = new Set(["no", "cancel", "stop", "아니", "아니요", "취소"]);
+// A reply that opens with a refusal, or says "do not" in Korean anywhere, ends the skill even when it names a number.
+const REFUSAL = /^(?:no|nope|nah|cancel|stop|never|don'?t|do not|아니|취소|그만|싫)(?![a-z])|하지\s*마|싫/iu;
+const COUNT = /^(?:\d{1,3}(?:,\d{3})+|\d+)$/u;
 
-// The user's reply to the launch question: a typed number, or the full label of the picked option as the
-// ask dialog hands it back (`100 (recommended minimum)`, `300명 (Recommended)`). One count runs; two counts
-// or none ask again; empty or a stop word ends the skill; a count above the cap offers a split.
+// The user's reply to the launch question. It launches only when the whole reply is a count, or the label of an
+// offered option as the ask dialog hands it back (`100 (recommended minimum)`, `300명 (Recommended)`): strip the
+// known label words and exactly one count must remain, nothing else. A refusal stops, even with a number in it;
+// every other reply asks again, so a sentence never launches paid work. Empty ends the skill; a count above the cap
+// offers a split.
 export const launchAnswer = (reply) => {
   const text = String(reply ?? "").trim();
-  if (text === "" || STOP_WORDS.has(text.toLowerCase().replace(/[.!。]+$/u, ""))) return { kind: "stop" };
-  const counts = [...new Set([...text.matchAll(/\d{1,3}(?:,\d{3})+|\d+/gu)].map((match) => Number(match[0].replaceAll(",", ""))))];
-  if (counts.length !== 1 || counts[0] < 1) return { kind: "ask" };
-  return counts[0] > MAX_AGENTS ? { kind: "split", agents: counts[0] } : { kind: "run", agents: counts[0] };
+  if (text === "" || STOP_WORDS.has(text.toLowerCase().replace(/[.!。]+$/u, "")) || REFUSAL.test(text)) return { kind: "stop" };
+  const bare = text.toLowerCase()
+    .replace(/\b(?:recommended|minimum|agents?)\b/gu, " ")
+    .replace(/(?<=\d)\s*(?:명|개)/gu, " ")
+    .replace(/[()]/gu, " ")
+    .trim()
+    .replace(/[.。]$/u, "");
+  if (!COUNT.test(bare)) return { kind: "ask" };
+  const agents = Number(bare.replaceAll(",", ""));
+  if (agents < 1) return { kind: "ask" };
+  return agents > MAX_AGENTS ? { kind: "split", agents } : { kind: "run", agents };
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

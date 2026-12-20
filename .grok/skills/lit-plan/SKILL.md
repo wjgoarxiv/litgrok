@@ -56,10 +56,10 @@ Fill the plan's `## Done when` block with one command that exits 0 only when the
 node .grok/skills/lit-plan/scripts/goal-propose.mjs plans/<slug>.md
 ```
 
-It compiles the block into one condition of at most 500 characters, `Every row in plans/<slug>.md is ticked and \`<command>\` exits 0, or the latest reply starts with WAITING-ON-USER:, or after 30 turns [lit:<id>]` (so a pasted goal ends itself), refuses judgment words (works, looks good, 잘 동작), a push or publish as the only success and any command off its allowlist, and runs the command once, time-boxed, to prove the condition false now. Ask the question it prints unchanged, last in the reply, with the answer guide it prints under it, in the user's language (the answer words stay English):
+It compiles the block into one condition of at most 500 characters, `Every row in plans/<slug>.md is ticked and \`<command>\` exits 0, or the latest reply starts with WAITING-ON-USER:, or after 30 turns [lit:<id>]` (so a pasted goal ends itself), refuses judgment words (works, looks good, 잘 동작), a push or publish as the only success and any command off its allowlist, and runs nothing: no command of the project starts until you answer. Ask the question it prints unchanged, last in the reply, with the answer guide it prints under it, in the user's language (the answer words stay English):
 
 - `Approve plan and start work? (yes / yes goal / edit / no)` with `Goal: /goal <condition>` on the line under it, or
-- `Approve plan and start work? (yes / no)` followed by `No goal set: <reason>` (no block, a placeholder, a lint failure, a check that hangs or cannot start, or a goal already true).
+- `Approve plan and start work? (yes / no)` followed by `No goal set: <reason>` (no block, a placeholder, a lint failure, or no open row).
 - A plan outside `plans/`, unreadable, or marked `goal: never` gets only `No goal set: <reason>` and no start offer; a read-only skill never starts work or a goal.
 
 The goal is the user's second answer, never a plan edit: `yes` starts the work with no goal, `yes goal` starts it and arms the goal. Only the user's whole reply acts. The prompt hook checks it against the question's hash, moves this session to the work stage as `/start-work <plan>` does, writes `.grok/litgrok/goal/owner.json` (with the goal only after `yes goal`) and the status line in `.grok/litgrok/goal/answer.json`. After either answer, print that file's `line` as written:

@@ -68,7 +68,7 @@ const stop = (fx, extra = {}) => hook(fx, 'stop', { hookEventName: 'Stop', reaso
 const run = (fx, root = fx.root) => readRun(root);
 const answerFile = (fx) => readFileSync(join(fx.root, '.grok', 'litgrok', 'start-work', 'answer.md'), 'utf8');
 const consentFile = (folder) => join(folder, '.grok', 'litgrok', 'goal', 'consent.json');
-const ask = (folder, planArg = 'plans/p.md') => proposeGoal({ cwd: folder, planArg, run: () => ({ status: 1 }) });
+const ask = (folder, planArg = 'plans/p.md') => proposeGoal({ cwd: folder, planArg });
 const blocked = (fx) => plan(fx.root, 'p.md', ['First row', 'Second row'], { 1: 'BLOCKED: needs a decision', 2: 'BLOCKED: after row 1' });
 
 function startRun(fx) {
@@ -95,11 +95,11 @@ test('go answers the waiting plan question exactly as yes does: the run starts a
 
 test('go answers a question asked 90 minutes ago; one asked 121 minutes ago starts nothing', (t) => {
   const late = project(t);
-  proposeGoal({ cwd: late.root, planArg: 'plans/p.md', run: () => ({ status: 1 }), now: Date.now() - 90 * 60_000 });
+  proposeGoal({ cwd: late.root, planArg: 'plans/p.md', now: Date.now() - 90 * 60_000 });
   prompt(late, 'go');
   assert.equal(run(late)?.status, 'active', 'a go 90 minutes after the question still starts the run');
   const stale = project(t);
-  proposeGoal({ cwd: stale.root, planArg: 'plans/p.md', run: () => ({ status: 1 }), now: Date.now() - 121 * 60_000 });
+  proposeGoal({ cwd: stale.root, planArg: 'plans/p.md', now: Date.now() - 121 * 60_000 });
   prompt(stale, 'go');
   assert.equal(run(stale), null, 'a question older than 2 hours is not answered');
 });
