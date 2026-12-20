@@ -25,7 +25,8 @@ import { FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, planLinesOutsideFences } from '
 import { lintCondition, scopeLinesHash } from '../skills/lit-plan/scripts/goal-condition.mjs';
 import { GIT_READS, classifyCommand, editRefusal, gitHead, hostRoots, isOutward, lsRemoteRead, protectedHomes, readsOnly, realish, remoteRead, sessionReadRoots, splitOperators, statusLabel, words } from './start-work-shell.mjs';
 import { livenessPath, readLivenessRecord } from './session-liveness.mjs';
-import { rowNote } from './workflow-stage.mjs';
+import { readLedgerRecords } from './record-passive-event.mjs';
+import { LEAD_END, WORD_END, rowNote } from './workflow-stage.mjs';
 import { takeSnapshot } from './start-work-snapshot.mjs';
 import { hiddenFindings } from './start-work-hidden.mjs';
 import { MAX_SKIPPED_STEPS, RULE, WITHHELD, judgeEditPath, judgeShell, looksLikeCredential, printsCredential, readAutonomyMode } from './start-work-zero-touch.mjs';
@@ -413,7 +414,7 @@ export function newestPlan(projectRoot, { open = false } = {}) {
 
 // ---- starting a run ---------------------------------------------------------------------------------
 
-const START = /^\s*\/?(?:lit[ \t]+start|(?:lit[ \t]+)?start-work)(?=$|[^\w-])(.*)$/isu;
+const START = new RegExp(String.raw`^\s*\/?(?:lit[ \t]+(?:start|start-work)${LEAD_END}|start-work${WORD_END})(.*)$`, 'isu');
 
 /** The plan a typed start prompt names (or the newest plan with rows), or null when the prompt is no start. */
 export function startPlanFromPrompt(projectRoot, visibleText) {
@@ -485,8 +486,39 @@ function chooseAutonomy({ projectRoot, workId, env }) {
   };
 }
 
+// An active run is finished, though never closed (the host stopped before the closing Stop), only when every row of
+// its plan is ticked, nothing is parked, no lane of its session is at work and no failed or timed-out Done-when check
+// is on record: a run whose own check just failed is still live.
+function leftOpenFinished(projectRoot, run, now) {
+  if (!run || run.status !== 'active' || (Array.isArray(run.parked) && run.parked.length > 0)) return false;
+  if (run.checkMemo?.status === 'fail' || run.checkMemo?.status === 'timeout') return false;
+  const plan = typeof run.plan === 'string' ? readPlan(projectRoot, run.plan) : null;
+  if (plan === null || plan.rows.length === 0 || !plan.rows.every((row) => row.ticked)) return false;
+  try {
+    const key = createHash('sha256').update(String(run.sessionId)).digest('hex').slice(0, 32);
+    const records = readLedgerRecords(join(projectRoot, '.grok', 'litgrok', 'session-ledger', `${key}.jsonl`), run.sessionId);
+    const finalized = Array.isArray(run.finalizedLanes) ? run.finalizedLanes.length : 0;
+    return laneState(records, Date.parse(run.startedAt), now, finalized).active === 0;
+  } catch {
+    return false;
+  }
+}
+
+const FINISHED_NOTE = (plan) => `LitGrok start-work: the earlier run of ${codeSpan(plan)} had every row ticked but was never closed. It was recorded as finished, and its Done-when check was not run at that moment.`;
+
 function startPlannedRun({ projectRoot, sessionId, planPath, approvedScopeHash, now, plan, env }) {
-  const existing = readRun(projectRoot);
+  let existing = readRun(projectRoot);
+  // The user starts the next plan, one that exists and has an open row, while the last run is finished but still open:
+  // it is recorded as finished, whoever owned it, and the new run starts. Any other run is left to the checks below.
+  let finishedNote = null;
+  if (existing && existing.plan !== planPath && plan.rows.some((row) => !row.ticked) && leftOpenFinished(projectRoot, existing, now.getTime())) {
+    existing.status = 'completed';
+    existing.completedAt = now.toISOString();
+    existing.completedBy = 'next-start';
+    writeRun(projectRoot, existing);
+    finishedNote = FINISHED_NOTE(existing.plan);
+    existing = null;
+  }
   // A repeated start of the run already going keeps its parked steps, and takes a paused run up again.
   if (existing && existing.status === 'active' && existing.sessionId === sessionId && existing.plan === planPath) {
     if (existing.paused) {
@@ -531,7 +563,7 @@ function startPlannedRun({ projectRoot, sessionId, planPath, approvedScopeHash, 
     workId,
     autonomy,
     fileSnapshot,
-    startNote: startNote === null ? null : { text: startNote, told: false },
+    startNote: startNote === null && finishedNote === null ? null : { text: [finishedNote, startNote].filter(Boolean).join('\n'), told: false },
     skippedSteps: [],
     startedAt: now.toISOString(),
     consent: { hash: stale ? approvedScopeHash : plan.scopeHash, stale, charter, scope: stale ? [] : scopeGrants(projectRoot, plan.scopeRoots), announced: false },

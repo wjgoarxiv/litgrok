@@ -13,6 +13,14 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, renameS
 
 export const WORKFLOW_SCHEMA = 'litgrok.workflow/v1';
 export const STAGES = Object.freeze(['interview', 'plan', 'work', 'review', 'done']);
+// The end of a route word: no word character or hyphen runs on, a `.` joins a name only when an ASCII letter, digit,
+// `_` or `-` follows it (a file extension is ASCII, so `review.고쳐줘`, `plan...` and `recap.` keep their route), and no
+// `/` or `\` runs into a letter or digit. A route word inside a name (`review-notes.md`, `plan.md`, `docs/recap/x`,
+// `recap-oc2`) picks no route; one before a space, punctuation or Korean text is still a word (`recap.`, `recap해줘`).
+export const WORD_END = String.raw`(?![\w-]|\.[A-Za-z0-9_-]|\\[\p{L}\p{N}_]|/[\p{L}\p{N}_])`;
+// The same for the token right after `lit`: `plan/review` and `review/fix` are alternatives, so the first word's route
+// stands. It does not when the token has an extension, a backslash, a `://` or an empty part (`review/notes.md`).
+export const LEAD_END = String.raw`(?![\w-]|\.[A-Za-z0-9_-]|\\[\p{L}\p{N}_]|/(?![^\s/\\.:]+(?:/[^\s/\\.:]+)*(?![^\s/\\.:])(?:\.+(?![A-Za-z0-9_-])|:(?![/\\]))*(?![.:\\/])))`;
 const MAX_STATE_BYTES = 4096;
 const MAX_COUNT = 1_000_000;
 // The status line shows the plan's next task, cut to this many characters.
@@ -49,7 +57,7 @@ const RESULT_TAIL_CHARACTERS = 64 * 1024;
 // prompt's first words starts the row over. A skill name counts only at the start of a line, with or without
 // its slash, or as a slash command after a space: "why did lit-plan fire?" names no stage. `review-plan` is
 // review-work in plan mode.
-const STAGE_PATTERN = /(?:^[\t ]*\/?|\s\/)(deep-interview|lit-plan|start-work|review-work|review-plan|litwork|lit)(?=$|[^\w-])/imu;
+const STAGE_PATTERN = new RegExp(String.raw`(?:^[\t ]*\/?|\s\/)(deep-interview|lit-plan|start-work|review-work|review-plan|litwork|lit)${WORD_END}`, 'imu');
 const STAGE_OF = { 'deep-interview': 'interview', 'lit-plan': 'plan', 'start-work': 'work', litwork: 'work', lit: 'work', 'review-work': 'review', 'review-plan': 'review' };
 
 // A command counts as a test run when it calls a test runner; the command text itself is never stored.
@@ -79,24 +87,24 @@ function commandWords(command) {
   return kept.join('\n').replace(/'[^'\n]*'|"(?:[^"\\\n]|\\.)*"/gu, "''");
 }
 
-const RESTART_PATTERN = /^\s*\/?lit\s+(?:new|restart)(?=$|[^\w-])/iu;
+const RESTART_PATTERN = new RegExp(String.raw`^\s*\/?lit\s+(?:new|restart)${LEAD_END}`, 'iu');
 // `lit plan` as the prompt's first words is the spaced spelling of `lit-plan`.
-const SPACED_PLAN_PATTERN = /^\s*\/?lit\s+plan(?=$|[^\w-])/iu;
+const SPACED_PLAN_PATTERN = new RegExp(String.raw`^\s*\/?lit\s+plan${LEAD_END}`, 'iu');
 // `lit review` is the spaced spelling of `review-work`; the mode word after it is for the skill to read.
-const SPACED_REVIEW_PATTERN = /^\s*\/?lit\s+review(?=$|[^\w-])/iu;
+const SPACED_REVIEW_PATTERN = new RegExp(String.raw`^\s*\/?lit\s+review${LEAD_END}`, 'iu');
 // `lit plan review` and `lit 계획 리뷰` as the prompt's first words ask for plan review, not a new plan. A Korean
 // word runs on with its particle, so 리뷰 counts only before a space, punctuation or the end.
-const SPACED_PLAN_REVIEW_PATTERN = /^\s*\/?lit\s+(?:plan\s+review(?=$|[^\w-])|계획\s*리뷰(?=$|[\s.,:;!?。]))/iu;
+const SPACED_PLAN_REVIEW_PATTERN = new RegExp(String.raw`^\s*\/?lit\s+(?:plan\s+review${LEAD_END}|계획\s*리뷰(?=$|[\s.,:;!?。]))`, 'iu');
 // Open brainstorming is no workflow stage: it names its own discipline and leaves the row where it was.
-const BRAINSTORM_PATTERN = /^\s*\/?(?:lit-brainstorm|lit\s+(?:brainstorm|brainstorming|ideation|ideate|idea|ideas))(?=$|[^\w-])/iu;
+const BRAINSTORM_PATTERN = new RegExp(String.raw`^\s*\/?(?:lit-brainstorm${WORD_END}|lit\s+(?:brainstorm|brainstorming|ideation|ideate|idea|ideas)${LEAD_END})`, 'iu');
 // Catch-up is no workflow stage either: it names its own discipline and leaves the row where it was.
-const ADHD_PATTERN = /^\s*\/?(?:lit-adhd|lit-rewind|lit\s+(?:adhd|rewind))(?=$|[^\w-])/iu;
+const ADHD_PATTERN = new RegExp(String.raw`^\s*\/?(?:(?:lit-adhd|lit-rewind)${WORD_END}|lit\s+(?:adhd|rewind)${LEAD_END})`, 'iu');
 // `lit crucible` judges a plan or a run that exists (or makes the pre-planning packet): it names its own discipline and
 // leaves the row, and a running lit-plan discipline, where they were, so it is never read as a lit-plan turn.
-const CRUCIBLE_PATTERN = /^\s*\/?(?:lit-crucible|lit\s+\+?crucible)(?![\w/-]|\.\w)/iu;
+const CRUCIBLE_PATTERN = new RegExp(String.raw`^\s*\/?(?:lit-crucible|lit\s+\+?crucible)(?![\w/-])${WORD_END}`, 'iu');
 // `lit-loop` is the hyphenated spelling of a lit run, as the prompt's first or last word; a mention inside a
 // sentence is no route. `lit` and `litwork` also start a run as the prompt's last word.
-const LEADING_LOOP_PATTERN = /^\s*\/?lit-loop(?=$|[^\w-])/iu;
+const LEADING_LOOP_PATTERN = new RegExp(String.raw`^\s*\/?lit-loop${WORD_END}`, 'iu');
 const TRAILING_RUN_PATTERN = /(?:^|\s)\/?(lit-loop|litwork|lit)[\s.!?。]*$/iu;
 
 /**
@@ -199,7 +207,7 @@ export const PLAN_PATH = /^plans\/[\w.-]{1,120}\.md$/u;
 
 /** The plan a start-work prompt names (`/start-work plans/x.md`, `lit start plans/x.md`), or null. */
 export function planPathFromPrompt(visibleText) {
-  if (typeof visibleText !== 'string' || !/(?:^|[\s/])(?:start-work|lit\s+start)(?=$|[^\w-])/iu.test(visibleText)) return null;
+  if (typeof visibleText !== 'string' || !new RegExp(String.raw`(?:^|[\s/])(?:start-work${WORD_END}|lit\s+start${LEAD_END})`, 'iu').test(visibleText)) return null;
   const match = /(?:^|[\s`'"])(?:\.\/)?(plans\/[\w.-]{1,120}\.md)(?=$|[\s`'".,;:)])/u.exec(visibleText);
   return match ? match[1] : null;
 }

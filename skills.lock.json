@@ -369,12 +369,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 25858,
-        "sha256": "3eaa83c12740bb92a637196760ff121f3fe95f004bede8895c0953e461a7780d"
+        "bytes": 25923,
+        "sha256": "97684237e5199b419e9c956ad13d3bac5e0274ffe79d48276a9f706e7ffce44f"
       },
       "files": 16,
-      "bytes": 238006,
-      "sha256": "922d93910ef2b777f8d2fb73000c17cfa7c998715688991f45a96b099fe7a4b5"
+      "bytes": 239495,
+      "sha256": "6ae81839d4a08f536839fdf1e928fb1fa32faacda4f2b6bc34cbe2671b2e0ffc"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -499,8 +499,8 @@
         "sha256": "5630062bbe05451c2f36813f75053fdb8122f9bcc1260c7630134732dddf3d62"
       },
       "files": 8,
-      "bytes": 70828,
-      "sha256": "8db0f6d9364a373183d005a015cdaf85f5b04a5a19ca4655c920fa26a244dcf8"
+      "bytes": 70786,
+      "sha256": "9c9e72c6e4fab1efbc3bd2b7c12fca2df3e5edbd727e67ea07522967ffc97ee3"
     },
     "lit-pptx": {
       "skillMd": {
@@ -585,12 +585,12 @@
     },
     "litwork": {
       "skillMd": {
-        "bytes": 10625,
-        "sha256": "bbbf748778ab2e705666d35d090e2255564251d390448cdc46b239dbe721c2bb"
+        "bytes": 10691,
+        "sha256": "2a3c03b72dd171205ea61ae3c5df74046eb737691a3875f937f92cc02e91d000"
       },
       "files": 1,
-      "bytes": 10625,
-      "sha256": "2b2c22daba77bc3905204c76716f778a3518599ebff64356d9ffeadffad3c201"
+      "bytes": 10691,
+      "sha256": "ed49ef72a6e370abeac09b6380fe3eec89f9701de71a393a1c06739d25007af0"
     },
     "lsp": {
       "skillMd": {

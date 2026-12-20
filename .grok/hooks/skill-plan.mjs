@@ -18,6 +18,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { visiblePromptText } from './record-passive-event.mjs';
+import { LEAD_END, WORD_END } from './workflow-stage.mjs';
 
 const SKILLS_DIRECTORY = join(dirname(dirname(fileURLToPath(import.meta.url))), 'skills');
 const SCHEMA = 'litgrok.skill-plan/v1';
@@ -92,16 +93,17 @@ export const SKILL_TRIGGERS = Object.freeze([
 // Workflow routes and named disciplines that lead in place of `litwork`, read from the words after `lit`.
 const LEADS = [
   // A Korean word runs on with its ending, so 리뷰 counts only before a space, punctuation or the end, as the workflow
-  // row reads it: `lit 계획 리뷰해줘` is ordinary work.
-  [/^(?:(?:review[\s-]+plan|plan[\s-]+review)(?![\w-])|계획\s*리뷰(?=$|[\s.,:;!?。]))/iu, 'review-work'],
-  [/^review(?:[\s-]+work)?(?![\w-])/iu, 'review-work'],
-  [/^(?:plan|lit-plan)(?![\w-])/iu, 'lit-plan'],
-  [/^(?:start-work|start)(?![\w-])/iu, 'start-work'],
-  [/^ultra-brainstorm(?![\w-])/iu, 'ultra-brainstorm'],
-  [/^(?:brainstorm|brainstorming|ideation|ideate|idea|ideas)(?![\w-])/iu, 'lit-brainstorm'],
-  [/^(?:adhd|rewind|recap)(?![\w-])/iu, 'lit-adhd'],
-  [/^research(?![\w-])/iu, 'litresearch'],
-  [/^team(?![\w-])/iu, 'lit-team'],
+  // row reads it: `lit 계획 리뷰해줘` is ordinary work. A lead word counts only as a word (LEAD_END): `plan.md` or
+  // `review-notes.md` is a name, not a route.
+  [new RegExp(String.raw`^(?:(?:review[\s-]+plan|plan[\s-]+review)${LEAD_END}|계획\s*리뷰(?=$|[\s.,:;!?。]))`, 'iu'), 'review-work'],
+  [new RegExp(String.raw`^review(?:[\s-]+work)?${LEAD_END}`, 'iu'), 'review-work'],
+  [new RegExp(String.raw`^(?:plan|lit-plan)${LEAD_END}`, 'iu'), 'lit-plan'],
+  [new RegExp(String.raw`^(?:start-work|start)${LEAD_END}`, 'iu'), 'start-work'],
+  [new RegExp(String.raw`^ultra-brainstorm${LEAD_END}`, 'iu'), 'ultra-brainstorm'],
+  [new RegExp(String.raw`^(?:brainstorm|brainstorming|ideation|ideate|idea|ideas)${LEAD_END}`, 'iu'), 'lit-brainstorm'],
+  [new RegExp(String.raw`^(?:adhd|rewind|recap)${LEAD_END}`, 'iu'), 'lit-adhd'],
+  [new RegExp(String.raw`^research${LEAD_END}`, 'iu'), 'litresearch'],
+  [new RegExp(String.raw`^team${LEAD_END}`, 'iu'), 'lit-team'],
 ];
 // A planning or read-only lead plans alone: the companions belong to the later work, and a planning turn must end
 // on its approval question.
@@ -178,7 +180,7 @@ export function interfaceMode(prompt) {
 const MODE_WORDS = Object.freeze({ audit: 'audit, read-only: report, edit nothing', polish: 'polish: styling values only, keep the layout', harden: 'harden: edge cases the request names', build: 'build' });
 
 // `lit crucible …` judges a plan or makes the packet on its own: the skill is the whole turn, so no plan, core or route line.
-const CRUCIBLE_FIRST = /^\+?crucible(?![\w/-]|\.\w)/iu;
+const CRUCIBLE_FIRST = new RegExp(String.raw`^\+?crucible(?![\w/-])${WORD_END}`, 'iu');
 
 /** The plan the rule describes for a prompt, or null when it keeps one skill (or is no `lit` prompt). */
 export function planSkills(prompt) {
@@ -243,7 +245,7 @@ const SUGGESTION_RULES = Object.freeze([
   ['lit-diagram-drawer', (text) => hits(DIAGRAM_NOUNS, text) > 0 && hits(MAKE_VERBS, text) > 0 && !hits(EQUIPMENT_DRAWING, text) && !hits(WEB_ARTIFACT, text)],
 ]);
 // A prompt that opens with `lit`, a named lit entry or a slash command is routed, never offered.
-const ROUTED_PROMPT = /^\s*\/?(?:lit(?![a-z0-9])|start-work(?![\w-])|review-(?:plan|work)(?![\w-])|ultra-brainstorm(?![\w-]))|^\s*\//iu;
+const ROUTED_PROMPT = new RegExp(String.raw`^\s*\/?(?:lit(?![a-z0-9])|start-work${WORD_END}|review-(?:plan|work)${WORD_END}|ultra-brainstorm${WORD_END})|^\s*\/`, 'iu');
 
 /** The skills whose suggestion rule fires for a prompt without `lit`, in rule order, or [] (also for a lit prompt). */
 export function suggestSkills(prompt) {
@@ -421,7 +423,7 @@ export function promptRoute(prompt) {
   if (!match) return 'single';
   const rest = match[1].trim();
   // `lit workflow …`, `lit ultracode …` or "run/use a workflow" asks for the host's multi-agent workflow.
-  if (/^(?:workflow|ultracode)(?![\w-])|\b(?:run|use)\s+an?\s+(?:multi-agent\s+)?workflow\b/iu.test(rest)) return 'workflow';
+  if (new RegExp(String.raw`^(?:workflow|ultracode)${LEAD_END}|\b(?:run|use)\s+an?\s+(?:multi-agent\s+)?workflow\b`, 'iu').test(rest)) return 'workflow';
   if (CRUCIBLE_FIRST.test(rest) && !/^\+crucible\s+\+/iu.test(rest)) return 'single';
   const alias = /^\+([\w-]+)/u.exec(rest)?.[1].toLowerCase();
   const lead = alias !== undefined ? ALIASES[alias] : LEADS.find(([pattern]) => pattern.test(rest))?.[1] ?? 'litwork';

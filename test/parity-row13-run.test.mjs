@@ -3,13 +3,14 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import test from 'node:test';
 
 import { run as litgrok } from '../bin/litgrok.mjs';
 import { statePath } from '../.grok/hooks/start-work-run.mjs';
-import { HOOKS, SESSION, current, hook, project, writePlan } from './support/run-fixture.mjs';
+import { HOOKS, SESSION, begin, current, hook, project, writePlan } from './support/run-fixture.mjs';
+import { writeRun } from '../.grok/hooks/start-work-run.mjs';
 
 // Parity row 13, run cells: helpers gate completion and a stale one is closed by its owner (S13).
 
@@ -110,12 +111,12 @@ test('S13: lane-finalize where no run exists says so and creates nothing', async
 const parkRecords = (fx) => readFileSync(ledger(fx), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((record) => record.signal === 'start-work-parked');
 const shell = (fx, command) => hook(fx, 'pre-tool-use', { hookEventName: 'PreToolUse', toolName: 'run_terminal_command', toolInput: { command }, cwd: fx.root, promptId: 'turn-1' });
 
-function card(fx) {
+function card(fx, session = SESSION) {
   const result = spawnSync(process.execPath, [join(HOOKS, 'lit-status-line.mjs')], {
     cwd: fx.root,
     encoding: 'utf8',
     env: { ...process.env, HOME: fx.home, LITGROK_HUD_STATE_ROOT: fx.hud, LITGROK_HUD_COLOR: '0', COLUMNS: '160', TERM: 'xterm-256color' },
-    input: `${JSON.stringify({ cwd: fx.root, workspace: { current_dir: fx.root }, session_id: SESSION, prompt_id: 'turn-1', model: { display_name: 'Grok' } })}\n`,
+    input: `${JSON.stringify({ cwd: fx.root, workspace: { current_dir: fx.root }, session_id: session, prompt_id: 'turn-1', model: { display_name: 'Grok' } })}\n`,
   });
   return stripVTControlCharacters(result.stdout);
 }
@@ -132,6 +133,119 @@ test('S16: a parked step leaves one park record, a repeat leaves none, the step 
   stop(fx);
   assert.match(card(fx), /YOUR TURN · paused · approval needed · lit approve/u);
   assert.equal(current(fx).parked.length, 1);
+});
+
+test('a finished run tells one story: the Stop line, the card and another session\'s row say complete and none says running', (t) => {
+  const fx = project(t);
+  prompt(fx, 'start-work plans/p.md', { promptId: 'turn-1' });
+  hook(fx, 'post-tool-use', { hookEventName: 'PostToolUse', toolName: 'edit_file', toolInput: { file_path: 'src/a.mjs' }, toolResult: 'ok', promptId: 'turn-1' });
+  writePlan(fx.root, undefined, { ticked: ['1', '2'] });
+  const closing = stop(fx);
+  assert.match(closing.json.reason, /is complete: every row is ticked/u);
+  assert.equal(current(fx).status, 'completed');
+  const own = card(fx);
+  assert.match(own, /1 tool ✓ complete/u, 'one edit is one tool');
+  assert.match(own, /work 2\/2 ✓/u);
+  assert.doesNotMatch(own, /running|YOUR TURN/u);
+  const other = card(fx, 'another-session');
+  assert.match(other, /✓ work · .* done/u);
+  assert.doesNotMatch(other, /running/u);
+});
+
+// A run whose rows are all ticked, left open because the host was killed before the closing Stop (9.203).
+const NEXT_PLAN = '# q\n\n## Todos\n\n- [ ] 1. Next row\n';
+const other = (fx, text) => hook(fx, 'user-prompt-submit', { hookEventName: 'UserPromptSubmit', sessionId: 'session-next', prompt: text, promptId: 'next-1' });
+
+test('9.203: a run with every row ticked gives way to the next plan another session starts', (t) => {
+  const fx = project(t);
+  begin(fx);
+  writePlan(fx.root, undefined, { ticked: ['1', '2'] });
+  writeFileSync(join(fx.root, 'plans', 'q.md'), NEXT_PLAN);
+  const result = other(fx, 'start-work plans/q.md');
+  assert.equal(result.json, null, 'no refusal reaches the user');
+  assert.equal(current(fx).plan, 'plans/q.md');
+  assert.equal(current(fx).sessionId, 'session-next');
+  assert.equal(current(fx).status, 'active');
+});
+
+test('9.203: a run with an open row, or a parked step waiting for the user, still refuses the next plan', (t) => {
+  const open = project(t);
+  begin(open);
+  writePlan(open.root, undefined, { ticked: ['1'] });
+  writeFileSync(join(open.root, 'plans', 'q.md'), NEXT_PLAN);
+  assert.match(other(open, 'start-work plans/q.md').json.reason, /belongs to another session/u);
+  assert.equal(current(open).plan, 'plans/p.md');
+
+  const parked = project(t);
+  const run = begin(parked);
+  writePlan(parked.root, undefined, { ticked: ['1', '2'] });
+  writeFileSync(join(parked.root, 'plans', 'q.md'), NEXT_PLAN);
+  writeRun(parked.root, { ...run, parked: [{ id: 1, command: 'rm -rf build', cwd: parked.root }] });
+  assert.match(other(parked, 'start-work plans/q.md').json.reason, /belongs to another session/u);
+  assert.equal(current(parked).plan, 'plans/p.md');
+});
+
+test('9.203 through the prompt hook: the same session and a new session both start the next plan, and the first tool call says the earlier run was recorded as finished', (t) => {
+  for (const who of ['same', 'new']) {
+    const fx = project(t);
+    begin(fx);
+    writePlan(fx.root, undefined, { ticked: ['1', '2'] });
+    writeFileSync(join(fx.root, 'plans', 'q.md'), NEXT_PLAN);
+    const session = who === 'same' ? SESSION : 'session-next';
+    const result = hook(fx, 'user-prompt-submit', { hookEventName: 'UserPromptSubmit', sessionId: session, prompt: 'start-work plans/q.md', promptId: 'n1' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.json, null, who);
+    assert.equal(current(fx).plan, 'plans/q.md', who);
+    assert.equal(current(fx).sessionId, session, who);
+    const first = hook(fx, 'pre-tool-use', { hookEventName: 'PreToolUse', sessionId: session, toolName: 'read_file', toolInput: { target_file: 'f.txt' }, promptId: 'n1' });
+    const notice = JSON.stringify(first.json ?? first.stdout);
+    assert.match(notice, /earlier run of `plans\/p\.md`/u, who);
+    assert.match(notice, /recorded as finished/u, who);
+    assert.match(notice, /Done-when check was not run at that moment/u, who);
+  }
+});
+
+test('9.203 review X1: a run whose Done-when check failed or timed out, or whose lane is at work, is still live', (t) => {
+  const refuses = (fx, prepare) => {
+    const run = begin(fx);
+    writePlan(fx.root, undefined, { ticked: ['1', '2'] });
+    writeFileSync(join(fx.root, 'plans', 'q.md'), NEXT_PLAN);
+    prepare(run);
+    assert.match(other(fx, 'start-work plans/q.md').json.reason, /belongs to another session/u);
+    assert.equal(current(fx).plan, 'plans/p.md');
+    assert.equal(current(fx).status, 'active');
+  };
+  for (const status of ['fail', 'timeout']) {
+    const fx = project(t);
+    refuses(fx, (run) => writeRun(fx.root, { ...run, checkMemo: { fp: 'x', promptId: null, status } }));
+  }
+  const lane = project(t);
+  refuses(lane, () => {
+    mkdirSync(dirname(ledger(lane)), { recursive: true });
+    const start = { schema: 'litgrok.hook-event/v1', event: 'SubagentStart', sessionId: SESSION, recordedAt: new Date().toISOString() };
+    writeFileSync(ledger(lane), `${JSON.stringify(start)}\n`);
+  });
+  // A passing check on record, or none, still lets the next plan start.
+  const passed = project(t);
+  const run = begin(passed);
+  writePlan(passed.root, undefined, { ticked: ['1', '2'] });
+  writeFileSync(join(passed.root, 'plans', 'q.md'), NEXT_PLAN);
+  writeRun(passed.root, { ...run, checkMemo: { fp: 'x', promptId: null, status: 'pass' } });
+  assert.equal(other(passed, 'start-work plans/q.md').json, null);
+  assert.equal(current(passed).plan, 'plans/q.md');
+});
+
+test('9.203 review X1: a start that names a plan that does not exist, or has no open row, closes nothing', (t) => {
+  const fx = project(t);
+  begin(fx);
+  writePlan(fx.root, undefined, { ticked: ['1', '2'] });
+  other(fx, 'start-work plans/nosuch.md');
+  assert.equal(current(fx).plan, 'plans/p.md');
+  assert.equal(current(fx).status, 'active');
+  writeFileSync(join(fx.root, 'plans', 'done.md'), '# d\n\n## Todos\n\n- [x] 1. Done row\n');
+  other(fx, 'start-work plans/done.md');
+  assert.equal(current(fx).plan, 'plans/p.md');
+  assert.equal(current(fx).status, 'active');
 });
 
 // ---- S17 check-back (weaker form: Grok Build has no scheduler a hook or the model can arm) -------------------------

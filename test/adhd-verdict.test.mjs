@@ -172,10 +172,10 @@ describe("lit-adhd verdict CLI", () => {
   });
 
   it("speaks Korean unless the user asked for English: the code picks, the skill passes the exact flag", () => {
-    for (const prompt of ["lit adhd", "where was I", "lit adhd detail", "Catch me up on every session", "어디까지 했지"]) {
+    for (const prompt of ["lit adhd", "where was I", "lit adhd detail", "Catch me up on every session", "어디까지 했지", "lit recap english homework session", "lit recap english homework", "lit fix the recap english copy", "lit adhd recap the en dash work", "lit adhd recap 3fa9c1d2 4b7e0a11 en", "lit adhd recap ko 3fa9c1d2"]) {
       assert.equal(langForPrompt(prompt), "ko", prompt);
     }
-    for (const prompt of ["lit adhd --en", "lit adhd in English", "where was I, in english please", "lit adhd 영어로"]) {
+    for (const prompt of ["lit adhd --en", "lit adhd in English", "where was I, in english please", "lit adhd 영어로", "lit adhd recap en", "lit adhd recap English", "lit adhd recap 3fa9c1d2 en", "lit adhd recap en 3fa9c1d2", "lit recap english."]) {
       assert.equal(langForPrompt(prompt), "en", prompt);
     }
     assert.match(run(project(), ["--verdict"]).out, /^처음 봄 — /u, "no flag draws the Korean card");

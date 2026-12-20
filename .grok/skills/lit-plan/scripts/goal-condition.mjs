@@ -18,7 +18,6 @@ import { createHash } from 'node:crypto';
 export const GOAL_DIR = ['.grok', 'litgrok', 'goal'];
 export const GOAL_MAX_CHARS = 500;
 export const CONSENT_TTL_MS = 2 * 60 * 60 * 1000;
-export const FALSIFY_TIMEOUT_MS = 90_000;
 
 // The answers each question takes, in order, and what each does. The question's `(yes / … / no)` and the answer
 // guide printed under it are both built from these lists. The guide is a quoted

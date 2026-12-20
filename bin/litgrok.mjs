@@ -1517,7 +1517,7 @@ async function runDoctor(args, { env, cwd, stdout, stderr, fetchFn, platform, ic
   const { HOST_LIMIT, doctorLine } = await import('../.grok/hooks/auto-handoff.mjs');
   const handoffLine = doctorLine({ env, cwd });
   const { formatUpdateReceiptLine } = await import('./auto-update.mjs');
-  const autoUpdateLine = formatUpdateReceiptLine(env);
+  const autoUpdateLine = formatUpdateReceiptLine(env, current);
   stdout.write(`${roundEnds({ env, home, stdout, platform, iconFont })}\n${statusLineNote({ home })}\n${hudNote(env, { tty: Boolean(stdout.isTTY) })}\n${HOOKS_NOTE}\n${handoffLine ? `${handoffLine}\n` : ''}COMPACTION: ${HOST_LIMIT}\n${autoUpdateLine ? `${autoUpdateLine}\n` : ''}`);
   return 0;
 }

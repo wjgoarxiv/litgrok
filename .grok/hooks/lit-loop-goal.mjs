@@ -2,17 +2,18 @@
 // the lit-plan skill keeps its size budget; `goal-propose.mjs --loop --check "<check>" <objective>` hands to it.
 //
 // The condition is `` `<check>` exits 0 and this is done: <objective> [lit:<id>] ``. A plan has unticked rows to keep
-// its goal false until the work is done; a run has none, so the check must fail now (`falsifyLoop`) or, when the
-// prompt hook records the question and cannot wait on a test run, the objective clause alone keeps it false.
+// its goal false until the work is done; a run has none, so the objective clause keeps it false. Like the plan form,
+// nothing here runs the named check: the model runs its own RED check as ordinary work, and the check first runs
+// after the user's `yes`.
 // `proposeLoopGoal` records a `kind: "loop"` consent (`plan: null`) in `.grok/litgrok/goal/consent.json`; lit-goal.mjs
-// reads the answer. Data in, data out, except `falsifyLoop`, which runs the check once, time-boxed, with no shell.
+// reads the answer. Data in, data out.
 
 import { spawn as spawnChild, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, constants, existsSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { FALSIFY_TIMEOUT_MS, GOAL_DIR, GOAL_MAX_CHARS, GOAL_STATUS, CONSENT_TTL_MS, conditionHash, goalChoices, goalGuide, goalId, lintCondition } from '../skills/lit-plan/scripts/goal-condition.mjs';
+import { GOAL_DIR, GOAL_MAX_CHARS, GOAL_STATUS, CONSENT_TTL_MS, conditionHash, goalChoices, goalGuide, goalId, lintCondition } from '../skills/lit-plan/scripts/goal-condition.mjs';
 
 const MAX_OBJECTIVE_CHARS = 180;
 const noFollow = constants.O_NOFOLLOW ?? 0;
@@ -56,16 +57,6 @@ export function compileLoopCondition({ objective, check }) {
   const condition = `\`${check}\` exits 0 and this is done: ${objective} [lit:${id}]`;
   if (condition.length > GOAL_MAX_CHARS) return { ok: false, reason: `the condition is over ${GOAL_MAX_CHARS} characters; shorten the objective` };
   return { ok: true, condition, id };
-}
-
-/** The check must fail right now, or the goal would be met at once. */
-export function falsifyLoop({ cwd, check, timeoutMs = FALSIFY_TIMEOUT_MS, run = spawnSync }) {
-  const [command, ...args] = check.split(/\s+/u);
-  const result = run(command, args, { cwd, encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'ignore', 'ignore'], shell: false });
-  if (result.error?.code === 'ETIMEDOUT' || result.signal === 'SIGTERM') return { ok: false, reason: `\`${check}\` did not finish within ${Math.round(timeoutMs / 1000)} s` };
-  if (result.error || result.status === 127) return { ok: false, reason: `\`${check}\` cannot run here` };
-  if (result.status === 0) return { ok: false, reason: `\`${check}\` already passes, so the goal would be met at once; write the failing test first` };
-  return { ok: true, exit: result.status };
 }
 
 /** A loop consent is intact, fresh and planless; the plan path's own check rejects it. */
@@ -113,11 +104,11 @@ function goalDirectory(cwd) {
 }
 
 /**
- * A run's question. `falsifyNow: false` skips the dry run (the prompt hook cannot wait on a test run). `asked` marks a
+ * A run's question; it runs nothing. `asked` marks a
  * question the caller prints itself, so no hook delivers it a second time. With no settable goal it records nothing
  * and returns only `No goal set: <reason>`.
  */
-export function proposeLoopGoal({ cwd, check, objective, sessionId = null, asked = false, now = Date.now(), timeoutMs, run, falsifyNow = true } = {}) {
+export function proposeLoopGoal({ cwd, check, objective, sessionId = null, asked = false, now = Date.now() } = {}) {
   const goal = normalizeGoalObjective(String(objective ?? ''));
   const command = String(check ?? '').trim();
   if (!goal) return { line: GOAL_STATUS.skipped('name what the loop should finish') };
@@ -125,8 +116,6 @@ export function proposeLoopGoal({ cwd, check, objective, sessionId = null, asked
   if (!built.ok) return { line: GOAL_STATUS.skipped(built.reason) };
   const lint = lintCondition(built.condition, command);
   if (!lint.ok) return { line: GOAL_STATUS.skipped(lint.reasons.join('; ')) };
-  const dry = falsifyNow ? falsifyLoop({ cwd, check: command, ...(timeoutMs ? { timeoutMs } : {}), ...(run ? { run } : {}) }) : { ok: true };
-  if (!dry.ok) return { line: GOAL_STATUS.skipped(dry.reason) };
   const directory = goalDirectory(cwd);
   if (directory === null) return { line: GOAL_STATUS.skipped('.grok/litgrok/goal is not a plain directory') };
   const at = new Date(now).toISOString();

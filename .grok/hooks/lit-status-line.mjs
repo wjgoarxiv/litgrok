@@ -416,7 +416,8 @@ function turnActivity(records, promptId) {
     lastAt: Date.parse((turn.at(-1) ?? records[start]).recordedAt),
     endedAt: ended ? Date.parse(last.recordedAt) : null,
     failed,
-    tools: turn.filter((record) => TOOL_EVENTS.has(record.event)).length,
+    // A file edit also leaves a PostToolUse record that carries a signal (post-tool-use.mjs); it is not a second call.
+    tools: turn.filter((record) => TOOL_EVENTS.has(record.event) && !record.signal).length,
     agents: Math.max(0, count('SubagentStart') - count('SubagentStop')),
     planGate: !ended && turn.some((record) => record.signal === 'plan-gate-block'),
     handoffAsked: !ended && turn.some((record) => record.signal === 'auto-handoff-directive'),

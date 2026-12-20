@@ -28,13 +28,13 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { GOAL_DIR, GOAL_STATUS, conditionHash, consentAnswer, consentIsLive, consentKey, goalGuide, planRows } from '../skills/lit-plan/scripts/goal-condition.mjs';
 import { LOOP_STATUS, detectCheck, loopConsentIsLive, proposeLoopGoal } from './lit-loop-goal.mjs';
 import { readRun, runOwner } from './start-work-run.mjs';
-import { updateWorkflowState } from './workflow-stage.mjs';
+import { LEAD_END, WORD_END, updateWorkflowState } from './workflow-stage.mjs';
 
 export const GOAL_SIGNAL = 'goal-turn-end-check';
 const CANCEL_PROMPT = /^\s*lit\s+(?:cancel|취소)\s*$/iu;
 export const START_SIGNAL = 'start-work-handoff';
 export const LOOP_SIGNAL = 'goal-loop-notice';
-const LOOP_ROUTE_DENY = /^(?:cancel|start|go|plan|review|team|goal|handoff|recap|adhd|rewind|humaniz\w*|hijack|brainstorm\w*|ideation|ideate|ideas?|ultra-brainstorm|research|crucible|\+\S+)(?=$|[^\w-])/iu;
+const LOOP_ROUTE_DENY = new RegExp(String.raw`^(?:cancel|start|go|plan|review|team|goal|handoff|recap|adhd|rewind|humaniz\w*|hijack|brainstorm\w*|ideation|ideate|ideas?|ultra-brainstorm|research|crucible|\+\S+)${LEAD_END}`, 'iu');
 // A request that only reads (explain, summarize, compare, a question) has nothing a test can prove done: no goal question.
 const READ_ONLY_OBJECTIVE = /^(?:explain|describe|summari[sz]e|what|why|how|where|which|who|when|walk me through|tell me|show me|compare|analy[sz]e|audit|inspect|understand)(?=$|[^\w-])|\?\s*$|(?:설명|요약|분석|알려|검토|리뷰|조사|비교)\S*\s*[.!。]*$/iu;
 const MAX_RECORD_BYTES = 16 * 1024;
@@ -393,8 +393,8 @@ function planTurnEnd({ workspaceRoot, sessionId, runOwnsTurnEnd, now }) {
 function runObjective(prompt) {
   const text = String(prompt ?? '');
   const empty = (value) => !/[\p{L}\p{N}]/u.test(value);
-  const match = /^\s*\/?(?:litwork|lit-loop|lit)(?=$|[^\w-])\s*([\s\S]*)$/iu.exec(text);
-  let tail = match ? match[1].replace(/^(?:(?:new|restart)(?=$|[^\w-])\s*)?(?:-?loop(?=$|[^\w-])\s*)?/iu, '') : '';
+  const match = new RegExp(String.raw`^\s*\/?(?:litwork|lit-loop|lit)${WORD_END}\s*([\s\S]*)$`, 'iu').exec(text);
+  let tail = match ? match[1].replace(new RegExp(String.raw`^(?:(?:new|restart)${LEAD_END}\s*)?(?:-?loop${LEAD_END}\s*)?`, 'iu'), '') : '';
   if (empty(tail)) tail = /^([\s\S]*?\S)\s+\/?(?:litwork|lit-loop|lit)[\s.!?。]*$/iu.exec(text)?.[1] ?? '';
   return empty(tail) || LOOP_ROUTE_DENY.test(tail.trimStart()) ? null : tail;
 }
@@ -432,7 +432,7 @@ export function offerLoopGoal({ workspaceRoot, sessionId, prompt, entry, before 
     const pending = readRecord(join(directory, 'consent.json'));
     if (consentIsLive(pending, now) || loopConsentIsLive(pending, now)) return { did: 'none' };
   }
-  const offer = proposeLoopGoal({ cwd: root, check, objective, sessionId, now, falsifyNow: false });
+  const offer = proposeLoopGoal({ cwd: root, check, objective, sessionId, now });
   return offer.consent ? { did: 'asked', id: offer.consent.id, condition: offer.consent.condition, line: offer.line } : { did: 'none' };
 }
 

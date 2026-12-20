@@ -56,7 +56,7 @@ lit adhd recap 3fa9c1d2
 node <SKILL_ROOT>/scripts/rewind.mjs --verdict
 ```
 
-The collector draws Korean by default, whatever language the prompt looks like. Add `--en` only when the prompt itself contains `--en`, `in English` or `영어로` (the collector's `langForPrompt` rule); never choose English because the prompt is written in English. `SKILL_ROOT` is the directory that holds this `SKILL.md`. Resolve the helper from there, never from the working directory or another cached copy. When the prompt was `lit recap` or `litrecap`, add `--moved` (and a session id only when the user gave one): the collector then prints `lit-recap moved into lit-adhd (lit adhd recap).` as the first line of the output, and you print the output as given, adding nothing above it.
+The collector draws Korean by default, whatever language the prompt looks like. Add `--en` only when the prompt itself contains `--en`, `in English`, `영어로` or `recap en` (the collector's `langForPrompt` rule; a language word after `recap` is never a session id); never choose English because the prompt is written in English. `SKILL_ROOT` is the directory that holds this `SKILL.md`. Resolve the helper from there, never from the working directory or another cached copy. When the prompt was `lit recap` or `litrecap`, add `--moved` (and a session id only when the user gave one): the collector then prints `lit-recap moved into lit-adhd (lit adhd recap).` as the first line of the output, and you print the output as given, adding nothing above it.
 
 ### The verdict card (default)
 

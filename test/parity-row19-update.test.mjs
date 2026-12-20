@@ -81,6 +81,42 @@ test('C13 case 2: mid-way install failure rolls back cleanly, writes rolled-back
   assert.match(doc.stdout, /litgrok update/u);
 });
 
+test('9.213: doctor drops an update receipt that is older than the version installed now', async (t) => {
+  const fx = makeEnv(t);
+  const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  const [major, minor, patch] = version.split('.').map(Number);
+  const older = `${major}.${minor}.${patch + 1}`;
+  const receipt = (fields) => writeFileSync(join(fx.home, '.grok', 'litgrok-update-receipt.json'), `${JSON.stringify({ schema: 'litgrok.update-receipt/v1', at: '2026-01-01T00:00:00Z', ...fields })}\n`);
+  mkdirSync(join(fx.home, '.grok'), { recursive: true });
+  const advice = async () => (await cli(fx, ['doctor'], { env: { LITGROK_NO_UPDATE_CHECK: '1' } })).stdout.split('\n').filter((line) => line.startsWith('AUTO_UPDATE'));
+  receipt({ status: 'installed', fromVersion: '0.0.1', toVersion: '0.0.2' });
+  assert.deepEqual(await advice(), [], 'an install of an older version is not news');
+  receipt({ status: 'rolled-back', fromVersion: '0.0.1', toVersion: '0.0.2', reason: 'disk' });
+  assert.deepEqual(await advice(), [], 'a failed older update has nothing left to fix');
+  receipt({ status: 'failed', fromVersion: '0.0.1', reason: 'offline' });
+  assert.deepEqual(await advice(), [], 'a failure from before the installed version is gone');
+  receipt({ status: 'installed', fromVersion: '0.0.1', toVersion: version });
+  assert.deepEqual(await advice(), [`AUTO_UPDATE: installed ${version} (2026-01-01T00:00:00Z)`], 'the receipt of this very version stays');
+  receipt({ status: 'rolled-back', fromVersion: version, toVersion: older, reason: 'disk' });
+  assert.match((await advice())[0], /rolled-back from /u, 'a failed update to a newer version still says so');
+});
+
+test('9.213: a typed update is never throttled and brings an older installed copy up to the running version', async (t) => {
+  const fx = makeEnv(t);
+  const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  const manifestPath = join(fx.home, '.grok', '.litgrok-install-manifest.json');
+  const fetch = async () => new Response(JSON.stringify({ version }), { status: 200 });
+  assert.equal((await cli(fx, ['install', '--user', '--yes'])).status, 0);
+  for (let round = 0; round < 2; round += 1) {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    writeFileSync(manifestPath, JSON.stringify({ ...manifest, version: '1.0.0' }));
+    const result = await cli(fx, ['update', '--user', '--yes'], { fetch });
+    assert.equal(result.status, 0, `${round}: ${result.stderr}`);
+    assert.doesNotMatch(result.stdout + result.stderr, /throttl/iu);
+    assert.equal(JSON.parse(readFileSync(manifestPath, 'utf8')).version, version, `round ${round}`);
+  }
+});
+
 test('C13 case 3: off switch skips registry call completely', async (t) => {
   const fx = makeEnv(t);
   let calls = 0;

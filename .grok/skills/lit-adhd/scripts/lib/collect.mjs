@@ -591,16 +591,24 @@ export const renderRewind = (data, width = 100) => {
 };
 
 /**
- * `rewind [--verdict | --brief [--detail] | --recap [<session>] [--moved] [--format md|text] [--glyphs ascii|unicode] | --json] [--en | --lang ko|en] [--here] [--since 7d] [--max 12] [--session <id>] [--width N]`.
+ * `rewind [--verdict | --brief [--detail] | --recap [<session>] [--moved] [--format md|text] [--glyphs ascii|unicode] | --json] [--en | --ko | --lang ko|en] [--here] [--since 7d] [--max 12] [--session <id>] [--width N]`.
  * `--verdict` prints the six-line card the lit-adhd skill shows by default and then moves the
  * user's cursor; `--brief` the KPI board, with `--detail` the per-session brief under it;
  * `--recap` the journey map (finished plans on one route, what runs and waits, the north star, one next
  * step) as text, or as markdown with `--format md`; `--recap <session>` the per-session brief alone (that
  * session when its id or first eight characters follow); `--json` the data, with the board text in `board.text` and the card in `verdict`.
  */
-// The card is Korean unless the user asked for English in so many words: `--en`, "in English" or 영어로.
+// The card is Korean unless the user asked for English in so many words: `--en`, "in English", 영어로 or `recap en`.
 // An English-looking prompt alone stays Korean. The skill turns this into the exact flag it passes.
-export const langForPrompt = (text) => (/(?:^|\s)--en(?=\s|$)|\bin english\b|영어로/iu.test(String(text ?? "")) ? "en" : "ko");
+export const langForPrompt = (text) => {
+  const prompt = String(text ?? "");
+  if (/(?:^|\s)--en(?=\s|$)|\bin english\b|영어로/iu.test(prompt)) return "en";
+  // `lit adhd recap en`: a language word counts only when nothing but language words and at most one id follows `recap`.
+  const tail = /\brecap\b([^\n]*)$/iu.exec(prompt)?.[1]?.replace(/[.!?。]+\s*$/u, "").trim().split(/\s+/u).filter(Boolean) ?? [];
+  const words = tail.map((word) => RECAP_LANGUAGE_WORDS.get(word.toLowerCase()) ?? null);
+  const ids = tail.filter((word, index) => words[index] === null && /\d/u.test(word) && /^[A-Za-z0-9][A-Za-z0-9._:-]{3,159}$/u.test(word));
+  return tail.length > 0 && ids.length <= 1 && words.every((lang, index) => lang !== null || ids.includes(tail[index])) && words.includes("en") ? "en" : "ko";
+};
 
 // The colour of the journey map on a terminal: none with NO_COLOR, TERM=dumb or LITGROK_HUD_COLOR=0; truecolor
 // when the environment says so (LITGROK_HUD_COLOR=24, COLORTERM, a known terminal programme); else 256 colours.
@@ -612,6 +620,9 @@ const journeyDepth = (env) => {
     || ["iterm.app", "wezterm", "ghostty", "vscode", "hyper"].includes((env.TERM_PROGRAM ?? "").toLowerCase()) || /(?:^|-)(?:direct|truecolor|kitty|ghostty)$/u.test(env.TERM ?? "");
   return truecolor ? "truecolor" : "256";
 };
+
+// The words after `lit adhd recap` that name the card's language, not a session.
+const RECAP_LANGUAGE_WORDS = new Map([["en", "en"], ["english", "en"], ["영어로", "en"], ["영어", "en"], ["ko", "ko"], ["korean", "ko"], ["한국어로", "ko"], ["한국어", "ko"]]);
 
 export const RECAP_MOVED_NOTE = "lit-recap moved into lit-adhd (lit adhd recap).";
 
@@ -628,7 +639,7 @@ export const runRewindCli = (args, cwd = process.cwd(), { env = process.env, std
   let format = "text";
   let glyphs = null;
   let width = Number(stdout.columns) || Number.parseInt(env.COLUMNS ?? "", 10) || 100;
-  const usage = "Usage: rewind [--verdict | --brief [--detail] | --recap [<session>] [--moved] [--format md|text] [--glyphs ascii|unicode] | --json] [--en | --lang ko|en] [--here] [--since 7d] [--max 12] [--session <id>] [--width N]";
+  const usage = "Usage: rewind [--verdict | --brief [--detail] | --recap [<session>] [--moved] [--format md|text] [--glyphs ascii|unicode] | --json] [--en | --ko | --lang ko|en] [--here] [--since 7d] [--max 12] [--session <id>] [--width N]";
   if (args.some((arg) => arg === "--help" || arg === "-h")) {
     stdout.write(`${usage}\n`);
     return 0;
@@ -642,10 +653,19 @@ export const runRewindCli = (args, cwd = process.cwd(), { env = process.env, std
     else if (arg === "--moved") moved = true;
     else if (arg === "--recap") {
       recap = true;
-      if (/^[A-Za-z0-9][A-Za-z0-9._:-]{3,159}$/u.test(args[index + 1] ?? "")) recapId = args[++index];
+      // Up to two words follow, in either order: a language word (`lit adhd recap en`) and a session id. A language
+      // word is never a session id.
+      for (let taken = 0; taken < 2; taken += 1) {
+        const next = args[index + 1] ?? "";
+        if (RECAP_LANGUAGE_WORDS.has(next.toLowerCase())) lang = RECAP_LANGUAGE_WORDS.get(next.toLowerCase());
+        else if (recapId === null && /^[A-Za-z0-9][A-Za-z0-9._:-]{3,159}$/u.test(next)) recapId = next;
+        else break;
+        index += 1;
+      }
     }
     else if (arg === "--lang" && ["ko", "en"].includes(args[index + 1])) lang = args[++index];
     else if (arg === "--en") lang = "en";
+    else if (arg === "--ko") lang = "ko";
     else if (arg === "--format" && ["md", "text"].includes(args[index + 1])) format = args[++index];
     else if (arg === "--glyphs" && ["ascii", "unicode"].includes(args[index + 1])) glyphs = args[++index];
     else if (arg === "--here") options.here = true;

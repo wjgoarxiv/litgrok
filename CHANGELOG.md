@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.9 — 2026-12-20
+
+- A route word counts only as a word of its own. In a path, file name, URL or a name joined with a hyphen, underscore or dot (`lit continue .../2026-12-19-recap-readme/RESUME.md`, `lit fix docs/review-notes.md`, `lit plan.md`, `recap-oc2`) it no longer picks a route; a dot joins a name only before an ASCII letter, digit, `_` or `-`, so `lit review.고쳐줘` and `lit plan... fix` keep their route, and a slash list right after `lit` (`lit plan/review this`) keeps the first word's route, and a typed `start` or `start-work` inside a name starts no run.
+- `lit adhd recap en`, `english`, `ko`, `korean`, `영어로` or `한국어로` (and `--ko`) picks the card's language instead of being read as a session id; a real session id still opens that session, alone or beside the language word. A language word counts only when nothing but language words and at most one id follows `recap`, so `lit recap english homework session` stays Korean.
+- A start-work run whose plan has every row ticked, left open because the host stopped before the closing line, gives way when you start the next plan: it is recorded as finished (its `Done when` check is not run then, and the first tool call says so) and the new run starts. A run with an open row, a parked step, a helper lane at work or a failed or timed-out `Done when` check is still live and still refuses a start from another session (the same session's start replaces it); a start that names no plan, or a plan with no open row, closes nothing.
+- `goal-propose.mjs --loop --check` no longer runs the named check before your `yes`, as the plan form already does. The model runs its own failing check as ordinary work, and a run whose work is already finished gets no goal question.
+- The status line card counts one file edit as one tool, not two.
+- `litgrok doctor` no longer shows an update receipt older than the version installed now.
+
 ## 1.1.8 — 2026-12-20
 
 - `lit crucible` works on a plan you already have. Before the start it is a premortem: the likely causes of failure with the plan row each one hits, where the run would wait for you, and the signs that mean stop. While work is under way it answers `CONTINUE`, `FIX` or `STOP`, judged by a fresh read-only helper. With no plan it makes the planning packet as before, with several open plans it asks which one, and `lit crucible plans/<name>.md` names it. Grok Build drops the output of a prompt hook, so the skill text picks the mode.

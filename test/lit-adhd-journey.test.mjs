@@ -438,6 +438,38 @@ describe("lit adhd recap: the journey map", () => {
     assert.match(run(["--brief", "--lang", "en"]).out, /.+/u, "the board still draws");
   });
 
+  it("a language word after --recap picks the language, never a session id; a real id still opens its session, alone or beside the word", () => {
+    const ws = workspace({ sessions: true });
+    const run = (args) => {
+      let out = "";
+      let err = "";
+      const status = runRewindCli(args, ws.repo, { env: ws.env, stdout: { isTTY: false, columns: 100, write: (chunk) => { out += chunk; } }, stderr: { write: (chunk) => { err += chunk; } } });
+      return { status, out, err };
+    };
+    const english = run(["--recap", "--lang", "en"]).out;
+    const korean = run(["--recap", "--lang", "ko"]).out;
+    assert.notEqual(english, korean);
+    for (const word of ["en", "english", "English"]) {
+      const result = run(["--recap", word]);
+      assert.equal(result.status, 0, `${word}: ${result.err}`);
+      assert.equal(result.out, english, word);
+    }
+    for (const word of ["ko", "korean", "한국어로"]) {
+      const result = run(["--recap", word]);
+      assert.equal(result.status, 0, `${word}: ${result.err}`);
+      assert.equal(result.out, korean, word);
+    }
+    assert.equal(run(["--recap", "영어로"]).out, english);
+    assert.equal(run(["--recap", "--ko"]).out, korean);
+    assert.equal(run(["--recap", "--en"]).out, english);
+    const card = run(["--recap", "sess-wait", "--lang", "en"]);
+    assert.equal(run(["--recap", "en", "sess-wait"]).out, card.out, "word first, then the id");
+    assert.equal(run(["--recap", "sess-wait", "en"]).out, card.out, "id first, then the word");
+    assert.match(run(["--recap", "sess-wait", "korean"]).out, /.+/u);
+    const unknown = run(["--recap", "zzzz9999"]);
+    assert.notEqual(unknown.status, 0, "an unknown id is still refused");
+  });
+
   it("a closed plan supplies no north star, whether it is the newest or the one HANDOFF points at, even when all its rows are ticked", () => {
     const ws = workspace();
     const path = join(ws.repo, "plans", "2026-12-14-north.md");

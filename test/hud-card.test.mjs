@@ -120,6 +120,14 @@ test('every state is one framed card in both forms, at every width', (t) => {
   }
 });
 
+test('one file edit counts as one tool: the edit signal beside its PostToolUse is not a second call', (t) => {
+  const edit = ['PostToolUse', 80, { signal: 'edit', kinds: ['code'] }];
+  const probe = ['PostToolUse', 79, { signal: 'ui-probe', verdict: 'pass' }];
+  const { plain } = run(sandbox(t, { ledger: [...TURN.slice(0, 2), edit, probe, ...TURN.slice(2)] }), { env: ROUND, columns: 120 });
+  assert.match(plain[0], / 1 tool · /u);
+  assert.doesNotMatch(plain[0], / 3 tools · /u);
+});
+
 test('the anatomy: title and state on the top edge, map, task, skills, and the context on the bottom edge', (t) => {
   const { plain } = run(sandbox(t, STATES.working), { env: ROUND, columns: 120 });
   assert.match(plain[0], /^╭─ \ue0b6🔥 LIT\ue0b4 · litwork 1m40s ─+ 1 tool · ●● 2 agents · WORK ● ─╮$/u);

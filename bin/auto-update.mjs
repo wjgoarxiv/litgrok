@@ -55,9 +55,12 @@ export function autoUpdateDisabled(env = process.env) {
   return readConfigValue(env, 'autoUpdate') === 'off';
 }
 
-export function formatUpdateReceiptLine(env = process.env) {
+// `installed` is the version running now. A receipt about an older version (an update the user has since passed by
+// installing by hand) says nothing worth advising, so it gives no line.
+export function formatUpdateReceiptLine(env = process.env, installed = null) {
   const receipt = readUpdateReceipt(env);
   if (!receipt || typeof receipt.status !== 'string') return null;
+  if (installed !== null && isNewer(installed, receipt.toVersion ?? receipt.fromVersion)) return null;
   if (receipt.status === 'installed') {
     return `AUTO_UPDATE: installed ${receipt.toVersion ?? 'latest'} (${receipt.at ?? 'unknown time'})`;
   }

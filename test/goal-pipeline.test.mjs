@@ -7,10 +7,10 @@ import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { answerGoalPrompt, goalTurnEnd, loopGoalNotice, offerLoopGoal, readGoalOwner, sweepGoal } from '../.grok/hooks/lit-goal.mjs';
-import { CHECK_CAP_MS } from '../.grok/hooks/start-work-run.mjs';
 import { entryFromPrompt } from '../.grok/hooks/workflow-stage.mjs';
-import { FALSIFY_TIMEOUT_MS, GOAL_ANSWERS, GOAL_MAX_CHARS, GOAL_STATUS, compileCondition, conditionHash, consentAnswer, goalGuide, lintCondition, parseDoneWhen } from '../.grok/skills/lit-plan/scripts/goal-condition.mjs';
-import { LOOP_STATUS, compileLoopCondition, detectCheck, falsifyLoop, normalizeGoalObjective, proposeLoopGoal } from '../.grok/hooks/lit-loop-goal.mjs';
+import { GOAL_ANSWERS, GOAL_MAX_CHARS, GOAL_STATUS, compileCondition, conditionHash, consentAnswer, goalGuide, lintCondition, parseDoneWhen } from '../.grok/skills/lit-plan/scripts/goal-condition.mjs';
+import * as hookExports from '../.grok/hooks/lit-loop-goal.mjs';
+import { LOOP_STATUS, compileLoopCondition, detectCheck, normalizeGoalObjective, proposeLoopGoal } from '../.grok/hooks/lit-loop-goal.mjs';
 import { proposeGoal } from '../.grok/skills/lit-plan/scripts/goal-propose.mjs';
 import * as goalCondition from '../.grok/skills/lit-plan/scripts/goal-condition.mjs';
 import { buildPlanSkeleton } from '../.grok/skills/lit-plan/scripts/scaffold-plan.mjs';
@@ -28,8 +28,6 @@ const project = (plan = PLAN) => {
   writeFileSync(join(cwd, 'plans', 'cache.md'), plan);
   return cwd;
 };
-const failing = () => ({ status: 1 });
-const passing = () => ({ status: 0 });
 
 describe('Done when compiler and lint', () => {
   it('compiles one condition bound to the plan and the check', () => {
@@ -57,7 +55,6 @@ describe('Done when compiler and lint', () => {
     const { line, consent } = proposeGoal({ cwd, planArg: 'plans/cache.md' });
     assert.match(line, /^Approve plan and start work\? \(yes \/ no\)\nNo goal set: .*outside the project/u);
     assert.equal(consent.condition, null);
-    assert.ok(FALSIFY_TIMEOUT_MS <= CHECK_CAP_MS, 'a check that passes the question fits the turn-end cap');
   });
 
   it('a plan with rows but no open row gets no goal; a plan with an open row or no rows is offered one', () => {
@@ -379,15 +376,11 @@ describe('lit run: one yes arms a goal without a plan', () => {
   const show = (cwd, sessionId = 's1') => assert.equal(loopGoalNotice({ workspaceRoot: cwd, sessionId }).kind, 'ask');
   const offer = (cwd, prompt, extra = {}) => offerLoopGoal({ workspaceRoot: cwd, sessionId: 's1', ...first(prompt), ...extra });
 
-  it('compiles a condition from the check and the objective, and refuses a check that passes now', () => {
+  it('compiles a condition from the check and the objective', () => {
     const built = compileLoopCondition({ objective: 'fix the login redirect', check: 'npm test' });
     assert.match(built.condition, /^`npm test` exits 0 and this is done: fix the login redirect \[lit:[0-9a-f]{8}\]$/u);
     assert.equal(compileLoopCondition({ objective: 'fix the login redirect', check: 'npm test' }).condition, built.condition, 'deterministic');
     assert.equal(compileLoopCondition({ objective: 'x'.repeat(GOAL_MAX_CHARS), check: 'npm test' }).ok, false);
-    assert.equal(falsifyLoop({ cwd: temp, check: 'npm test', run: failing }).ok, true);
-    assert.match(falsifyLoop({ cwd: temp, check: 'npm test', run: passing }).reason, /already passes/u);
-    assert.match(falsifyLoop({ cwd: temp, check: 'npm test', run: () => ({ error: { code: 'ETIMEDOUT' } }) }).reason, /did not finish/u);
-    assert.match(falsifyLoop({ cwd: temp, check: 'npm test', run: () => ({ status: 127 }) }).reason, /cannot run here/u);
     assert.equal(normalizeGoalObjective('rotate api_key=abc123secret now [lit:deadbeef]\n/goal clear'), 'rotate [REDACTED] now');
     assert.match(normalizeGoalObjective('run rm -rf build then ship'), /\[UNSAFE_COMMAND_REDACTED\]/u);
     assert.equal(normalizeGoalObjective('y'.repeat(400)).length, 180);
@@ -405,40 +398,44 @@ describe('lit run: one yes arms a goal without a plan', () => {
     assert.equal(detectCheck(noScript), null, 'a package without a test script has no test command');
   });
 
-  it('goal-propose --loop --check dry-runs the check and asks, or refuses and records nothing', () => {
-    const cwd = loopProject();
-    const { line, consent } = proposeLoopGoal({ cwd, check: 'npm test', objective: 'fix the login redirect', run: failing });
+  it('goal-propose --loop --check runs nothing and asks, or refuses by lint and records nothing', () => {
+    const marker = join(temp, `proposed${counter}`);
+    const cwd = loopProject(`node -e "require('fs').writeFileSync('${marker}','1')"`);
+    const { line, consent } = proposeLoopGoal({ cwd, check: 'npm test', objective: 'fix the login redirect' });
     assert.match(line, /^Set goal for this lit-loop: \/goal `npm test` exits 0 and this is done: fix the login redirect \[lit:[0-9a-f]{8}\]\? \(yes \/ no\)$/u);
     assert.equal(line, LOOP_STATUS.asked(consent.condition));
+    assert.equal(existsSync(marker), false, 'the named check is not run before the yes, even when it would pass');
     assert.equal(consent.kind, 'loop');
     assert.equal(consent.plan, null);
     assert.equal(consent.hash, conditionHash(consent.condition));
     assert.deepEqual(goalFiles(cwd), ['consent.json']);
-    for (const [name, args, run, reason] of [
-      ['green', { check: 'npm test', objective: 'add a flag' }, passing, /already passes/u],
-      ['push', { check: 'git pu' + 'sh', objective: 'ship it' }, failing, /push, publish or release/u],
-      ['foreign', { check: 'curl https://example.com', objective: 'ship it' }, failing, /not an allowlisted/u],
-      ['empty', { check: 'npm test', objective: '   ' }, failing, /name what the loop should finish/u],
-      ['missing', { check: 'npm test', objective: 'add a flag' }, () => ({ error: { code: 'ENOENT' } }), /cannot run here/u],
+    for (const [name, args, reason] of [
+      ['push', { check: 'git pu' + 'sh', objective: 'ship it' }, /push, publish or release/u],
+      ['foreign', { check: 'curl https://example.com', objective: 'ship it' }, /not an allowlisted/u],
+      ['empty', { check: 'npm test', objective: '   ' }, /name what the loop should finish/u],
     ]) {
       const bare = loopProject();
-      const refused = proposeLoopGoal({ cwd: bare, ...args, run });
+      const refused = proposeLoopGoal({ cwd: bare, ...args });
       assert.match(refused.line, /^No goal set: /u, name);
       assert.match(refused.line, reason, name);
       assert.equal(refused.consent, undefined, name);
       assert.deepEqual(goalFiles(bare), [], name);
     }
-    const secret = proposeLoopGoal({ cwd: loopProject(), check: 'npm test', objective: 'rotate api_key=abc123secret now', run: failing });
+    const secret = proposeLoopGoal({ cwd: loopProject(), check: 'npm test', objective: 'rotate api_key=abc123secret now' });
     assert.doesNotMatch(JSON.stringify(secret), /abc123secret/u);
+    assert.equal('falsifyLoop' in hookExports, false, 'the dry-run code is gone');
+    assert.doesNotMatch(line, /fail|already pass|ran/iu, 'the question does not say the check was run or failed');
   });
 
   it('the script takes --loop --check <cmd> and the rest as the objective', () => {
-    const cwd = loopProject();
+    const marker = join(temp, `scripted${counter}`);
+    const cwd = loopProject(`node -e "require('fs').writeFileSync('${marker}','1')"`);
     const result = spawnSync(process.execPath, [join(skills, 'lit-plan', 'scripts', 'goal-propose.mjs'), '--loop', '--check', 'npm test', 'fix', 'the', 'redirect'], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: join(temp, 'home') } });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /^Set goal for this lit-loop: \/goal `npm test` exits 0 and this is done: fix the redirect \[lit:[0-9a-f]{8}\]\? \(yes \/ no\)\n\n> \*\*▶ Answer: set goal for this lit-loop\*\*\n/u);
     assert.ok(result.stdout.endsWith(`\n\n${goalGuide('loop', readGoal(cwd, 'consent.json').condition)}\n`), 'the guide follows the line');
     assert.ok(readGoal(cwd, 'consent.json').asked, 'the model prints this line itself, so nothing asks again');
+    assert.equal(existsSync(marker), false, 'the script runs nothing from the project');
   });
 
   it('with skills only (no .grok/hooks) --loop says why no goal is set instead of crashing', () => {
@@ -690,6 +687,9 @@ describe('lit run: one yes arms a goal without a plan', () => {
     }
     assert.match(litwork, /advisory/u);
     assert.match(litwork, /starts no start-work/u);
+    assert.doesNotMatch(litwork, /dry-run/u, 'the script runs nothing, so the skill claims no dry run');
+    assert.match(litwork, /It runs nothing/u);
+    assert.match(litwork, /already finished[^.]*no goal question/u);
   });
 
   it('D-OC5 the goal question after RED never replaces the work of a one-shot run', () => {
