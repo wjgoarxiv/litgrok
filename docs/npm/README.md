@@ -100,6 +100,7 @@ Long sessions can write their own handoff. Turn on automatic handoff with `litgr
 | `/lit-plan` | Writes a plan with concrete checks and edits nothing until you answer `yes`. |
 | `/start-work <approved-plan>` | Runs a plan you approved row by row without asking, then gives one report. |
 | `lit adhd`, `lit adhd recap` | The `lit-adhd` skill shows the one thing to do now, or draws the whole road so far as a journey map. Korean by default; add `--en` for English. |
+| `lit crucible` | Before a plan runs, names how it could fail and where it would wait for you; during a run, answers `CONTINUE`, `FIX` or `STOP`. |
 | `/review-work` | Reviews a plan before work or a change after it, with its evidence. |
 | `/litresearch` | Runs bounded, source-traceable research without overstating the evidence. |
 

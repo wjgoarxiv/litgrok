@@ -100,6 +100,7 @@ npm exec --yes --package "$LITGROK_PACK" -- litgrok install
 | `/lit-plan` | 확인 기준이 붙은 계획을 쓰고, `yes`라고 답하기 전에는 아무것도 고치지 않습니다. |
 | `/start-work <승인된 계획>` | 승인한 계획을 묻지 않고 한 줄씩 실행한 뒤 보고 하나를 냅니다. |
 | `lit adhd`, `lit adhd recap` | `lit-adhd` 스킬이 지금 할 일 한 가지를 알려 주거나, 지나온 길 전체를 여정 지도로 그립니다. |
+| `lit crucible` | 계획을 돌리기 전에는 어디서 실패할 수 있고 어디서 내 답을 기다릴지 짚고, 실행 중에는 `CONTINUE`, `FIX`, `STOP` 가운데 하나로 답합니다. |
 | `/review-work` | 작업 전에는 계획을, 작업 후에는 변경 사항을 근거와 함께 검토합니다. |
 | `/litresearch` | 출처를 따라갈 수 있는 범위 안에서 조사하고, 근거보다 크게 말하지 않습니다. |
 

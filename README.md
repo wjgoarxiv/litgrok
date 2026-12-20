@@ -40,7 +40,9 @@ You need Node.js and Grok Build. Run this in the project you want to try:
 npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
 ```
 
-It copies LitGrok's skills, agents, project rule and hooks into that project's `.grok/` folder and changes nothing else. At
+It copies LitGrok's skills, agents, project rule and hooks into that project's `.grok/` folder and changes nothing else. On
+the way it shows a dial for the [automatic handoff](./docs/guide.md#automatic-handoff-in-detail), the context percent at
+which Grok writes its handoff note by itself. It stays off until you pick a number; 40 is a good start. At
 the end it offers the [extensions](#extensions) with one `[y/N]`; Enter means no. Add `--dry-run` to see every file first
 without writing any.
 
@@ -128,6 +130,7 @@ Most days `lit <task>` is all you need. For a bigger job, go step by step; each 
 | `yes` to that plan | The whole plan worked through, then one report. `yes goal` also sets its finish line as your goal |
 | `/deep-interview <idea>` | Questions until a vague idea has a clear goal |
 | `/lit-brainstorm <question>` | Many options, scored and cut to a short list |
+| `lit crucible` | Before a plan runs, how it could fail and where it would wait for you; during a run, `CONTINUE`, `FIX` or `STOP` |
 | `/review-work` | A read-only review of a plan or a change, problems first |
 | `/litresearch` | An answer to your question with a source for every claim |
 | `handoff` | What was done and the next step, saved to a file |
