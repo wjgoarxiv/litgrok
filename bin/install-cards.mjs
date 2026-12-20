@@ -15,6 +15,8 @@ const WIDEST_CARD = 100;
 const VALUE_COLUMN = 24;
 const BUTTON_CELLS = 15;
 const SETTLE_MS = 30;
+// The last stop of the dial's track; typed digits and Up reach 99, and the knob rests on the end.
+const DIAL_TRACK_END = 95;
 const PLAIN_TERMS = /^(?:ansi|cygwin|linux|rxvt|screen|vt\d+|xterm)$/u;
 
 // [r, g, b, 16-colour foreground code], Tokyo Night: magenta, blue, orange (the frame's accent end and the badge's
@@ -31,10 +33,12 @@ const BORDER = Object.freeze([PINK, VIOLET, ACCENT]);
 
 const UNICODE = Object.freeze({
   corners: '╭╮╰╯', across: '─', down: '│', ok: '✓', failed: '✗', warning: '!', note: '·', dot: '·', pointer: '❯', arrows: '← →',
+  sideways: '←/→', vertical: '↑/↓', knob: '●', fill: '━', rest: '─', left: '◂', right: '▸',
   chosen: '╔═╗║╚═╝', other: '╭─╮│╰─╯',
 });
 const ASCII = Object.freeze({
   corners: '++++', across: '-', down: '|', ok: 'ok', failed: 'x', warning: '!', note: '-', dot: '-', pointer: '>', arrows: 'Left Right',
+  sideways: 'Left/Right', vertical: 'Up/Down', knob: 'O', fill: '=', rest: '-', left: '<', right: '>',
   chosen: '#=###=#', other: '+-+|+-+',
 });
 const ASCII_WORDS = Object.freeze({ '·': '-', '→': '->', '—': '-', '…': '...' });
@@ -280,15 +284,15 @@ export function createCards({ stdin, stdout, env, host = process, settleMs = SET
     return drawn.slice(-(rows() - 1));
   }
 
-  /** Yes or no. Resolves to true or false; rejects when the person stops or the terminal closes. */
-  async function confirm({ tag, title, note, initial, yesText = 'yes', noText = 'no' }) {
-    let yes = initial;
+  // The shared part of every question card: it takes the keyboard, draws `rowsNow()` in place, hands each key to `press`
+  // (which answers { done: value } or { redraw: true }) and folds the card to one row when `folded(answer)` names it.
+  // Rejects when the person stops or the terminal closes.
+  async function prompt({ title, rowsNow, press, folded }) {
     let onScreen = [];
-    const hintRow = takeHintRow();
     const cursor = (shown) => stdout.write(shown ? '\u001b[?25h' : '\u001b[?25l');
     const up = (count) => (count > 0 ? `\u001b[${count}A` : '');
     const draw = (from = onScreen.length) => {
-      const next = questionRows({ tag, title, note, initial, yes, hintRow });
+      const next = rowsNow();
       // A row that did not change is stepped over, so a key press redraws the buttons and the hint only.
       const same = (row, index) => from === onScreen.length && next.length === onScreen.length && row === onScreen[index];
       stdout.write(`${up(from)}\r${next.map((row, index) => (same(row, index) ? '\r\n' : `${row}\u001b[K\r\n`)).join('')}\u001b[J`);
@@ -347,12 +351,9 @@ export function createCards({ stdin, stdout, env, host = process, settleMs = SET
           if (key.ctrl && key.name === 'd') return stop('Ctrl+D');
           if (key.ctrl && key.name === 'z' && host.platform !== 'win32') return suspend();
           if (key.ctrl || key.meta || key.name === 'escape') return undefined;
-          if (key.name === 'return' || key.name === 'enter') return accept(yes);
-          if (/^[yn]$/iu.test(text ?? '')) return accept(/^y$/iu.test(text));
-          if (['left', 'right', 'tab'].includes(key.name)) {
-            yes = !yes;
-            draw();
-          }
+          const result = press(text, key);
+          if (result?.done) return accept(result.value);
+          if (result?.redraw) draw();
           return undefined;
         };
         // Ctrl+Z pauses the whole job as it does at a plain prompt; fg draws the card again.
@@ -385,7 +386,7 @@ export function createCards({ stdin, stdout, env, host = process, settleMs = SET
           draw();
         }, settleMs);
       });
-      close(fold('ok', title, answer ? yesText : noText));
+      close(fold('ok', title, folded(answer)));
       return answer;
     } catch (error) {
       close(fold('failed', title, 'stopped'));
@@ -396,6 +397,104 @@ export function createCards({ stdin, stdout, env, host = process, settleMs = SET
       // The whole job, as the terminal itself would: a launcher or script around the installer stops too.
       if (stopKey === 'Ctrl+C') host.kill(0, 'SIGINT');
     }
+  }
+
+  /** Yes or no. Resolves to true or false; rejects when the person stops or the terminal closes. */
+  function confirm({ tag, title, note, initial, yesText = 'yes', noText = 'no' }) {
+    let yes = initial;
+    const hintRow = takeHintRow();
+    return prompt({
+      title,
+      rowsNow: () => questionRows({ tag, title, note, initial, yes, hintRow }),
+      press: (text, key) => {
+        if (key.name === 'return' || key.name === 'enter') return { done: true, value: yes };
+        if (/^[yn]$/iu.test(text ?? '')) return { done: true, value: /^y$/iu.test(text) };
+        if (['left', 'right', 'tab'].includes(key.name)) {
+          yes = !yes;
+          return { redraw: true };
+        }
+        return undefined;
+      },
+      folded: (answer) => (answer ? yesText : noText),
+    });
+  }
+
+  // The dial's track: the end labels, a filled run up to the knob and the value in a chip under the knob.
+  function dialRows(value, { low, high }) {
+    const label = value === 0 ? 'off' : `${value}%`;
+    const head = `${sign.left}  ${low} `;
+    const tail = ` ${high}  ${sign.right}`;
+    const length = Math.max(10, Math.min(40, innerCells() - cellsOf(head) - cellsOf(tail) - 6));
+    // 0 is the leftmost stop; 1 to the top of the track share the rest, so a set value never sits on "off".
+    const at = value === 0 ? 0 : 1 + Math.round((Math.min(value, DIAL_TRACK_END) - 1) / (DIAL_TRACK_END - 1) * (length - 2));
+    const done = gradient(sign.fill.repeat(at), [PINK, VIOLET, ACCENT], (color) => ({ color }), 0, length);
+    const track = done + paint(sign.knob, { color: ACCENT, bold: true }) + quiet(sign.rest.repeat(length - at - 1));
+    const indent = Math.max(0, Math.floor((innerCells() - cellsOf(head) - length - cellsOf(tail)) / 2));
+    const knobColumn = indent + cellsOf(head) + at;
+    const pill = chip(label, [ORANGE, PINK]);
+    const under = Math.max(0, Math.min(innerCells() - cellsOf(pill), knobColumn - Math.floor(cellsOf(pill) / 2)));
+    return [`${' '.repeat(indent)}${quiet(head)}${track}${quiet(tail)}`, `${' '.repeat(under)}${pill}`];
+  }
+
+  /**
+   * A dial: a track with a knob from "off" (0) to the end of the track, moved by Left and Right in steps of 5, by Up and
+   * Down by 1, by typed digits, and turned off with o. Resolves to a whole number from 1 to 99, or null for off.
+   * `initial` is null or a number; `warn(value)` is a line shown while it returns text.
+   */
+  function dial({ tag, title, note, info, warn = () => null, initial }) {
+    let value = initial ?? 0;
+    let typed = '';
+    const hintRow = takeHintRow();
+    const rowsNow = () => {
+      const noteLines = wrapCells(say(note), innerCells());
+      const infoLines = wrapCells(say(info), innerCells()).map(quiet);
+      const warning = warn(value === 0 ? null : value);
+      const warnLines = warning ? wrapCells(say(warning), innerCells()).map((line) => paint(line, { color: AMBER, bold: true })) : [];
+      const track = dialRows(value, { low: 'off', high: DIAL_TRACK_END });
+      const hints = hintLines([`${sign.sideways} 5 points`, `${sign.vertical} 1 point`, 'type a number', 'o off', 'Enter keeps this', 'Ctrl+C stop']);
+      let drawn;
+      for (const { lead = [], body } of [
+        { lead: [''], body: ['', ...noteLines, '', ...track, '', ...infoLines, ...warnLines, hintRow(), ...hints] },
+        { body: ['', ...noteLines, '', ...track, ...infoLines, ...warnLines, hintRow(), ...hints] },
+        { body: [...noteLines, ...track, ...warnLines, ...hints] },
+        { body: [...track, ...warnLines, ...hintLines([`${sign.sideways} ${sign.vertical}`, 'o off', 'Enter keeps', 'Ctrl+C stop'])] },
+      ]) {
+        drawn = [...lead, ...card({ tag, title, body })];
+        if (drawn.length < rows()) return drawn;
+      }
+      return drawn.slice(-(rows() - 1));
+    };
+    return prompt({
+      title,
+      rowsNow,
+      press: (text, key) => {
+        if (key.name === 'return' || key.name === 'enter') return { done: true, value: value === 0 ? null : value };
+        const before = value;
+        if (key.name === 'left') {
+          value = value <= 10 ? 0 : value - (value % 5 === 0 ? 5 : value % 5);
+          typed = '';
+        } else if (key.name === 'right') {
+          value = value === 0 ? 10 : value >= DIAL_TRACK_END ? value : value + 5 - (value % 5);
+          typed = '';
+        } else if (key.name === 'up') {
+          value = Math.min(99, value + 1);
+          typed = '';
+        } else if (key.name === 'down') {
+          value = Math.max(0, value - 1);
+          typed = '';
+        } else if (/^[0-9]$/u.test(text ?? '')) {
+          typed = `${typed.length >= 2 ? '' : typed}${text}`;
+          value = Number(typed);
+        } else if (/^o$/iu.test(text ?? '')) {
+          value = 0;
+          typed = '';
+        } else {
+          return undefined;
+        }
+        return before === value ? undefined : { redraw: true };
+      },
+      folded: (answer) => (answer === null ? 'off' : `${answer}%`),
+    });
   }
 
   /**
@@ -503,5 +602,5 @@ export function createCards({ stdin, stdout, env, host = process, settleMs = SET
     lastBlock = 'text';
   }
 
-  return { banner, confirm, intro, line, summary, text, work };
+  return { banner, confirm, dial, intro, line, summary, text, work };
 }

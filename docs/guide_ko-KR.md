@@ -427,7 +427,7 @@ LitGrok만으로는 슬라이드, 보고서, 그림을 만들지 않습니다. L
 | `--round` | 아이콘 글꼴이 없을 때 상태 행의 둥근 끝을 위한 작은 글꼴을 추가함 | 상태 행의 끝이 네모일 때 |
 | `--user` | `~/.grok/`에 설치해 어느 프로젝트에서나 스킬과 규칙이 있게 함 | 모든 프로젝트에서 쓰고 싶을 때 |
 | `--user`에 붙인 `--status-line` | LIT 상태 행을 켬 | Grok은 상태 행을 사용자 설정에서만 읽음 |
-| `@latest` 자리의 `--package @litfamily/litgrok@1.1.5` | 이 릴리스로 고정 | 팀 전체가 같은 파일을 쓰게 하고 싶을 때 |
+| `@latest` 자리의 `--package @litfamily/litgrok@1.1.6` | 이 릴리스로 고정 | 팀 전체가 같은 파일을 쓰게 하고 싶을 때 |
 
 <details>
 <summary>같은 패키지를 두는 곳: 이 프로젝트, 사용자 계정, Grok Bot</summary>
@@ -584,7 +584,7 @@ LitGrok 스킬을 부르는 프롬프트가 나오기 전까지는 컨텍스트 
 
 - **짧은 저장은 이미 켜져 있음.** 세션에 남은 계획 행이나 진행 중인 워크플로 단계가 있으면, 압축할 때마다 `PreCompact` 훅이 `.grok/litgrok/handoff/<session key>.md`에 단계, 계획 위치, 지금 행, 마지막 테스트 결과를 씁니다. 압축 뒤 첫 도구 호출이 이 내용을 한 번 다시 받습니다. 끄려면 `LITGROK_COMPACT_HANDOFF=0`을 쓰세요.
 - **자세한 핸드오프는 직접 켜기.** 아래에서 설명하는, 모델이 직접 쓰는 핸드오프는 직접 켜기 전까지 꺼져 있고, 퍼센트도 언제나 직접 정합니다.
-- **프로젝트마다 따로.** 설정은 그 프로젝트의 `.grok/litgrok/auto-handoff.json`에 저장됩니다.
+- **내 기본값과 프로젝트별 설정.** 설치 때 다이얼로 고른 퍼센트는 `~/.grok/litgrok-auto-handoff.json`에 저장되고 모든 프로젝트가 따릅니다. 프로젝트에서 `auto-handoff on`이나 `off`로 따로 정하면 그 설정은 `.grok/litgrok/auto-handoff.json`에 저장되고, 그 프로젝트에서는 이 파일이 우선합니다. 단순한 `off`도 마찬가지입니다.
 - **상태 행 먼저.** Grok이 컨텍스트가 얼마나 찼는지를 상태 행에만 알려 주고 훅에는 알려 주지 않으므로 [상태 행](#lit-상태-행)부터 켜 두세요. 사용자 설정에 들어가므로 한 번만 하면 됩니다.
 - **신뢰한 훅.** 요청을 보내는 Stop 훅도 다른 프로젝트 훅과 같아서, 신뢰한 Git 루트(`/hooks-trust`)에서 동작합니다.
 
@@ -595,6 +595,8 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok auto-handoff on 60
 ```
 
 그다음 `auto-handoff status`를 실행하면 설정을 다시 읽어 보여 주고, 각 값이 어디서 왔는지와 동작을 막을 만한 문제가 있는지 알려 줍니다.
+
+설치할 때 퍼센트를 고를 수도 있습니다. `litgrok install`은 ground rules 질문 다음에 다이얼을 보여 줍니다. 왼쪽·오른쪽 키는 5포인트씩, 위·아래 키는 1포인트씩 움직이고, 숫자를 입력하면 그 값이 되며, `o`는 끄기, Enter는 보이는 값을 그대로 씁니다. `--user` 설치는 고른 값을 모든 프로젝트의 기본값으로, 프로젝트 설치는 그 프로젝트에만 저장합니다. 스크립트와 에이전트는 카드 없이 `--auto-handoff <percent|off>`를 씁니다. `--yes`, `--dry-run`, CI, 파이프에서는 묻지 않고 설정도 바꾸지 않습니다. 나중에 바꾸려면 설치를 다시 실행하거나 프로젝트에서 `auto-handoff on <percent>`를 쓰세요.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/auto-handoff/auto-handoff-on-dark.webp" /><img src="./assets/auto-handoff/auto-handoff-on-light.webp" width="960" alt="demo — zsh라는 제목의 터미널 카드. litgrok auto-handoff on 60 명령이 Automatic handoff is ON at 60 percent for this project., When a turn ends with the context at or above that percent, the model is asked to write a handoff and then to tell you to run /compact.; during a start-work run or lit-loop goal it writes the handoff and goes on., Saved in /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json.에 대한 Note: no Git root above /private/tmp/lgpics-auto/home/demo, so this setting belongs to that folder alone.를 출력합니다. 이어서 litgrok auto-handoff status가 Automatic handoff: ON at 60 percent, Set by: .grok/litgrok/auto-handoff.json, Percent: 60, from .grok/litgrok/auto-handoff.json, Grok's own auto-compact point: not reported yet (the status line reports it while automatic handoff is ON; Grok's documented default is 85 percent), It needs the LitGrok status line (litgrok install --user --status-line) to see how full the context is. Without it, nothing happens., Compaction and resume: a Grok Build hook cannot start a compaction or submit a prompt, Project file: /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json을 출력합니다." /></picture></p>
 
@@ -635,7 +637,7 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok auto-handoff on 60
 - `auto-handoff status`는 켜져 있는지, 각 설정이 어디서 왔는지, 경고가 있는지 보여 줍니다.
 - `LITGROK_AUTO_HANDOFF=1`은 그 환경에서 시작하는 모든 세션에서 기능을 켜고, `0`이면 꺼 둡니다. `LITGROK_AUTO_HANDOFF_PERCENT=60`은 퍼센트를 정하며 저장된 값보다 우선합니다. 1~99 밖의 값이면 기능은 꺼진 채로 있고, `status`가 이유를 알려 줍니다.
 
-선택한 값은 프로젝트의 `.grok/litgrok/auto-handoff.json`에 저장됩니다. 켜고 나면 이렇게 흘러가며, Grok Build에서는 LitGrok이 맡는 단계와 그렇지 않은 단계가 나뉩니다.
+프로젝트에서 정한 값은 `.grok/litgrok/auto-handoff.json`에, 설치 때 고른 기본값은 `~/.grok/litgrok-auto-handoff.json`(`GROK_HOME`을 설정했다면 그 폴더)에 저장됩니다. 우선순위는 환경 변수, 프로젝트 파일, 내 기본값, 꺼짐 순서입니다. `--user` 제거는 기본값 파일도 지웁니다. 켜고 나면 이렇게 흘러가며, Grok Build에서는 LitGrok이 맡는 단계와 그렇지 않은 단계가 나뉩니다.
 
 | 단계 | Grok Build에서는 |
 | --- | --- |

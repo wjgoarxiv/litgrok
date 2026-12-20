@@ -1,10 +1,13 @@
 // Automatic handoff settings shared by the `litgrok auto-handoff` command, the status line and the Stop hook.
 //
-// The feature is OFF until the user turns it on. The percent always comes from the user (command or
+// The feature is OFF until the user turns it on. The percent always comes from the user (command, installer or
 // environment); `on` without a number reuses the last value, and there is no built-in default.
+// Precedence: environment, then the project file (an explicit off in it wins), then the user default the installer
+// saves in the Grok config home (`litgrok-auto-handoff.json`), then OFF.
 
 import { randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { readNewestContextRecord } from './litgrok-hud-state.mjs';
 import { ignoreStateDirectory } from './record-passive-event.mjs';
@@ -12,6 +15,7 @@ import { ignoreStateDirectory } from './record-passive-event.mjs';
 export const ENABLE_VARIABLE = 'LITGROK_AUTO_HANDOFF';
 export const PERCENT_VARIABLE = 'LITGROK_AUTO_HANDOFF_PERCENT';
 export const CONFIG_FILE = '.grok/litgrok/auto-handoff.json';
+export const USER_FILE = 'litgrok-auto-handoff.json';
 const MAX_CONFIG_BYTES = 4096;
 const PERCENT_PATTERN = /^[1-9]\d?$/u;
 const USAGE = 'Usage: litgrok auto-handoff on [percent]|off|status\n';
@@ -24,6 +28,12 @@ export function parsePercent(text) {
 
 function configPath(directory) {
   return join(directory, ...CONFIG_FILE.split('/'));
+}
+
+/** The user default: in the Grok config home (`GROK_HOME`, else `~/.grok`), beside LitGrok's other user settings. */
+export function userDefaultFile(env = process.env) {
+  const grok = typeof env.GROK_HOME === 'string' && isAbsolute(env.GROK_HOME) ? env.GROK_HOME : join(env.HOME || env.USERPROFILE || homedir(), '.grok');
+  return join(grok, USER_FILE);
 }
 
 function present(path) {
@@ -80,7 +90,10 @@ function rootNotes({ root, git }, home) {
 
 // Returns { found: false } or { found: true, valid, enabled, percent, reason }.
 export function readAutoHandoffFile(directory) {
-  const path = configPath(directory);
+  return readSettingsFile(configPath(directory));
+}
+
+function readSettingsFile(path) {
   let status;
   try {
     status = lstatSync(path);
@@ -105,7 +118,9 @@ export function readAutoHandoffFile(directory) {
   return { found: true, valid: true, enabled: value.enabled, percent: value.percent };
 }
 
-// Merges the project file with the environment. The environment wins; any invalid value means OFF.
+// Merges the project file, or else the user default, with the environment. The environment wins; any invalid
+// value means OFF. A project file that exists decides on its own, so a typed `off` there beats the user default; a
+// user default that cannot be used is ignored with a warning.
 export function resolveAutoHandoff({ env = process.env, dirs = [] } = {}) {
   const warnings = [];
   let invalid = false;
@@ -123,6 +138,16 @@ export function resolveAutoHandoff({ env = process.env, dirs = [] } = {}) {
     invalid = true;
     warnings.push(`${CONFIG_FILE} ${file.reason}, so automatic handoff is OFF. Run litgrok auto-handoff on <percent> to rewrite it.`);
   }
+
+  let user = { found: false };
+  const userPath = userDefaultFile(env);
+  if (!file.found) {
+    user = readSettingsFile(userPath);
+    if (user.found && !user.valid) {
+      warnings.push(`${userPath} ${user.reason}, so it is ignored. Run litgrok install --user --auto-handoff <percent|off> to rewrite it.`);
+    }
+  }
+  const base = file.found && file.valid ? { ...file, from: CONFIG_FILE } : user.found && user.valid ? { ...user, from: userPath } : null;
 
   let flag;
   const rawFlag = env[ENABLE_VARIABLE];
@@ -143,9 +168,9 @@ export function resolveAutoHandoff({ env = process.env, dirs = [] } = {}) {
     }
   }
 
-  const filePercent = file.found && file.valid ? file.percent : null;
+  const filePercent = base ? base.percent : null;
   const percent = envPercent ?? filePercent;
-  const enabled = !invalid && (flag ?? (file.found && file.valid ? file.enabled : false));
+  const enabled = !invalid && (flag ?? (base ? base.enabled : false));
   if (enabled && percent === null) {
     warnings.push('Automatic handoff is ON but no percent is set, so nothing happens. Run litgrok auto-handoff on <percent>.');
   }
@@ -154,13 +179,15 @@ export function resolveAutoHandoff({ env = process.env, dirs = [] } = {}) {
     percent,
     filePercent,
     directory,
+    userDefault: base !== null && base.from === userPath,
+    userFile: userPath,
     active: enabled && percent !== null,
     invalid,
     warnings,
     source: {
-      enable: flag !== undefined ? ENABLE_VARIABLE : (file.found && file.valid ? CONFIG_FILE : 'default'),
-      percent: envPercent !== null ? PERCENT_VARIABLE : (filePercent !== null ? CONFIG_FILE : 'unset'),
-      envOverridesFile: flag !== undefined && file.found && file.valid && file.enabled !== flag,
+      enable: flag !== undefined ? ENABLE_VARIABLE : (base ? base.from : 'default'),
+      percent: envPercent !== null ? PERCENT_VARIABLE : (filePercent !== null ? base.from : 'unset'),
+      envOverridesFile: flag !== undefined && base !== null && base.enabled !== flag,
     },
   };
 }
@@ -183,7 +210,38 @@ export function writeAutoHandoffFile(directory, settings) {
   ensureDirectory(join(directory, '.grok'));
   ensureDirectory(join(directory, '.grok', 'litgrok'));
   ignoreStateDirectory(join(directory, '.grok', 'litgrok'));
-  const target = configPath(directory);
+  writeSettingsFile(configPath(directory), settings);
+}
+
+/** The user default file as the installer reads it back: { found: false } or { found, valid, enabled, percent, reason }. */
+export function readUserAutoHandoff(env) {
+  return readSettingsFile(userDefaultFile(env));
+}
+
+// The installer's choice, saved as the user default. Refuses a symbolic link or a non-file in the way.
+export function writeUserAutoHandoff(env, settings) {
+  const target = userDefaultFile(env);
+  mkdirSync(dirname(target), { recursive: true });
+  ensureDirectory(dirname(target));
+  writeSettingsFile(target, settings);
+  return target;
+}
+
+/** Removes the user default when the installer removes the user's other LitGrok settings. A link or foreign file stays. */
+export function removeUserAutoHandoff(env) {
+  const target = userDefaultFile(env);
+  try {
+    const status = lstatSync(target);
+    if (!status.isFile() || status.isSymbolicLink()) return false;
+    unlinkSync(target);
+    return true;
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
+    throw error;
+  }
+}
+
+function writeSettingsFile(target, settings) {
   try {
     const existing = lstatSync(target);
     if (!existing.isFile() || existing.isSymbolicLink()) {
@@ -194,7 +252,7 @@ export function writeAutoHandoffFile(directory, settings) {
   } catch (error) {
     if (error?.code !== 'ENOENT') throw error;
   }
-  const temporary = join(directory, '.grok', 'litgrok', `.auto-handoff-${randomUUID()}.tmp`);
+  const temporary = join(dirname(target), `.auto-handoff-${randomUUID()}.tmp`);
   try {
     writeFileSync(temporary, `${JSON.stringify({ enabled: settings.enabled, percent: settings.percent })}\n`, { flag: 'wx', mode: 0o600 });
     renameSync(temporary, target);
@@ -207,8 +265,13 @@ export function writeAutoHandoffFile(directory, settings) {
   }
 }
 
+/** Grok's own auto-compact percent as the status line last reported it, or null. */
+export function hostCompactPercent(env) {
+  return readNewestContextRecord(env)?.autoCompactThresholdPercent ?? null;
+}
+
 function hostWarning(percent, env) {
-  const host = readNewestContextRecord(env)?.autoCompactThresholdPercent ?? null;
+  const host = hostCompactPercent(env);
   if (host === null) return { host, warning: null };
   const warning = percent !== null && percent >= host
     ? `Warning: ${percent} percent is at or above Grok's own auto-compact point of ${host} percent, so Grok compacts first and the handoff may not be written in time. Choose a lower percent.`
@@ -221,7 +284,7 @@ function describe(resolved, env) {
   lines.push(resolved.enabled && resolved.percent !== null
     ? `Automatic handoff: ON at ${resolved.percent} percent`
     : 'Automatic handoff: OFF');
-  lines.push(`Set by: ${resolved.source.enable === 'default' ? 'nothing yet (OFF is the default)' : resolved.source.enable}`);
+  lines.push(`Set by: ${resolved.source.enable === 'default' ? 'nothing yet (OFF is the default)' : `${resolved.source.enable}${resolved.userDefault ? ' (your user default)' : ''}`}`);
   lines.push(`Percent: ${resolved.percent === null ? 'not set' : `${resolved.percent}, from ${resolved.source.percent}`}`);
   if (resolved.source.envOverridesFile) lines.push(`${ENABLE_VARIABLE} in this environment overrides ${CONFIG_FILE}.`);
   const { host, warning } = hostWarning(resolved.percent, env);
@@ -233,6 +296,14 @@ function describe(resolved, env) {
   for (const text of resolved.warnings) lines.push(`Warning: ${text}`);
   if (warning) lines.push(warning);
   return lines;
+}
+
+/** One line for `litgrok doctor`: the setting and where it comes from, or null while nothing sets it. */
+export function doctorLine({ env = process.env, cwd = process.cwd() } = {}) {
+  const resolved = resolveAutoHandoff({ env, dirs: [projectRoot(cwd).root] });
+  if (resolved.source.enable === 'default' && resolved.warnings.length === 0) return null;
+  const state = resolved.active ? `${resolved.percent}% (set by ${resolved.source.enable}${resolved.source.percent !== resolved.source.enable ? `, percent from ${resolved.source.percent}` : ''})` : `off (set by ${resolved.source.enable})`;
+  return `AUTO_HANDOFF: ${state}${resolved.warnings.map((text) => `; ${text}`).join('')}`;
 }
 
 export async function runAutoHandoff(args, { env = process.env, stdout = process.stdout, stderr = process.stderr, cwd = process.cwd() } = {}) {
@@ -252,7 +323,7 @@ export async function runAutoHandoff(args, { env = process.env, stdout = process
   const file = `Project file: ${configPath(root)}`;
   const resolved = resolveAutoHandoff({ env, dirs: [root] });
   if (action === 'status') {
-    stdout.write(`${[...describe(resolved, env), file, ...notes].join('\n')}\n`);
+    stdout.write(`${[...describe(resolved, env), file, `User default file: ${resolved.userFile}`, ...notes].join('\n')}\n`);
     return 0;
   }
 

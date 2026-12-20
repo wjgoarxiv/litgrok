@@ -435,7 +435,7 @@ Its last card should say `LitGrok <version> is installed` (`Status: Ready` with 
 | `--round` | Adds a small icon font when none is here, for round ends in the status row | The row draws square ends |
 | `--user` | Installs under `~/.grok/`, so the skills and rule are in every project | You want LitGrok everywhere |
 | `--status-line`, added to `--user` | Adds the LIT status row | Grok reads the row only from user settings |
-| `--package @litfamily/litgrok@1.1.5` in place of `@latest` | Pins this release | A team wants everyone on the same files |
+| `--package @litfamily/litgrok@1.1.6` in place of `@latest` | Pins this release | A team wants everyone on the same files |
 
 <details>
 <summary>Where the same package can live: this project, your user account or Grok Bot</summary>
@@ -595,7 +595,7 @@ A long session slowly fills Grok's context window. When it is nearly full, Grok 
 
 - **A short save is already on.** When the session has a plan row left or a running workflow stage, the `PreCompact` hook writes `.grok/litgrok/handoff/<session key>.md` before every compaction: the stage, the plan position, the current row and the last test verdict. The first tool call after the compaction gets it back once. `LITGROK_COMPACT_HANDOFF=0` turns it off.
 - **The fuller handoff waits for you.** The model-written handoff below stays off until you turn it on, and the percent is always your choice.
-- **One project at a time.** The setting lives in that project's `.grok/litgrok/auto-handoff.json`.
+- **Your default, and each project's own.** The installer's dial saves your percent in `~/.grok/litgrok-auto-handoff.json`, and every project follows it. A project that sets its own with `auto-handoff on` or `off` lives in `.grok/litgrok/auto-handoff.json`, and that file wins there, including a plain `off`.
 - **Status row first.** Grok shares how full the context is with the status row and with no hook, so add [the row](#the-lit-status-row) first; it lives in your user settings and only needs doing once.
 - **Trusted hooks.** The Stop hook that does the asking is a project hook like the others, so it runs in a trusted Git root (`/hooks-trust`).
 
@@ -606,6 +606,8 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok auto-handoff on 60
 ```
 
 `auto-handoff status` then reads the setting back, says where each part of it came from, and warns you about anything that would keep it from working.
+
+You can also pick the percent while you install. `litgrok install` shows a dial after the ground rules question: Left and Right move 5 points, Up and Down move 1, a typed number sets it, `o` turns it off and Enter keeps what you see. A `--user` install saves the choice as your default for every project, and a project install saves it for that project. Scripts and agents pass `--auto-handoff <percent|off>`, which skips the card. `--yes`, `--dry-run`, CI and pipes never ask and leave the setting as it is. To change it later, run the install again or use `auto-handoff on <percent>` in a project.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/auto-handoff/auto-handoff-on-dark.webp" /><img src="./assets/auto-handoff/auto-handoff-on-light.webp" width="960" alt="Terminal card titled demo — zsh. The command litgrok auto-handoff on 60 prints Automatic handoff is ON at 60 percent for this project., When a turn ends with the context at or above that percent, the model is asked to write a handoff and then to tell you to run /compact.; during a start-work run or lit-loop goal it writes the handoff and goes on. Saved in /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json. Note: no Git root above /private/tmp/lgpics-auto/home/demo, so this setting belongs to that folder alone. Then litgrok auto-handoff status prints Automatic handoff: ON at 60 percent, Set by: .grok/litgrok/auto-handoff.json, Percent: 60, from .grok/litgrok/auto-handoff.json, Grok's own auto-compact point: not reported yet (the status line reports it while automatic handoff is ON; Grok's documented default is 85 percent), It needs the LitGrok status line (litgrok install --user --status-line) to see how full the context is. Without it, nothing happens., Compaction and resume: a Grok Build hook cannot start a compaction or submit a prompt, and Project file: /private/tmp/lgpics-auto/home/demo/.grok/litgrok/auto-handoff.json." /></picture></p>
 
@@ -646,7 +648,7 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok auto-handoff on 60
 - `auto-handoff status` shows whether it is on, where each setting came from, and any warning.
 - `LITGROK_AUTO_HANDOFF=1` turns it on for every session started from that environment, and `0` keeps it off there. `LITGROK_AUTO_HANDOFF_PERCENT=60` sets the percent and wins over the saved one. A percent outside 1 to 99 leaves the feature off, and `status` tells you why.
 
-The choice is saved in `.grok/litgrok/auto-handoff.json` in the project. Here is what happens once it is on, and which steps LitGrok does for you on Grok Build:
+A project's own choice is saved in `.grok/litgrok/auto-handoff.json`, and the installer's default in `~/.grok/litgrok-auto-handoff.json` (or in `GROK_HOME` when you set it). The order is the environment, then the project file, then your default, then off. An uninstall with `--user` removes the default. Here is what happens once it is on, and which steps LitGrok does for you on Grok Build:
 
 | Step | On Grok Build |
 | --- | --- |

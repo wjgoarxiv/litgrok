@@ -28,7 +28,7 @@ project's `.grok/` folder.
 
 <p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-see">What you see</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./docs/guide.md#watch-it-in-motion"><img src="./docs/assets/readme/lucide-play.svg" width="16" alt="" /> Film</a> &nbsp; <a href="./docs/guide.md#safety-and-uninstall"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> Safety</a> &nbsp; <a href="./docs/reference.md">Reference</a> &nbsp; <a href="./README_ko-KR.md">한국어</a></p>
 
-<!-- demo-gif --><p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of a Grok Build session with LitGrok. The prompt &quot;lit add a --shout flag that prints the greeting in capitals, with a test&quot; grows the status line into a framed card: the LIT pill and litwork on the top edge, the stage map, a task gauge at 0/3 with the next task named, and context, model, branch and version on the bottom edge. Each tool ticks the count on the top edge; the card shows tests ✗ 1, then tests ✓ 2 once node greet.js --shout Ada prints HELLO, ADA!, switches to its review lanes, ends on DONE ★ with a green frame, and later rests under a dimmed sunset. It redraws in steps of about 300 ms." /></p>
+<!-- demo-gif --><p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of a Grok Build session with LitGrok, in eight captioned steps. The prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot; wakes the status line card: the LIT pill and litwork on the top edge, the stage map plan, work, review and done, and context, model, cost and branch on the bottom edge. A hook hands over one goal question with its yes and no guide. The new test fails and the card shows tests ✗ 1; after the fix it shows tests ✓ 2. node greet.js --shout Ada prints HELLO, ADA!, and the card turns to DONE ✓ with a green frame." /></p>
 
 <p align="center"><sub>The status line is LitGrok's own output, run on sample session records; the Grok Build screen around it is redrawn.</sub></p>
 
@@ -77,7 +77,7 @@ Check first that Node.js and Grok Build are installed and that this folder is th
    - Add the short LitGrok ground rules to the LitGrok rule file? Default: yes. --no-ground: no.
    - Which ends should the status row draw? Default: auto, or the choice saved earlier. --glyphs: round, square or auto after the flag.
    - Which permission mode should this install record? Default: safe. --permission-mode --yolo: safe, balanced or yolo after the first flag, or yolo with the second.
-   - Automatic handoff starts off; I can choose it later with npm exec --yes --package @litfamily/litgrok@latest -- litgrok auto-handoff on <percent>.
+   - At what context percent should the automatic handoff run? Default: off, or the choice saved earlier. --auto-handoff: a whole number from 1 to 99, or off, after the flag; 80 is a good start. With --user it holds for every project; without it, for this project only.
    - Icon font: --round adds SymbolsNerdFontMono-Regular.ttf and its license to ~/Library/Fonts (macOS) or ${XDG_DATA_HOME:-~/.local/share}/fonts (Linux), only when no icon font is here. On Windows it adds no font.
 3. Wait for my yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for me.
 4. Install:

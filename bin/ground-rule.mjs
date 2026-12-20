@@ -357,9 +357,9 @@ function ask(stdin, stdout) {
   });
 }
 
-function askCard(cards) {
+function askCard(cards, steps) {
   return cards.confirm({
-    tag: 'LIT 1/1',
+    tag: `LIT 1/${steps}`,
     title: 'Ground rules',
     note: 'Adds a short LitGrok section to your user rule, ~/.grok/rules/00-litgrok.md; No leaves it out, and later installs stop asking (litgrok ground on adds it).',
     initial: false,
@@ -368,7 +368,14 @@ function askCard(cards) {
   });
 }
 
-export async function decideGround({ scope, yes, noGround, env, stdin, stdout, home, cards = null }) {
+/** Whether `decideGround` will put its question to the person, so the cards after it can count their steps. */
+export function groundAsks({ scope, yes, noGround, env, stdin, home }) {
+  const override = String(env.LITGROK_GROUND ?? '').trim().toLowerCase();
+  if (override === 'on' || override === 'off' || noGround || yes || scope !== 'user') return false;
+  return readGroundMode(home) !== 'off' && Boolean(stdin?.isTTY) && typeof stdin.on === 'function';
+}
+
+export async function decideGround({ scope, yes, noGround, env, stdin, stdout, home, cards = null, steps = 1 }) {
   const override = String(env.LITGROK_GROUND ?? '').trim().toLowerCase();
   if (override === 'on' || override === 'off') return { include: override === 'on', afterWrite: null };
   if (noGround) return { include: false, afterWrite: null };
@@ -376,7 +383,7 @@ export async function decideGround({ scope, yes, noGround, env, stdin, stdout, h
   if (yes) return { include: true, afterWrite: stored === 'off' && scope === 'user' ? 'clear-off' : null };
   if (stored === 'off') return { include: false, afterWrite: null };
   if (scope === 'user' && stdin?.isTTY && typeof stdin.on === 'function') {
-    const accepted = cards ? await askCard(cards) : await ask(stdin, stdout);
+    const accepted = cards ? await askCard(cards, steps) : await ask(stdin, stdout);
     if (!accepted) return { include: false, afterWrite: 'store-off' };
   }
   return { include: true, afterWrite: null };

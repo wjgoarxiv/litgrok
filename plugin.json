@@ -1,6 +1,6 @@
 {
   "name": "litgrok",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "description": "Grok Build skills, project rules, and bounded lifecycle hooks for evidence-first lit work.",
   "author": {
     "name": "LitGrok contributors"

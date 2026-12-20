@@ -10,7 +10,8 @@ import { terminalMode, unicodeTerminal } from '../.grok/hooks/lit-mark.mjs';
 import { synthwaveRows } from '../.grok/hooks/lit-synthwave.mjs';
 import { GLYPH_CHOICES, announcesTruecolor, hasIconFont, hudSettingsPath, readHudSettings } from '../.grok/hooks/lit-caps.mjs';
 import { AGENT_COMMAND, AGENT_HINTS, AGENT_POINTER, agentGuide } from './agent-guide.mjs';
-import { applyStoredGround, backupIfSectionAbsent, decideGround, groundReport, ruleSourceForInstall, runGround } from './ground-rule.mjs';
+import { FLAG as AUTO_HANDOFF_FLAG, applyAutoHandoff, choiceText, decideAutoHandoff, parseChoice, removeAutoHandoffDefault, whereKept } from './auto-handoff-choice.mjs';
+import { applyStoredGround, backupIfSectionAbsent, decideGround, groundAsks, groundReport, ruleSourceForInstall, runGround } from './ground-rule.mjs';
 import { cardTerminal, colorCode, colorDepth, createCards } from './install-cards.mjs';
 import { competingSummary, extensionPack, extensionsDoctorLine, interactiveTerminal, offerPack, runExtensions } from './extensions.mjs';
 import { ARCHIVE_VARIABLE, ICON_FONT, addIconFont, grokOnPath, hudNote, observeDepth, planIconFont, removableFont, removeHudSettings, removeIconFont, roundEnds, saveDepth, saveGlyphs, statusLineNote, unsafeSettings } from './round-ends.mjs';
@@ -454,10 +455,10 @@ const PRE_MANIFEST_LEGACY_PAYLOAD_HASHES = Object.freeze({
   'skills/visual-qa/scripts/verify-evidence-manifest.mjs': '94be132b01eff2af91775a6e9c6841c6ecf008d44f641c61a4bf16726c11f779',
   'skills/lit-korean/SKILL.md': 'dc2e4b0ea2ff6acca904f05767a62448387571e4183a615d5e53b230704ee828',
 });
-export const INSTALL_FLAGS = Object.freeze(['--user', '--project', '--status-line', '--notify', '--round', '--glyphs', '--permission-mode', '--yolo', '--dry-run', '--no-color', '--yes', '--no-ground', '--agent']);
+export const INSTALL_FLAGS = Object.freeze(['--user', '--project', '--status-line', '--notify', '--round', '--glyphs', '--permission-mode', '--yolo', '--dry-run', '--no-color', '--yes', '--no-ground', '--agent', '--auto-handoff']);
 // Same three choices as config-command.mjs. Kept here so install can parse without loading that module.
 const PERMISSION_MODES = Object.freeze(['safe', 'balanced', 'yolo']);
-const USAGE = 'Usage: litgrok [install|uninstall] [--user|--project] [--status-line] [--notify] [--round] [--glyphs auto|round|square] [--permission-mode safe|balanced|yolo|--yolo] [--dry-run] [--no-color] [--yes] [--no-ground]\n       litgrok install --agent\n       litgrok update [--no-auto-update] [install flags...]\n       litgrok config [<key> [<value>]]\n       litgrok evidence\n       litgrok style eli5|eli5-ko|off\n       litgrok prune [--json] [--root <dir>]\n       litgrok sessions [--json]\n       litgrok invite [@<github-id>] [--json]\n       litgrok public-read <url> [--json]\n       litgrok wikify capture|save|review|query|config [...args]\n       litgrok workflow-check [--json]\n       litgrok workflow-stage <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]\n       litgrok ground on|off|status\n       litgrok ground project [--dir <path>] [--remove] [--dry-run]\n       litgrok auto-handoff on [percent]|off|status\n       litgrok start-work restore <run id> [--exact]|autonomy [ask|zero-touch]|lane-finalize [--session-id <id>]\n       litgrok start-work-next [--session-id <id>]\n       litgrok why "<prompt>"\n       litgrok litgoal create-goals|status|criteria|record-evidence|checkpoint|steer|record-review-blockers|complete|unknown add|resolve|list|native-worker\n       litgrok doctor [--no-color]\n       litgrok path\n       litgrok run [--dry-run] -- <grok args>\n       litgrok --version|-v\n       litgrok extensions list|check|install|update|remove|prune-backups|prune-versions (litgrok extensions --help)\n';
+const USAGE = 'Usage: litgrok [install|uninstall] [--user|--project] [--status-line] [--notify] [--round] [--glyphs auto|round|square] [--auto-handoff <percent>|off] [--permission-mode safe|balanced|yolo|--yolo] [--dry-run] [--no-color] [--yes] [--no-ground]\n       litgrok install --agent\n       litgrok update [--no-auto-update] [install flags...]\n       litgrok config [<key> [<value>]]\n       litgrok evidence\n       litgrok style eli5|eli5-ko|off\n       litgrok prune [--json] [--root <dir>]\n       litgrok sessions [--json]\n       litgrok invite [@<github-id>] [--json]\n       litgrok public-read <url> [--json]\n       litgrok wikify capture|save|review|query|config [...args]\n       litgrok workflow-check [--json]\n       litgrok workflow-stage <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]\n       litgrok ground on|off|status\n       litgrok ground project [--dir <path>] [--remove] [--dry-run]\n       litgrok auto-handoff on [percent]|off|status\n       litgrok start-work restore <run id> [--exact]|autonomy [ask|zero-touch]|lane-finalize [--session-id <id>]\n       litgrok start-work-next [--session-id <id>]\n       litgrok why "<prompt>"\n       litgrok litgoal create-goals|status|criteria|record-evidence|checkpoint|steer|record-review-blockers|complete|unknown add|resolve|list|native-worker\n       litgrok doctor [--no-color]\n       litgrok path\n       litgrok run [--dry-run] -- <grok args>\n       litgrok --version|-v\n       litgrok extensions list|check|install|update|remove|prune-backups|prune-versions (litgrok extensions --help)\n';
 const BRAILLE_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const SPINNER_INTERVAL_MS = 80;
 const CLEAR_LINE = '\r\u001b[2K';
@@ -496,6 +497,12 @@ function parseInstall(args) {
     [, glyphs] = remaining.splice(remaining.indexOf('--glyphs'), 2);
     if (!GLYPH_CHOICES.includes(glyphs)) return null;
   }
+  let autoHandoff = null;
+  if (remaining.includes(AUTO_HANDOFF_FLAG)) {
+    const [, raw] = remaining.splice(remaining.indexOf(AUTO_HANDOFF_FLAG), 2);
+    autoHandoff = parseChoice(raw);
+    if (!autoHandoff) return { invalidAutoHandoff: raw ?? '' };
+  }
   let permissionMode = null;
   if (remaining.includes('--permission-mode')) {
     [, permissionMode] = remaining.splice(remaining.indexOf('--permission-mode'), 2);
@@ -506,8 +513,8 @@ function parseInstall(args) {
     if (permissionMode && permissionMode !== 'yolo') return { invalidPermissionMode: permissionMode };
     permissionMode = 'yolo';
   }
-  if (remaining.some((argument) => ['--glyphs', '--permission-mode', '--yolo', '--agent'].includes(argument) || !INSTALL_FLAGS.includes(argument))) return null;
-  if ((glyphs || permissionMode || remaining.includes('--round')) && command !== 'install') return null;
+  if (remaining.some((argument) => ['--glyphs', '--permission-mode', '--yolo', '--agent', AUTO_HANDOFF_FLAG].includes(argument) || !INSTALL_FLAGS.includes(argument))) return null;
+  if ((glyphs || permissionMode || autoHandoff || remaining.includes('--round')) && command !== 'install') return null;
   if (remaining.includes('--user') && remaining.includes('--project')) return null;
   // Both opt-ins change ~/.grok/config.toml, which only a user install may touch.
   if ((remaining.includes('--status-line') || remaining.includes('--notify')) && (command !== 'install' || !remaining.includes('--user'))) return null;
@@ -521,6 +528,7 @@ function parseInstall(args) {
     notify: remaining.includes('--notify'),
     round: remaining.includes('--round'),
     glyphs,
+    autoHandoff,
     permissionMode,
     scope: remaining.includes('--user') ? 'user' : 'project',
   };
@@ -1506,10 +1514,11 @@ async function runDoctor(args, { env, cwd, stdout, stderr, fetchFn, platform, ic
     }
   }
   const home = env.HOME || env.USERPROFILE || homedir();
-  const { HOST_LIMIT } = await import('../.grok/hooks/auto-handoff.mjs');
+  const { HOST_LIMIT, doctorLine } = await import('../.grok/hooks/auto-handoff.mjs');
+  const handoffLine = doctorLine({ env, cwd });
   const { formatUpdateReceiptLine } = await import('./auto-update.mjs');
   const autoUpdateLine = formatUpdateReceiptLine(env);
-  stdout.write(`${roundEnds({ env, home, stdout, platform, iconFont })}\n${statusLineNote({ home })}\n${hudNote(env, { tty: Boolean(stdout.isTTY) })}\n${HOOKS_NOTE}\nCOMPACTION: ${HOST_LIMIT}\n${autoUpdateLine ? `${autoUpdateLine}\n` : ''}`);
+  stdout.write(`${roundEnds({ env, home, stdout, platform, iconFont })}\n${statusLineNote({ home })}\n${hudNote(env, { tty: Boolean(stdout.isTTY) })}\n${HOOKS_NOTE}\n${handoffLine ? `${handoffLine}\n` : ''}COMPACTION: ${HOST_LIMIT}\n${autoUpdateLine ? `${autoUpdateLine}\n` : ''}`);
   return 0;
 }
 
@@ -1830,6 +1839,10 @@ export async function run(args, context = {}) {
     stderr.write(`Invalid permission mode "${options.invalidPermissionMode}". Allowed: ${PERMISSION_MODES.join(', ')}\n`);
     return 64;
   }
+  if (options?.invalidAutoHandoff !== undefined) {
+    stderr.write(`Invalid ${AUTO_HANDOFF_FLAG} value "${options.invalidAutoHandoff}". Use a whole number from 1 to 99, or off; nothing was changed.\n`);
+    return 64;
+  }
   const invalidDryRun = dryRunValueError(args);
   if (invalidDryRun !== null) {
     stderr.write(`--dry-run=${invalidDryRun} is not supported. Use --dry-run, --dry-run=true, --dry-run=1 or --dry-run=yes; nothing was changed.\n`);
@@ -1904,11 +1917,15 @@ export async function run(args, context = {}) {
       }
     }
     if (options.glyphs) stdout.write(`would save glyphs ${options.glyphs} in ${hudSettingsPath({ ...env, HOME: home })}\n`);
+    if (options.autoHandoff) stdout.write(`would save auto handoff ${choiceText(options.autoHandoff.value)} in ${await whereKept({ options, cwd, home, env })}\n`);
     if (options.command === 'uninstall') {
       if (options.scope === 'user' || !statusLineOn(join(home, '.grok'))) {
         for (const path of removableFont(home)) stdout.write(`would remove icon font file ${path}; other products may then draw square ends\n`);
       }
-      if (options.scope === 'user') stdout.write(`would remove the saved choice of ends, if any, ${hudSettingsPath({ ...env, HOME: home })}\n`);
+      if (options.scope === 'user') {
+        stdout.write(`would remove the saved choice of ends, if any, ${hudSettingsPath({ ...env, HOME: home })}\n`);
+        stdout.write(`would remove the saved auto handoff default, if any, ${await whereKept({ options, cwd, home, env })}\n`);
+      }
     }
     if (host) stdout.write(`Host: ${host}\n`);
     printHookTrustRequirement(files);
@@ -1919,8 +1936,13 @@ export async function run(args, context = {}) {
   let includeGround = true;
   let groundAfter = null;
   let cleanupGround = () => {};
+  let handoffChoice = null;
   if (options.command === 'install') {
     try {
+      // The cards count their steps: the ground rules question, when it is asked, then the auto handoff dial.
+      const askGround = groundAsks({ scope: options.scope, yes: options.yes, noGround: options.noGround, env, stdin, home });
+      const askDial = options.autoHandoff === null && !options.yes;
+      const steps = Number(askGround) + Number(askDial);
       const decision = await decideGround({
         scope: options.scope,
         yes: options.yes,
@@ -1930,7 +1952,9 @@ export async function run(args, context = {}) {
         stdout,
         home,
         cards,
+        steps,
       });
+      handoffChoice = await decideAutoHandoff({ options, env, cwd, home, stdin, stdout, cards, step: steps, of: steps });
       includeGround = decision.include;
       groundAfter = decision.afterWrite;
       if (!decision.include) {
@@ -1972,6 +1996,9 @@ export async function run(args, context = {}) {
       writeConfigValue(env, 'permissionMode', options.permissionMode, { cwd });
       permissionLine = `PERMISSION_MODE: ${options.permissionMode} (${permissionModeGuidance(options.permissionMode)})`;
     }
+    const handoffLine = options.command === 'install' && handoffChoice
+      ? `AUTO_HANDOFF: ${choiceText(handoffChoice.value)} (${options.scope === 'project' ? 'this project' : 'your user default'}, in ${await whereKept({ options, cwd, home, env })}${handoffChoice.write ? '' : '; kept as it was'})`
+      : null;
     const ends = options.command === 'install' ? roundEnds({ env, home, stdout, platform, iconFont, font: result.font }) : result.removal;
     // Whether Grok Build draws the LIT row and card depends on the user's own config, so every install says so.
     const statusNote = options.command === 'install' ? statusLineNote({ home }) : null;
@@ -1990,6 +2017,7 @@ export async function run(args, context = {}) {
       stdout.write(receiptCard(options, displayRoot, colors, { ...result, host }));
       if (caches) stdout.write(extensionsCard(colors, caches, competingSummary({ env, cwd }), mode));
       if (permissionLine) stdout.write(`${permissionLine}\n`);
+      if (handoffLine) stdout.write(`${handoffLine}\n`);
       if (statusNote) stdout.write(`${statusNote}\n`);
       if (hudLine) stdout.write(`${hudLine}\n`);
       if (ends) stdout.write(`${ends}\n`);
@@ -2000,7 +2028,8 @@ export async function run(args, context = {}) {
       ? (includeGround ? 'in your user rule' : 'left out (litgrok ground on adds them)')
       : null;
     const font = result.font ? [{ status: result.font.state === 'failed' ? 'warning' : 'ok', label: 'Icon font', value: iconFontText(result.font) }] : [];
-    closingCard(cards, options, displayRoot, env, { ...result, settings: [...result.settings, ...font], ground, host });
+    const handoff = handoffChoice ? [{ status: 'ok', label: 'Auto handoff', value: choiceText(handoffChoice.value) }] : [];
+    closingCard(cards, options, displayRoot, env, { ...result, settings: [...result.settings, ...handoff, ...font], ground, host });
     if (!caches) {
       if (permissionLine) cards.line(permissionLine);
       if (statusNote) cards.line(statusNote);
@@ -2118,6 +2147,7 @@ export async function run(args, context = {}) {
         removeEmptyPayloadDirectories(payloadDirectories(root, [...files, ...states.legacyEntries]));
         removeOwnershipManifest(root, states.manifest);
         removal = fontRemoval();
+        await removeAutoHandoffDefault({ options, env, home });
         const statusDetail = configDetail(statusLineResult, notifyResult);
         progress.finish('ok', 'WRITE', `${removed} removed · ${states.counts.missing} already absent${statusDetail}`, elapsedSince(writeStarted));
       } catch (error) {
@@ -2149,6 +2179,7 @@ export async function run(args, context = {}) {
       }
       const statusDetail = configDetail(statusLineResult, notifyResult, endsResult);
       if (groundAfter) applyStoredGround(home, groundAfter);
+      await applyAutoHandoff({ options, choice: handoffChoice, env, cwd, home });
       skipStep(progress, 'WRITE', `SKIPPED · 0 written · ${states.counts.current} already-current${statusDetail}`);
       const font = await fontStep(progress);
       progress.close();
@@ -2187,6 +2218,7 @@ export async function run(args, context = {}) {
       const legacyDetail = removedLegacy === 0 ? '' : ` · ${removedLegacy} legacy removed`;
       const statusDetail = configDetail(statusLineResult, notifyResult, endsResult);
       if (groundAfter) applyStoredGround(home, groundAfter);
+      await applyAutoHandoff({ options, choice: handoffChoice, env, cwd, home });
       written = `${installed} written · ${states.counts.current} already-current · ${states.counts.owned} owned${legacyDetail}`;
       settings = settingRows(statusLineResult, notifyResult, endsResult);
       progress.finish('ok', 'WRITE', `${written}${statusDetail}`, elapsedSince(writeStarted));

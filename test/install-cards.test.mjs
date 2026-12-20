@@ -356,13 +356,21 @@ function project() {
   return { home, env: { ...ENV, HOME: home } };
 }
 
-async function install(args, key, { home, env }, size = { columns: 80, rows: 40 }) {
+// A run that asks the auto handoff question (a card, or one line when there are no cards) is answered with Enter, which
+// keeps what it shows; `dial: false` is for a run that must not ask it.
+const DIAL_ASKED = /o off|or off \[/u;
+
+async function install(args, key, { home, env }, size = { columns: 80, rows: 40 }, { dial = true } = {}) {
   const { stdin, stdout } = terminal(size);
   let stderr = '';
   const pending = run(args, { cwd: home, env, stdin, stdout, stderr: { isTTY: true, write: (chunk) => { stderr += chunk; return true; } } });
   if (key) {
     while (!stdout.text().includes('Ctrl+C stop')) await delay(10);
     stdin.write(key);
+  }
+  if (dial) {
+    while (!DIAL_ASKED.test(stdout.text()) && (await Promise.race([pending, delay(10, 'wait')])) === 'wait') { /* wait for the question */ }
+    if (DIAL_ASKED.test(stdout.text())) stdin.write('\n');
   }
   return { code: await pending, out: stdout.text(), stderr };
 }
@@ -373,6 +381,8 @@ test('a user install at a terminal asks in a card and closes with a card; the st
     const yes = await install(['install', '--user'], 'y', box);
     assert.equal(yes.code, 0, yes.stderr);
     assert.match(yes.out, /✓ Ground rules +add\n/u);
+    assert.match(yes.out, /LIT 1\/2 .*Ground rules/u);
+    assert.match(yes.out, /LIT 2\/2 .*Auto handoff/u);
     assert.match(yes.out, /^ ✓ Install steps +4 of 4 checked\n/mu);
     for (const label of ['Payload', 'Safety', 'Ownership', 'Write']) assert.match(yes.out, new RegExp(`✓ ${label} `, 'u'));
     assert.match(yes.out, new RegExp(`LIT +· LitGrok ${VERSION.replaceAll('.', '\\.')} is installed`, 'u'));
@@ -389,7 +399,7 @@ test('a user install at a terminal asks in a card and closes with a card; the st
     assert.match(again.out, /Ground rules +left out \(litgrok ground on adds them\)/u);
     assert.equal(JSON.parse(readFileSync(join(box.home, '.grok/litgrok-ground.json'), 'utf8')).mode, 'off');
     const quiet = await install(['install', '--user'], null, box);
-    assert.doesNotMatch(quiet.out, /Ctrl\+C stop/u, 'a stored no is not asked again');
+    assert.doesNotMatch(quiet.out, /Ground rules \[/u, 'a stored no is not asked again');
     assert.match(quiet.out, /✓ Files +already current · 0 written/u);
     const gone = await install(['uninstall', '--user'], null, box);
     assert.equal(gone.code, 0, gone.stderr);
@@ -427,6 +437,8 @@ test('--yes, previews and a preset answer keep the plain text on a terminal', as
       assert.equal(code, 0);
       assert.match(out, /╭─ MODEL ROUTE/u, JSON.stringify([args, env]));
       assert.doesNotMatch(out, /LIT 1\/1|is installed/u);
+      // --yes and a preview never ask the auto handoff question; a preset ground answer leaves it, as a line, to the person.
+      if (args.includes('--yes') || args.includes('--dry-run') || env.NO_COLOR) assert.doesNotMatch(out, /Auto handoff:|o off/u, JSON.stringify([args, env]));
     } finally {
       rmSync(box.home, { recursive: true, force: true });
     }
@@ -442,6 +454,8 @@ test('the plain question lets go of the terminal, so the process can end', async
     const pending = run(['install', '--user'], { cwd: box.home, env: box.env, stdin, stdout, stderr: stdout });
     while (!stdout.text().includes('[y/N] ')) await delay(10);
     stdin.write('n\n');
+    while (!stdout.text().includes('or off [off]: ')) await delay(10);
+    stdin.write('\n');
     assert.equal(await pending, 0);
     assert.equal(stdin.isPaused(), true);
   } finally {
@@ -469,8 +483,11 @@ test('the real installer answers keys in a real terminal and then ends', { skip:
     tmux('send-keys', 'Left');
     await until(/❯ Yes/u);
     tmux('send-keys', 'Enter');
+    await until(/Enter keeps this/u);
+    tmux('send-keys', 'Enter');
     await until(/ENDED 0/u);
     assert.match(screen(), /✓ Ground rules +add\n/u);
+    assert.match(screen(), /✓ Auto handoff +off\n/u);
     assert.doesNotMatch(screen(), /Ctrl\+C stop/u, 'the card folded away');
     assert.equal(existsSync(join(box.home, '.grok/skills/lit-plan/SKILL.md')), true);
   } finally {

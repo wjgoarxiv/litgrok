@@ -28,7 +28,7 @@ Grok이 기록을 남기고, 다음 세션은 그 기록부터 읽고 이어서 
 
 <p align="center"><a href="#설치">설치</a> &nbsp; <a href="#빠른-시작">빠른 시작</a> &nbsp; <a href="#이런-화면을-봅니다">화면</a> &nbsp; <a href="./docs/guide_ko-KR.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 안내서</a> &nbsp; <a href="./docs/skills_ko-KR.md">스킬</a> &nbsp; <a href="./docs/guide_ko-KR.md#움직임으로-보기"><img src="./docs/assets/readme/lucide-play.svg" width="16" alt="" /> 영상</a> &nbsp; <a href="./docs/guide_ko-KR.md#안전하게-설치하고-지우기"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> 안전</a> &nbsp; <a href="./docs/reference_ko-KR.md">상세 안내</a> &nbsp; <a href="./README.md">English</a></p>
 
-<!-- demo-gif --><p align="center"><img src="./docs/assets/demo-ko.webp" width="960" alt="LitGrok을 쓰는 Grok Build 세션의 무음 반복 영상입니다. 프롬프트 &quot;lit add a --shout flag that prints the greeting in capitals, with a test&quot;를 보내면 상태줄이 테두리 있는 카드로 자랍니다. 위 테두리에는 LIT pill과 litwork, 안에는 단계 지도와 다음 작업이 이름으로 보이는 0/3 작업 게이지, 아래 테두리에는 컨텍스트, 모델, 브랜치, 버전이 있습니다. 도구가 돌 때마다 위 테두리의 도구 수가 올라가고, node greet.js --shout Ada가 HELLO, ADA!를 출력하면 카드는 tests ✗ 1에서 tests ✓ 2로 바뀌며, 리뷰 레인 모양을 거쳐 초록 테두리의 DONE ★로 끝난 뒤 어두워진 노을 아래에서 쉽니다. 약 300 ms 단위로 다시 그립니다." /></p>
+<!-- demo-gif --><p align="center"><img src="./docs/assets/demo-ko.webp" width="960" alt="LitGrok을 쓰는 Grok Build 세션의 무음 반복 영상입니다. 여덟 단계마다 자막이 붙습니다. 프롬프트 &quot;lit --shout 플래그가 대문자로 출력되게 고치고, 테스트도 같이 만들어 줘&quot;를 보내면 상태줄 카드가 깨어납니다. 위 테두리에는 LIT pill과 litwork, 안에는 plan, work, review, done 단계 지도, 아래 테두리에는 컨텍스트, 모델, 비용, 브랜치가 있습니다. 훅이 목표 질문 하나를 yes와 no 안내와 함께 건넵니다. 새 테스트가 실패하면 카드에 tests ✗ 1이, 고친 뒤에는 tests ✓ 2가 나옵니다. node greet.js --shout Ada가 HELLO, ADA!를 출력하면 카드는 초록 테두리와 함께 DONE ✓로 바뀝니다." /></p>
 
 <p align="center"><sub>상태줄은 LitGrok이 샘플 세션 기록으로 직접 그린 출력이고, 그 주변의 Grok Build 화면은 다시 그린 것입니다.</sub></p>
 
@@ -75,7 +75,7 @@ xAI Grok Build용 스킬 묶음인 LitGrok을 이 프로젝트에 설치해 줘.
    - LitGrok 규칙 파일에 짧은 기본 규칙(ground rules)을 넣을까? 기본값: 예. --no-ground: 아니요.
    - 상태 행의 끝을 어떻게 그릴까? 기본값: auto 또는 전에 저장한 선택. --glyphs: 옵션 뒤에 round, square, auto 가운데 하나.
    - 이 설치가 기록할 권한 모드는? 기본값: safe. --permission-mode --yolo: 첫 옵션 뒤에는 safe, balanced, yolo 가운데 하나, 두 번째 옵션만 쓰면 yolo.
-   - 자동 핸드오프는 꺼진 채로 시작해. 나중에 내가 npm exec --yes --package @litfamily/litgrok@latest -- litgrok auto-handoff on <percent>로 켤 수 있어.
+   - 컨텍스트가 몇 퍼센트에 차면 자동 핸드오프를 할까? 기본값: 꺼짐 또는 전에 저장한 선택. --auto-handoff: 옵션 뒤에 1에서 99 사이의 정수나 off. 80이 무난한 시작점이야. --user와 함께 쓰면 모든 프로젝트에, 없으면 이 프로젝트에만 적용돼.
    - 아이콘 글꼴: --round는 이 컴퓨터에 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을 ~/Library/Fonts(macOS)나 ${XDG_DATA_HOME:-~/.local/share}/fonts(Linux)에 추가해. Windows에서는 글꼴을 추가하지 않아.
 3. 내가 예라고 할 때까지 기다려. 이 패키지만 쓰고 다른 소스를 추가하지 마. 훅 승인, 신뢰, 로그인은 나 대신 하지 마.
 4. 설치해.

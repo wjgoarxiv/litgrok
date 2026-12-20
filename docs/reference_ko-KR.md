@@ -81,7 +81,7 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
 재현 가능한 설치는 버전을 고정합니다.
 
 ```bash
-npm exec --yes --package @litfamily/litgrok@1.1.5 -- litgrok install
+npm exec --yes --package @litfamily/litgrok@1.1.6 -- litgrok install
 ```
 
 파일을 쓰지 않고 미리보기:
@@ -152,7 +152,7 @@ refresh_interval = 2
 
 ### 자동 핸드오프 (선택)
 
-자동 핸드오프는 컨텍스트가 사용자가 정한 퍼센트에 닿으면 모델에게 핸드오프를 요청합니다. 기본값은 꺼짐이고 내장 퍼센트는 없습니다. `litgrok auto-handoff on <percent>`(1~99 정수), `on`만 쓰기(마지막 퍼센트를 다시 쓰고 없으면 묻습니다), `off`(퍼센트는 기억), `status`로 관리합니다. 어느 하위 폴더에서 실행해도 가장 가까운 Git 루트를 찾아 그 파일을 쓰고 경로를 출력합니다. 훅은 Grok Build가 알려 주는 작업 루트(보통 Grok Build를 시작한 폴더)의 파일을 읽으므로, 위쪽에 다른 프로젝트 루트가 있거나, Git 루트가 없거나(그 폴더 하나에만 적용), Git 루트가 홈 폴더이면 명령이 안내 문구를 덧붙이며, 설정은 바꾸기 전까지 `.grok/litgrok/auto-handoff.json`에 `{ "enabled": false, "percent": null }`로 있습니다. `LITGROK_AUTO_HANDOFF=1|0`과 `LITGROK_AUTO_HANDOFF_PERCENT`는 그 환경에서 시작한 세션의 파일 설정보다 우선하고, 잘못된 값은 꺼짐으로 처리하며 `status`가 경고를 출력합니다.
+자동 핸드오프는 컨텍스트가 사용자가 정한 퍼센트에 닿으면 모델에게 핸드오프를 요청합니다. 기본값은 꺼짐이고 내장 퍼센트는 없습니다. `litgrok auto-handoff on <percent>`(1~99 정수), `on`만 쓰기(마지막 퍼센트를 다시 쓰고 없으면 묻습니다), `off`(퍼센트는 기억), `status`로 관리합니다. 어느 하위 폴더에서 실행해도 가장 가까운 Git 루트를 찾아 그 파일을 쓰고 경로를 출력합니다. 훅은 Grok Build가 알려 주는 작업 루트(보통 Grok Build를 시작한 폴더)의 파일을 읽으므로, 위쪽에 다른 프로젝트 루트가 있거나, Git 루트가 없거나(그 폴더 하나에만 적용), Git 루트가 홈 폴더이면 명령이 안내 문구를 덧붙이며, 설정은 바꾸기 전까지 `.grok/litgrok/auto-handoff.json`에 `{ "enabled": false, "percent": null }`로 있습니다. `LITGROK_AUTO_HANDOFF=1|0`과 `LITGROK_AUTO_HANDOFF_PERCENT`는 그 환경에서 시작한 세션의 파일 설정보다 우선하고, 잘못된 값은 꺼짐으로 처리하며 `status`가 경고를 출력합니다. 설치 프로그램도 사용자 기본값을 정할 수 있습니다. `litgrok install`이 터미널에서만(`--yes`, `--dry-run`, CI, 파이프에서는 묻지 않음) ground rules 질문 다음에 다이얼로 묻고, `--auto-handoff <percent|off>`는 카드 없이 답합니다(`install`, `update`에서 쓰며 잘못된 값은 아무것도 바꾸기 전에 64로 끝납니다). `--user` 설치는 Grok 설정 폴더(`GROK_HOME`, 없으면 `~/.grok`)의 `litgrok-auto-handoff.json`에 `{ "enabled": true, "percent": 80 }` 형태로 원자적으로 저장하고, 프로젝트 설치는 프로젝트 파일에 저장합니다. 우선순위는 환경 변수, 프로젝트 파일(거기에 명시한 `off`가 이김), 사용자 기본값, 꺼짐입니다. 형식이 잘못됐거나 너무 크거나 링크이거나 이 설정이 아닌 사용자 파일은 경고와 함께 무시되며 `status`와 `doctor`가 알려 줍니다. `status`, `doctor`, Stop 훅, 상태 행은 모두 한 함수로 읽고, `litgrok uninstall --user`는 다른 사용자 설정과 함께 지웁니다.
 
 같은 세 가지 선택을 프롬프트 전체로도 입력할 수 있습니다. `lit-handoff auto on <percent>`, `lit-handoff auto off`, `lit-handoff auto status`입니다. 프롬프트 훅이 한 번의 block으로 답하므로 모델 턴이 시작되지 않습니다. 끝에 `compact`를 붙이면 알림은 그대로 둡니다. 어떤 훅도 압축을 시작할 수 없기 때문입니다.
 

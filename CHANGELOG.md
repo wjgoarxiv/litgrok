@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.6 — 2026-12-20
+
+- `litgrok install` asks at what context percent the automatic handoff should run, as a dial under the ground rules question: Left and Right move 5 points, Up and Down 1, a typed number sets it, `o` turns it off and Enter keeps what you see. A user install saves it as your default for every project (`litgrok-auto-handoff.json` in the Grok config home), a project install saves it for that project.
+- `--auto-handoff <percent|off>` answers the question for scripts and agents on `install` and `update`. `--yes`, `--dry-run`, CI and pipes never ask and never change the setting.
+- The percent is read in this order: the environment, the project file (a typed `off` there wins), your default, then off. `auto-handoff status` and `doctor` say where it comes from, and `uninstall --user` removes the default.
+- After you update, Grok Build will ask you to review the hooks again. Run `/hooks-trust` and approve them: the text of the auto-handoff hook changed in this release.
+- The demo film in the README is new, in English and Korean: one real request from the first word to the finished card.
+
 ## 1.1.5 — 2026-12-19
 
 - `lit adhd recap` no longer takes its north star from a plan whose first lines say `Status: dropped` (or superseded, abandoned, cancelled), even when every row of it is ticked.

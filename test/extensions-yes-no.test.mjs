@@ -152,7 +152,7 @@ test('extensions remove asks Remove now? and removes only on y; a missing extens
 test('litgrok install in a terminal offers the pack with one question and installs every extension on y', async (t) => {
   const context = sandbox(t);
   const io = terminal();
-  const { result, asked } = await answering(io, productInstall(context, ['--project'], io), 'y\n');
+  const { result, asked } = await answering(io, productInstall(context, ['--project', '--auto-handoff', 'off'], io), 'y\n');
   assert.equal(asked, true, io.text());
   assert.equal(result, 0, io.errors());
   const shown = io.text();
@@ -170,14 +170,14 @@ test('a No or Enter at the offer is remembered, so the next install and update d
   for (const answer of ['n\n', '\n']) {
     const context = sandbox(t);
     const io = terminal();
-    const { result, asked } = await answering(io, productInstall(context, ['--project'], io), answer);
+    const { result, asked } = await answering(io, productInstall(context, ['--project', '--auto-handoff', 'off'], io), answer);
     assert.equal(asked, true, io.text());
     assert.equal(result, 0, io.errors());
     assert.deepEqual(plugins(context), []);
     assert.match(io.text(), /litgrok extensions install --all/u, 'one line on how to add them later');
     assert.deepEqual(JSON.parse(readFileSync(OFFER_FILE(context), 'utf8')), { schema: 'litgrok.extensions-offer/v1', answer: 'no' });
     const next = terminal();
-    const code = await Promise.race([productInstall(context, ['--project'], next)(), new Promise((resolve) => setTimeout(() => resolve('waited'), 30000))]);
+    const code = await Promise.race([productInstall(context, ['--project', '--auto-handoff', 'off'], next)(), new Promise((resolve) => setTimeout(() => resolve('waited'), 30000))]);
     assert.equal(code, 0, next.errors());
     assert.doesNotMatch(next.text(), /\[y\/N\]/u, 'a remembered No is not asked again');
   }
@@ -209,7 +209,7 @@ test('without a terminal the install prints one line and asks nothing', async (t
 test('a failed pack install after y shows the real error, installs nothing, and is not remembered as No', async (t) => {
   const context = sandbox(t, { offline: true });
   const io = terminal();
-  const { result, asked } = await answering(io, productInstall(context, ['--project'], io), 'y\n');
+  const { result, asked } = await answering(io, productInstall(context, ['--project', '--auto-handoff', 'off'], io), 'y\n');
   assert.equal(asked, true, io.text());
   assert.equal(result, 0, 'the product itself installed');
   assert.match(io.errors(), /could not fetch the extensions/u);
@@ -225,7 +225,7 @@ test('the pack leaves a same-name skill of the user alone and says so', async (t
   mkdirSync(personal, { recursive: true });
   writeFileSync(join(personal, 'SKILL.md'), '---\nname: lit-schematic\ndescription: "my own"\n---\n');
   const io = terminal();
-  const { result, asked } = await answering(io, productInstall(context, ['--project'], io), 'y\n');
+  const { result, asked } = await answering(io, productInstall(context, ['--project', '--auto-handoff', 'off'], io), 'y\n');
   assert.equal(asked, true, io.text());
   assert.equal(result, 0, io.errors());
   assert.deepEqual(plugins(context).map(({ name }) => name).sort(), IDS.filter((id) => id !== 'lit-schematic').sort());
@@ -236,10 +236,10 @@ test('the pack leaves a same-name skill of the user alone and says so', async (t
 test('nothing is offered once every extension is installed', async (t) => {
   const context = sandbox(t);
   const first = terminal();
-  await answering(first, productInstall(context, ['--project'], first), 'y\n');
+  await answering(first, productInstall(context, ['--project', '--auto-handoff', 'off'], first), 'y\n');
   assert.equal(plugins(context).length, IDS.length);
   const next = terminal();
-  const code = await productInstall(context, ['--project'], next)();
+  const code = await productInstall(context, ['--project', '--auto-handoff', 'off'], next)();
   assert.equal(code, 0);
   assert.doesNotMatch(next.text(), /\[y\/N\]/u);
 });
