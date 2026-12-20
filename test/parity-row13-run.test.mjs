@@ -148,7 +148,7 @@ test('a finished run tells one story: the Stop line, the card and another sessio
   assert.match(own, /work 2\/2 ✓/u);
   assert.doesNotMatch(own, /running|YOUR TURN/u);
   const other = card(fx, 'another-session');
-  assert.match(other, /✓ work · .* done/u);
+  assert.match(other, /✓ work(?: · \S+)? done/u, 'the pane id shows only when the host names one');
   assert.doesNotMatch(other, /running/u);
 });
 
