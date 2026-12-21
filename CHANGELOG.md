@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.10 — 2026-12-21
 
 - Round row ends are the look. `install --user --status-line` adds the icon font it needs without `--round`, a choice an earlier `--glyphs` saved is read as auto, and `--glyphs` stays accepted but saves nothing else. `LITGROK_HUD_GLYPHS=square` still turns the ends square. An offline install still succeeds and says to run `litgrok update` later.
 - A user install now updates itself. Once a day, its SessionStart hook starts a detached check (`litgrok auto-update`) that adds a missing icon font and installs a newer release. The next session says what happened, once. `LITGROK_NO_AUTO_UPDATE=1`, `litgrok config autoUpdate off` and `CI` turn the check off.
