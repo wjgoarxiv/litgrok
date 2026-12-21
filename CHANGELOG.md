@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.11 — 2026-12-22
+
+- A parked step that timed out on an earlier answer is held with that reason instead of running again, and the steps after it still run.
+- A finished run whose `## Done when` check timed out at the stop says so once. At the next stop in the same state the run closes and asks you to run the check yourself, so it no longer stays open.
+
 ## 1.1.10 — 2026-12-21
 
 - Round row ends are the look. `install --user --status-line` adds the icon font it needs without `--round`, a choice an earlier `--glyphs` saved is read as auto, and `--glyphs` stays accepted but saves nothing else. `LITGROK_HUD_GLYPHS=square` still turns the ends square. An offline install still succeeds and says to run `litgrok update` later.

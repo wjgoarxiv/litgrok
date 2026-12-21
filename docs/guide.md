@@ -436,7 +436,7 @@ Its last card should say `LitGrok <version> is installed` (`Status: Ready` with 
 | `--dry-run` | Prints every destination and writes nothing | You want to look first |
 | `--user` | Installs under `~/.grok/`, so the skills and rule are in every project | You want LitGrok everywhere |
 | `--status-line`, added to `--user` | Adds the LIT status row, and a small icon font for its round ends when none is here | Grok reads the row only from user settings |
-| `--package @litfamily/litgrok@1.1.10` in place of `@latest` | Pins this release | A team wants everyone on the same files |
+| `--package @litfamily/litgrok@1.1.11` in place of `@latest` | Pins this release | A team wants everyone on the same files |
 
 <details>
 <summary>Where the same package can live: this project, your user account or Grok Bot</summary>
