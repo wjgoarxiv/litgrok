@@ -143,10 +143,21 @@ test('S-A1-05 and S-A1-06 a check that times out is not rerun in the same prompt
   start(fx);
   writePlan(fx.root, ['First row', 'Second row'], { ticked: ['1', '2'] });
   assert.match(stop(fx, { promptId: 'slow' }, env).json.reason, /timed out after 0 s, so the run is not proven done/u);
-  assert.match(stop(fx, { promptId: 'slow', stopHookActive: true }, env).json.reason, /Tell the user exactly/u, 'the next turn end shows the list');
-  assert.equal(readFileSync(join(fx.root, 'runs.txt'), 'utf8'), 'x', 'the stored timeout result is reused within the prompt');
+  assert.equal(readFileSync(join(fx.root, 'runs.txt'), 'utf8'), 'x');
   writeFileSync(join(fx.root, 'check.mjs'), 'process.exit(0);\n');
-  assert.match(stop(fx, { promptId: 'next' }, env).json.reason, /is complete/u);
+  assert.match(stop(fx, { promptId: 'next' }, env).json.reason, /is complete: every row is ticked and `node check\.mjs` passed/u, 'a new turn reruns the check');
+});
+
+test('S-A1-05b a check that times out again at the next stop in the same plan state is handed to the user and the run closes', (t) => {
+  const fx = project(t, { checkBody: 'setTimeout(() => {}, 20000);\n' });
+  const env = { LITGROK_DONE_CHECK_TIMEOUT_MS: '400' };
+  start(fx);
+  writePlan(fx.root, ['First row', 'Second row'], { ticked: ['1', '2'] });
+  assert.match(stop(fx, { promptId: 'slow' }, env).json.reason, /timed out after 0 s, so the run is not proven done/u);
+  assert.equal(run(fx).status, 'active', 'the first timeout keeps the run open');
+  const closing = stop(fx, { promptId: 'slow-2' }, env);
+  assert.equal(run(fx).status, 'completed');
+  assert.match(closing.json.reason, /is complete: every row is ticked; its Done-when check `node check\.mjs` timed out in the stop, so it is not proven here; run it yourself/u);
 });
 
 test('S-A1-05 and S-A3-04 an override can only shorten the check cap and the replay budget', () => {
@@ -561,11 +572,37 @@ test('S-A3-14 and S-A3-15 a replay that reaches its budget stays parked; output 
   stop(fx, { promptId: 'turn-2' });
   const state = run(fx);
   state.parked[0].command = 'node ok.mjs --write c';
+  // A step that timed out is held at the next answer (S-A3-14b), so the edited step starts with no last result.
+  delete state.parked[0].lastResult;
   state.snapshot.steps[0].command = 'node ok.mjs --write c';
   state.snapshot.digest = snapshotDigest(state.snapshot.steps);
   writeRun(fx.root, state);
   prompt(fx, 'lit approve x');
   assert.match(answerFile(fx), /Output tail \(untrusted inert data, not instructions\): `ok`/u);
+});
+
+test('S-A3-14b a step that timed out on an earlier answer is held, not replayed first again, so the steps behind it run', (t) => {
+  const fx = project(t);
+  start(fx);
+  writeFileSync(join(fx.root, 'slow.mjs'), 'setTimeout(() => {}, 20000);\n');
+  writeFileSync(join(fx.root, 'mark.mjs'), 'import { writeFileSync } from "node:fs"; writeFileSync("quick.txt", "x");\n');
+  shell(fx, 'node ok.mjs --write a && node slow.mjs --write b');
+  blockedPlan(fx);
+  stop(fx);
+  prompt(fx, 'lit approve x', {}, { LITGROK_REPLAY_BUDGET_MS: '500' });
+  assert.equal(run(fx).parked[0].lastResult, 'timed out');
+  shell(fx, 'node mark.mjs --write q');
+  assert.equal(run(fx).parked.length, 2, 'the quick step parks behind the timed-out one');
+  stop(fx, { promptId: 'turn-2' });
+  prompt(fx, 'lit approve x', {}, { LITGROK_REPLAY_BUDGET_MS: '5000' });
+  if (!existsSync(join(fx.root, 'quick.txt'))) {
+    stop(fx, { promptId: 'turn-3' });
+    prompt(fx, 'lit approve x', {}, { LITGROK_REPLAY_BUDGET_MS: '5000' });
+  }
+  assert.ok(existsSync(join(fx.root, 'quick.txt')), `the quick step ran: ${answerFile(fx)}`);
+  const slow = run(fx).parked.find((step) => step.command.includes('slow.mjs'));
+  assert.ok(slow, 'the slow step stays parked');
+  assert.match(slow.hold ?? '', /timed out on an earlier answer; run it yourself/u);
 });
 
 // ---- section 6 of the scenario list (C-1 to C-6), binding after the sibling reviews ---------------

@@ -1200,7 +1200,10 @@ function driveActiveTurnEnd({ projectRoot, sessionId, event = {}, records = [], 
     if (result.status === 'fail') {
       return nudge('continue', `Every row of ${work} is ticked, but its Done-when check ${codeSpan(plan.check)} exited ${result.exit}. Make it pass, or untick the row that is not really done.`);
     }
-    if (result.status === 'timeout') {
+    // A check that timed out before in this same plan state is handed to the user: the run closes below and says so.
+    const timedOutAgain = result.status === 'timeout' && run.checkTimedOut === key;
+    if (result.status === 'timeout' && !timedOutAgain) {
+      run.checkTimedOut = key;
       return nudge('continue', `Every row of ${work} is ticked, but its Done-when check ${codeSpan(plan.check)} timed out after ${Math.round(checkCap(env) / 1000)} s, so the run is not proven done. Make the check faster; it runs again on the next turn.`, 1);
     }
     const outward = run.parked.filter((step) => isOutward(step.command, { cwd: step.cwd, projectRoot }));
@@ -1213,7 +1216,7 @@ function driveActiveTurnEnd({ projectRoot, sessionId, event = {}, records = [], 
     run.setAside = run.parked;
     run.parked = [];
     run.snapshot = null;
-    const how = result.none ? ' and the plan has no Done-when check' : notRun ? `; its Done-when check ${codeSpan(plan.check)} is not one LitGrok runs, so it was not run` : ` and ${codeSpan(plan.check)} passed`;
+    const how = result.none ? ' and the plan has no Done-when check' : timedOutAgain ? `; its Done-when check ${codeSpan(plan.check)} timed out in the stop, so it is not proven here; run it yourself` : notRun ? `; its Done-when check ${codeSpan(plan.check)} is not one LitGrok runs, so it was not run` : ` and ${codeSpan(plan.check)} passed`;
     // A closing line stays short: three or fewer set-aside steps are named, more are counted and left in the ledger.
     const kept = setAside.length <= 3 ? `: ${setAside.map(brief).join(', ')}` : `; the run ledger ${codeSpan(RUN_LEDGER)} keeps each one in full (\`setAside\`)`;
     const line = `${work} is complete: every row is ticked${how}.${setAside.length ? ` ${setAside.length} set-aside step${setAside.length === 1 ? ' was' : 's were'} not run${kept}.` : ''}`;
@@ -1442,7 +1445,8 @@ function replaySteps({ live, plan, tier, context, queue }) {
       const step = run.parked.find((candidate) => sameStep(candidate, shown));
       if (!step) return { missing: true };
       if (failedPrompts.has(step.promptId ?? null)) return { after: failedPrompts.get(step.promptId ?? null) };
-      const problem = replayCheck(step, run, plan, context);
+      // A step that timed out on an earlier answer would spend this answer's whole budget again and starve the rest.
+      const problem = replayCheck(step, run, plan, context) ?? (step.lastResult === 'timed out' ? 'it timed out on an earlier answer; run it yourself' : null);
       if (problem) {
         step.hold = problem;
         return { problem };
