@@ -149,7 +149,9 @@ function captureIo() {
 async function runInstaller(args, home) {
   const io = captureIo();
   const env = baseEnvironment(home);
-  const code = await run(args, { ...io, cwd: PRODUCT_ROOT, env });
+  // A user install with the status row adds the icon font; offline here, so no test downloads it.
+  const fetch = async () => { throw new TypeError('offline in tests'); };
+  const code = await run(args, { ...io, cwd: PRODUCT_ROOT, env, fetch });
   return { code, ...io.read() };
 }
 

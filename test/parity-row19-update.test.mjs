@@ -26,7 +26,8 @@ async function cli(fx, args, extra = {}) {
     stdin: { isTTY: false },
     stdout: { isTTY: false, write: (text) => { out.push(String(text)); return true; } },
     stderr: { isTTY: false, write: (text) => { err.push(String(text)); return true; } },
-    fetch: extra.fetch,
+    // Offline unless the test serves a registry, so the icon font an install adds is never downloaded.
+    fetch: extra.fetch ?? (async () => { throw new TypeError('offline in tests'); }),
   });
   return { status, stdout: out.join(''), stderr: err.join('') };
 }

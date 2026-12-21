@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants, copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -458,7 +459,7 @@ const PRE_MANIFEST_LEGACY_PAYLOAD_HASHES = Object.freeze({
 export const INSTALL_FLAGS = Object.freeze(['--user', '--project', '--status-line', '--notify', '--round', '--glyphs', '--permission-mode', '--yolo', '--dry-run', '--no-color', '--yes', '--no-ground', '--agent', '--auto-handoff']);
 // Same three choices as config-command.mjs. Kept here so install can parse without loading that module.
 const PERMISSION_MODES = Object.freeze(['safe', 'balanced', 'yolo']);
-const USAGE = 'Usage: litgrok [install|uninstall] [--user|--project] [--status-line] [--notify] [--round] [--glyphs auto|round|square] [--auto-handoff <percent>|off] [--permission-mode safe|balanced|yolo|--yolo] [--dry-run] [--no-color] [--yes] [--no-ground]\n       litgrok install --agent\n       litgrok update [--no-auto-update] [install flags...]\n       litgrok config [<key> [<value>]]\n       litgrok evidence\n       litgrok style eli5|eli5-ko|off\n       litgrok prune [--json] [--root <dir>]\n       litgrok sessions [--json]\n       litgrok invite [@<github-id>] [--json]\n       litgrok public-read <url> [--json]\n       litgrok wikify capture|save|review|query|config [...args]\n       litgrok workflow-check [--json]\n       litgrok workflow-stage <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]\n       litgrok ground on|off|status\n       litgrok ground project [--dir <path>] [--remove] [--dry-run]\n       litgrok auto-handoff on [percent]|off|status\n       litgrok start-work restore <run id> [--exact]|autonomy [ask|zero-touch]|lane-finalize [--session-id <id>]\n       litgrok start-work-next [--session-id <id>]\n       litgrok why "<prompt>"\n       litgrok litgoal create-goals|status|criteria|record-evidence|checkpoint|steer|record-review-blockers|complete|unknown add|resolve|list|native-worker\n       litgrok doctor [--no-color]\n       litgrok path\n       litgrok run [--dry-run] -- <grok args>\n       litgrok --version|-v\n       litgrok extensions list|check|install|update|remove|prune-backups|prune-versions (litgrok extensions --help)\n';
+const USAGE = 'Usage: litgrok [install|uninstall] [--user|--project] [--status-line] [--notify] [--auto-handoff <percent>|off] [--permission-mode safe|balanced|yolo|--yolo] [--dry-run] [--no-color] [--yes] [--no-ground]\n       litgrok install --agent\n       litgrok update [--no-auto-update] [install flags...]\n       litgrok config [<key> [<value>]]\n       litgrok evidence\n       litgrok style eli5|eli5-ko|off\n       litgrok prune [--json] [--root <dir>]\n       litgrok sessions [--json]\n       litgrok invite [@<github-id>] [--json]\n       litgrok public-read <url> [--json]\n       litgrok wikify capture|save|review|query|config [...args]\n       litgrok workflow-check [--json]\n       litgrok workflow-stage <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]\n       litgrok ground on|off|status\n       litgrok ground project [--dir <path>] [--remove] [--dry-run]\n       litgrok auto-handoff on [percent]|off|status\n       litgrok start-work restore <run id> [--exact]|autonomy [ask|zero-touch]|lane-finalize [--session-id <id>]\n       litgrok start-work-next [--session-id <id>]\n       litgrok why "<prompt>"\n       litgrok litgoal create-goals|status|criteria|record-evidence|checkpoint|steer|record-review-blockers|complete|unknown add|resolve|list|native-worker\n       litgrok doctor [--no-color]\n       litgrok path\n       litgrok run [--dry-run] -- <grok args>\n       litgrok --version|-v\n       litgrok extensions list|check|install|update|remove|prune-backups|prune-versions (litgrok extensions --help)\n';
 const BRAILLE_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const SPINNER_INTERVAL_MS = 80;
 const CLEAR_LINE = '\r\u001b[2K';
@@ -563,8 +564,9 @@ function recordDepth({ options, env, home, stdin, stdout }) {
 
 function glyphsResult(env, home, glyphs) {
   if (!glyphs) return null;
-  saveGlyphs(env, home, glyphs);
-  return { changed: true, detail: `glyphs ${glyphs} saved` };
+  // Round ends are the look and follow the terminal by themselves; the flag stays accepted so older commands still run.
+  saveGlyphs(env, home, 'auto');
+  return { changed: false, detail: glyphs === 'auto' ? 'automatic' : `automatic (--glyphs ${glyphs} is no longer a choice)` };
 }
 
 function iconFontText(font) {
@@ -1703,6 +1705,31 @@ export async function run(args, context = {}) {
       stderr: context.stderr ?? process.stderr,
     });
   }
+  // Started detached by the SessionStart hook of a user install, at most once a day: adds the icon font the status row
+  // needs, then installs a newer release. Never asks, never prints; the receipt says what happened.
+  if (args[0] === 'auto-update' && args[1] === '--from' && args.length === 3) {
+    const env = context.env ?? process.env;
+    const home = env.HOME || env.USERPROFILE || homedir();
+    const grokHome = join(home, '.grok');
+    const statusLine = statusLineOn(grokHome);
+    if (statusLine) await addIconFont({ env, home, platform: context.platform ?? process.platform, fetchFn: context.fetch ?? globalThis.fetch });
+    const { performAutoUpdate } = await import('./auto-update.mjs');
+    await performAutoUpdate({
+      env,
+      currentVersion: args[2],
+      targetDir: join(grokHome, 'hooks'),
+      fetchFn: context.fetch ?? globalThis.fetch,
+      ...(env.LITGROK_REGISTRY_URL ? { registryUrl: env.LITGROK_REGISTRY_URL } : {}),
+      applyUpdate: (_dir, version) => {
+        const npmArgs = ['exec', '--yes', '--package', `@litfamily/litgrok@${version}`, '--', 'litgrok', 'install', '--user', '--yes', ...(statusLine ? ['--status-line'] : [])];
+        const plan = env.LITGROK_NPM_BIN ? { file: env.LITGROK_NPM_BIN, args: npmArgs, shell: false } : createRequire(import.meta.url)('../.grok/skills/litgrok/scripts/proc.cjs').npmInvocation(npmArgs, { env });
+        const result = (context.spawnSync ?? spawnSync)(plan.file, plan.args, { env, stdio: 'ignore', timeout: 5 * 60 * 1000, shell: plan.shell });
+        if (result.error) throw result.error;
+        if (result.status !== 0) throw new Error(`the install exited ${result.status}`);
+      },
+    });
+    return 0;
+  }
   if (args[0] === 'update') {
     const env = context.env ?? process.env;
     const stdout = context.stdout ?? process.stdout;
@@ -1908,7 +1935,7 @@ export async function run(args, context = {}) {
     for (const line of previewOwnership(root, files, options.command)) stdout.write(`${line}\n`);
     if (options.statusLine) stdout.write(`would configure user status line ${join(root, 'config.toml')}\n`);
     if (options.notify) stdout.write(`would configure user finish notification ${join(root, 'config.toml')}\n`);
-    if (options.round) {
+    if (options.round || (options.scope === 'user' && options.statusLine)) {
       const plan = planIconFont({ env, home, platform, iconFont });
       if (plan.state !== 'add') stdout.write(`icon font: ${iconFontText(plan)}\n`);
       else {
@@ -1916,7 +1943,7 @@ export async function run(args, context = {}) {
         stdout.write(`would record it in ${plan.manifest}; the files come from ${env[ARCHIVE_VARIABLE] ? ARCHIVE_VARIABLE : ICON_FONT.url}\n`);
       }
     }
-    if (options.glyphs) stdout.write(`would save glyphs ${options.glyphs} in ${hudSettingsPath({ ...env, HOME: home })}\n`);
+    if (options.glyphs) stdout.write(`row ends: automatic (--glyphs ${options.glyphs} is no longer a choice)\n`);
     if (options.autoHandoff) stdout.write(`would save auto handoff ${choiceText(options.autoHandoff.value)} in ${await whereKept({ options, cwd, home, env })}\n`);
     if (options.command === 'uninstall') {
       if (options.scope === 'user' || !statusLineOn(join(home, '.grok'))) {
@@ -1970,7 +1997,8 @@ export async function run(args, context = {}) {
 
   // Runs when the files are in place, so a font that cannot be added never stops an install.
   async function fontStep(progress) {
-    if (!options.round) return null;
+    // The LIT status row draws round ends with the icon font, so a user install with the row adds it unasked.
+    if (!options.round && !(options.scope === 'user' && options.statusLine)) return null;
     const started = process.hrtime.bigint();
     progress.start('ICON FONT');
     const font = await addIconFont({ env, home, platform, iconFont, pins: context.iconFontPins ?? ICON_FONT, fetchFn: context.fetch ?? globalThis.fetch });

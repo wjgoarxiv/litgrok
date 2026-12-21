@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Round row ends are the look. `install --user --status-line` adds the icon font it needs without `--round`, a choice an earlier `--glyphs` saved is read as auto, and `--glyphs` stays accepted but saves nothing else. `LITGROK_HUD_GLYPHS=square` still turns the ends square. An offline install still succeeds and says to run `litgrok update` later.
+- A user install now updates itself. Once a day, its SessionStart hook starts a detached check (`litgrok auto-update`) that adds a missing icon font and installs a newer release. The next session says what happened, once. `LITGROK_NO_AUTO_UPDATE=1`, `litgrok config autoUpdate off` and `CI` turn the check off.
+
 ## 1.1.9 — 2026-12-20
 
 - A route word counts only as a word of its own. In a path, file name, URL or a name joined with a hyphen, underscore or dot (`lit continue .../2026-12-19-recap-readme/RESUME.md`, `lit fix docs/review-notes.md`, `lit plan.md`, `recap-oc2`) it no longer picks a route; a dot joins a name only before an ASCII letter, digit, `_` or `-`, so `lit review.고쳐줘` and `lit plan... fix` keep their route, and a slash list right after `lit` (`lit plan/review this`) keeps the first word's route, and a typed `start` or `start-work` inside a name starts no run.

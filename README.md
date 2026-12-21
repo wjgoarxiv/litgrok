@@ -69,7 +69,7 @@ Use only the official npm package @litfamily/litgrok. Do not clone repositories,
 Check first that Node.js and Grok Build are installed and that this folder is the project's Git root. If it is not a Git repository, ask me before running git init.
 
 1. Preview. It writes nothing:
-   npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --dry-run --round
+   npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --dry-run
    Show me what it would change.
 2. Ask me. One answer is enough for all of it:
    - Keep every default? Then the command in step 4 stays as it is. Any other answer adds its flags to the end of that command.
@@ -77,25 +77,26 @@ Check first that Node.js and Grok Build are installed and that this folder is th
    - Show the LIT status row at the bottom of Grok Build? Default: no. --user --status-line: yes; it copies LitGrok into ~/.grok and adds the row to ~/.grok/config.toml after a backup. The row is where the rounded ends show.
    - Send a terminal notification when a turn finishes? Default: no. --user --notify: yes.
    - Add the short LitGrok ground rules to the LitGrok rule file? Default: yes. --no-ground: no.
-   - Which ends should the status row draw? Default: auto, or the choice saved earlier. --glyphs: round, square or auto after the flag.
+   - At what context percent should the automatic handoff run? Default: off, or the choice saved earlier. --auto-handoff: a whole number from 1 to 99, or off, after the flag; 40 is a good start. It is saved for every project with --user, and for this project without it.
    - Which permission mode should this install record? Default: safe. --permission-mode --yolo: safe, balanced or yolo after the first flag, or yolo with the second.
-   - At what context percent should the automatic handoff run? Default: off, or the choice saved earlier. --auto-handoff: a whole number from 1 to 99, or off, after the flag; 40 is a good start. With --user it holds for every project; without it, for this project only.
-   - Icon font: --round adds SymbolsNerdFontMono-Regular.ttf and its license to ~/Library/Fonts (macOS) or ${XDG_DATA_HOME:-~/.local/share}/fonts (Linux), only when no icon font is here. On Windows it adds no font.
+   - Icon font: the install with the status row adds SymbolsNerdFontMono-Regular.ttf and its license to ~/Library/Fonts (macOS) or ${XDG_DATA_HOME:-~/.local/share}/fonts (Linux), only when no icon font is here. On Windows it adds no font.
 3. Wait for my yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for me.
 4. Install:
-   env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes --round
+   env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes
    With the status row it is:
-   env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes --round --user --status-line
+   env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes --user --status-line
    In Windows PowerShell or cmd, with any other flags before the last quote:
-   cmd /c "set CI=&& npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes --round"
-5. Update, later: the same command again, with the flags of the first install. The saved choice of ends stays.
+   cmd /c "set CI=&& npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes"
+5. Update, later: a user install updates itself once a day. By hand, run the same command again, with the flags of the first install.
+   env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes
 6. Check. The install says "Status: Ready" or "Status: Already current" and prints one ROUND_ENDS: line. Then run:
    npm exec --yes --package @litfamily/litgrok@latest -- litgrok doctor
    It passes when it exits 0 and prints "litgrok" with the version and one ROUND_ENDS: line. If the last line of the install says nothing was installed, or a step fails, show me the lines and stop.
 7. Rounded ends. Show me this and ask if both ends are round:  LIT 
-   - Round: run the install line again with --glyphs round added. The choice is saved. Undo it with --glyphs auto.
-   - Boxes: run the install line again with --glyphs square added. Round ends then need the terminal's own font to be a full Nerd Font, or the symbols font as its fallback (iTerm2 Non-ASCII Font, VS Code terminal.integrated.fontFamily, kitty symbol_map). Terminal.app has no fallback setting, so it needs a full Nerd Font.
-   - Over SSH or on a phone, when I cannot tell: leave it. --glyphs auto is the default.
+   - Round: nothing to do. Round ends are the default and follow the terminal by themselves.
+   - Boxes: the terminal does not use the icon font. Set its own font to a full Nerd Font,
+     or the symbols font as its fallback (iTerm2 Non-ASCII Font, VS Code terminal.integrated.fontFamily, kitty symbol_map). Terminal.app has no fallback setting, so it needs a full Nerd Font.
+   - Over SSH or on a phone, when I cannot tell: leave it.
 8. Report what was written and where, anything the installer refused, and anything you could not check. Then remind me of what only I can do: restart Grok Build from the project's Git root, review and trust the project hooks with /hooks-trust, and sign in to Grok Build.
 ```
 
@@ -225,8 +226,8 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok install     # the 
 npm exec --yes --package @litfamily/litgrok@latest -- litgrok uninstall   # take out what LitGrok added
 ```
 
-Add `--user` to the last two if you installed it that way. `doctor` tells you when a newer version is out; LitGrok never updates
-itself. A file you edited is never overwritten or deleted: the command stops and names it.
+Add `--user` to the last two if you installed it that way. `doctor` tells you when a newer version is out. A user install updates itself once a day; set
+`LITGROK_NO_AUTO_UPDATE=1` or run `litgrok config autoUpdate off` to stop that. A file you edited is never overwritten or deleted: the command stops and names it.
 [More on both](./docs/guide.md#check-update-and-remove)
 
 ## Learn more

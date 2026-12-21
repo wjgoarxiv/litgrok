@@ -287,8 +287,8 @@ export function roundEnds({ env, home, stdout, platform = process.platform, icon
   const square = (reason, fix) => `ROUND_ENDS: square (${reason}; ${fix})`;
   const look = { ...env, HOME: home };
   if (!statusLineOn(join(home, '.grok'))) return square('no surface enabled', 'install --user --status-line adds the LIT status row');
-  const { choice, from } = glyphChoice(look);
-  if (choice === 'square') return square('choice is square', from === 'environment' ? 'unset LITGROK_HUD_GLYPHS' : 'rerun the install with --glyphs auto');
+  const { choice } = glyphChoice(look);
+  if (choice === 'square') return square('LITGROK_HUD_GLYPHS says square', 'unset LITGROK_HUD_GLYPHS');
   // An agent's shell says nothing about the window its user looks at.
   if (terminal) {
     if (Object.hasOwn(env, 'NO_COLOR')) return square('NO_COLOR is set', 'unset it where Grok Build starts');
@@ -296,15 +296,13 @@ export function roundEnds({ env, home, stdout, platform = process.platform, icon
     if (['0', '16', '256'].includes(env.LITGROK_HUD_COLOR)) return square('fewer colours', 'unset LITGROK_HUD_COLOR');
     if (/(?:^|;)(?:7|15)$/u.test(env.COLORFGBG ?? '')) return square('light background', 'use a dark terminal theme');
   }
-  if (choice === 'round') {
-    return from === 'saved' ? 'ROUND_ENDS: shown' : 'ROUND_ENDS: check (LITGROK_HUD_GLYPHS says round; show your user the pill from install --agent)';
-  }
+  if (choice === 'round') return 'ROUND_ENDS: check (LITGROK_HUD_GLYPHS says round; show your user the pill from install --agent)';
   if (drawsOwnCaps(env)) return `ROUND_ENDS: ready${terminal ? '' : ' in a dark full-colour terminal'}`;
-  if (env.SSH_CONNECTION) return square('SSH', 'rerun the install with --glyphs round if the pill from install --agent looks round');
+  if (env.SSH_CONNECTION) return square('SSH', 'set LITGROK_HUD_GLYPHS=round where Grok Build starts if the pill from install --agent looks round');
   if (iconFont(look, { platform })) return 'ROUND_ENDS: check (an icon font is here, and this terminal may not use it; show your user the pill from install --agent)';
   if (platform === 'win32') return square('Windows console', 'open Grok Build in Windows Terminal');
-  if (font?.state === 'failed') return square(`font not installed (${font.why})`, 'rerun the install with --round');
-  return square('no icon font', 'rerun the install with --round');
+  if (font?.state === 'failed') return square(`font not installed (${font.why})`, 'rerun litgrok update when online');
+  return square('no icon font', 'rerun litgrok update; it adds the icon font');
 }
 
 /**

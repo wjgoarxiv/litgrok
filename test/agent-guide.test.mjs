@@ -10,7 +10,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const BIN = join(ROOT, 'bin', 'litgrok.mjs');
 const PILL = ' LIT ';
 // The flags every run of the guide already carries, or that a question's default stands for.
-const NOT_ASKED = ['--agent', '--dry-run', '--no-color', '--project', '--round', '--yes'];
+const NOT_ASKED = ['--agent', '--dry-run', '--glyphs', '--no-color', '--project', '--round', '--yes'];
 
 function inEmptyHome(t) {
   const home = mkdtempSync(join(tmpdir(), 'litgrok-agent-'));
@@ -75,7 +75,7 @@ test('the guide, the parser, the questions and both README prompts name the same
   })]) {
     for (const step of Object.values(STEPS)) assert.ok(text.includes(`\n   ${step}\n`), `${name}: ${step}`);
     for (const flag of asked) assert.ok(text.includes(flag), `${name}: ${flag}`);
-    for (const needed of ['SymbolsNerdFontMono-Regular.ttf', '~/Library/Fonts', '${XDG_DATA_HOME:-~/.local/share}/fonts', '~/.grok/config.toml', '--glyphs round', '--glyphs auto', '--glyphs square', 'ROUND_ENDS:', PILL, 'Terminal.app', '/hooks-trust', 'git init']) {
+    for (const needed of ['SymbolsNerdFontMono-Regular.ttf', '~/Library/Fonts', '${XDG_DATA_HOME:-~/.local/share}/fonts', '~/.grok/config.toml', 'Round ends are the default', 'ROUND_ENDS:', PILL, 'Terminal.app', '/hooks-trust', 'git init']) {
       assert.ok(text.includes(needed), `${name}: ${needed}`);
     }
     assert.doesNotMatch(text, /-u NO_COLOR/u, name);
@@ -88,7 +88,7 @@ test('the guide, the parser, the questions and both README prompts name the same
   assert.ok(AGENT_COMMAND.endsWith(' install --agent'));
   // PowerShell and cmd have no env command: the preview does without, and the install has a line of its own there.
   assert.ok(STEPS.preview.startsWith('npm exec '));
-  assert.ok(STEPS.windows.startsWith('cmd /c "set CI=&& npm exec ') && STEPS.windows.endsWith(' install --yes --round"'));
+  assert.ok(STEPS.windows.startsWith('cmd /c "set CI=&& npm exec ') && STEPS.windows.endsWith(' install --yes"'));
 });
 
 test('--help and a run without a person name the guide', (t) => {

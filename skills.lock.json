@@ -707,6 +707,7 @@
     ".grok/agents/litgrok-verifier.md",
     ".grok/hooks/auto-handoff-gate.mjs",
     ".grok/hooks/auto-handoff.mjs",
+    ".grok/hooks/auto-update-kick.mjs",
     ".grok/hooks/compact-handoff.mjs",
     ".grok/hooks/deliverable-hedge-guard.json",
     ".grok/hooks/deliverable-hedge-guard.mjs",

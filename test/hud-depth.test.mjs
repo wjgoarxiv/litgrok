@@ -191,7 +191,9 @@ async function install(t, env, { args = ['install', '--yes', '--no-ground'], int
   const root = home ?? mkdtempSync(join(tmpdir(), 'litgrok-depth-install-'));
   if (home === null) t.after(() => rmSync(root, { recursive: true, force: true }));
   const io = terminal(interactive, stdinTty);
-  const code = await installer(args, { cwd: root, env: { HOME: root, LANG: 'en_US.UTF-8', ...env }, ...io });
+  // A user install with the status row adds the icon font; offline here, so no test downloads it.
+  const fetch = async () => { throw new TypeError('offline in tests'); };
+  const code = await installer(args, { cwd: root, env: { HOME: root, LANG: 'en_US.UTF-8', ...env }, fetch, ...io });
   assert.equal(code, 0, io.text());
   return { text: io.text(), root };
 }

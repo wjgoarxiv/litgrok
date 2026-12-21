@@ -426,9 +426,8 @@ LitGrok만으로는 슬라이드, 보고서, 그림을 만들지 않습니다. L
 | 옵션 | 하는 일 | 쓰는 때 |
 | --- | --- | --- |
 | `--dry-run` | 파일이 들어갈 곳을 모두 보여 주고 아무것도 쓰지 않음 | 먼저 살펴보고 싶을 때 |
-| `--round` | 아이콘 글꼴이 없을 때 상태 행의 둥근 끝을 위한 작은 글꼴을 추가함 | 상태 행의 끝이 네모일 때 |
 | `--user` | `~/.grok/`에 설치해 어느 프로젝트에서나 스킬과 규칙이 있게 함 | 모든 프로젝트에서 쓰고 싶을 때 |
-| `--user`에 붙인 `--status-line` | LIT 상태 행을 켬 | Grok은 상태 행을 사용자 설정에서만 읽음 |
+| `--user`에 붙인 `--status-line` | LIT 상태 행을 켜고, 아이콘 글꼴이 없으면 둥근 끝을 위한 작은 글꼴을 추가함 | Grok은 상태 행을 사용자 설정에서만 읽음 |
 | `@latest` 자리의 `--package @litfamily/litgrok@1.1.9` | 이 릴리스로 고정 | 팀 전체가 같은 파일을 쓰게 하고 싶을 때 |
 
 <details>
@@ -486,9 +485,9 @@ Grok은 이 설정을 사용자나 관리자 설정에서만 읽고, 프로젝�
 
 프롬프트가 스킬을 시작하면 상태 행이 LIT 카드로 커집니다. 카드는 언제나 Grok이 보여 주는 다섯 줄을 다 쓰므로 작업 중에 높이가 들썩이지 않습니다. 윗변은 `🔥 LIT · litwork 1m42s`이고, 오른쪽에 도구 호출 수와 아직 도는 하위 에이전트 수, 상태가 옵니다. 턴이 도는 중이면 지금 단계(`WORK ●`), 끝나면 20초 동안 초록 `DONE ✓`, Grok이 사용자를 기다리면 이유가 붙은 `YOUR TURN`, 실패한 턴 뒤에는 `ERROR ✗`, 그 밖에는 `IDLE ○`입니다. 테두리 색도 같은 뜻입니다. 일할 때는 분홍에서 보라를 거쳐 LitGrok의 불꽃 주황(`#FF6337`)으로, 사용자 차례면 호박색, 오류면 빨강, 끝나면 초록이고, 쉴 때는 옅어집니다. 안쪽에는 실행 중인 도구가 붙은 단계 지도, 다음 작업이 붙은 작업 게이지, 알약 모양의 스킬 이름과 마지막 테스트 결과, 경고, 같은 작업 폴더의 다른 세션이 나옵니다. 색이 16색 이하거나 없으면 카드는 왼쪽에 막대가 붙은 테두리 없는 네 줄이고 칩은 저마다 한 가지 색입니다. 256색 터미널은 테두리 있는 카드를 그대로 씁니다. Grok Build 1.0.13의 상태 행에서 truecolor, 굵은 글씨, emoji가 모두 제대로 보였습니다.
 
-끝 모양은 어디서나 하나입니다. 상태 행의 알약과 게이지, 설치 프로그램의 배지와 버튼이 모두 둥글거나 모두 네모이고, 섞이지 않습니다. `litgrok install --glyphs round`나 `square`는 선택을 `~/.grok/litgrok-hud.json`에 저장하고, 이후의 설치와 SSH에서도 그대로 씁니다. `--glyphs auto`는 선택을 되돌립니다. `LITGROK_HUD_GLYPHS=round`(작은 아이콘까지 더하려면 `nerd`)는 그 환경에서만 둥글게, `square`, `basic`, `ascii`는 네모로 정하고, `auto`는 저장한 선택을 건너뜁니다. auto일 때는 둥근 끝을 스스로 그리는 Windows Terminal, VS Code 터미널, WezTerm, Ghostty, kitty에서는 둥글고, 이 컴퓨터의 글꼴이 화면의 글꼴이 아닌 SSH에서는 네모이며, 그 밖에는 이 컴퓨터에 Nerd Font 이름의 글꼴 파일이 있을 때 둥급니다. LitGrok은 파일 이름만 읽고, 그 답을 임시 폴더에 하루 동안 남겨 둡니다.
+끝 모양은 어디서나 하나입니다. 상태 행의 알약과 게이지, 설치 프로그램의 배지와 버튼이 모두 둥글거나 모두 네모이고, 섞이지 않습니다. 둥근 끝이 기본이며, 고르는 옵션은 없습니다. `LITGROK_HUD_GLYPHS=square`(또는 `basic`, `ascii`)는 그 환경에서만 네모로, `round`(작은 아이콘까지 더하려면 `nerd`)는 둥글게 정하고, `auto`는 터미널에 맡깁니다. 전에 `--glyphs`로 저장한 선택은 auto로 읽습니다. auto일 때는 둥근 끝을 스스로 그리는 Windows Terminal, VS Code 터미널, WezTerm, Ghostty, kitty에서는 둥글고, 이 컴퓨터의 글꼴이 화면의 글꼴이 아닌 SSH에서는 네모이며, 그 밖에는 이 컴퓨터에 Nerd Font 이름의 글꼴 파일이 있을 때 둥급니다. LitGrok은 파일 이름만 읽고, 그 답을 임시 폴더에 하루 동안 남겨 둡니다.
 
-아이콘 글꼴을 설치하는 것만으로는 절반이고, 터미널도 그 글꼴을 써야 합니다. `litgrok install --round`는 아이콘 글꼴이 아직 없을 때 `SymbolsNerdFontMono-Regular.ttf`(기호만 담은 Nerd Font v3.5.1)와 라이선스 파일을 macOS에서는 `~/Library/Fonts`, Linux에서는 `${XDG_DATA_HOME:-~/.local/share}/fonts`에 추가합니다. SHA-256을 고정한 압축 파일 하나를 내려받거나 `LITGROK_ICON_FONT_ARCHIVE`에 적힌 사본을 읽습니다. 실패해도 설치는 그대로 끝나고 이유를 알려 주며, `uninstall`은 LitGrok이 추가했고 바뀌지 않은 파일만 지웁니다. 설치와 `litgrok doctor`는 `ROUND_ENDS:` 줄로 끝납니다. `shown`, `ready`, `check`, `square` 가운데 하나와 이유, 고치는 방법 하나가 나옵니다. `check`라면 `litgrok install --agent`가 보여 주는 알약을 보세요. 양쪽 끝이 둥글면 `--glyphs round`를 붙여 다시 설치하고, 네모 상자로 보이면 터미널 글꼴을 전체 Nerd Font로 바꾸거나 symbols 글꼴을 대체 글꼴로 정하세요. Terminal.app에는 대체 글꼴 설정이 없어서 전체 Nerd Font가 필요합니다.
+아이콘 글꼴을 설치하는 것만으로는 절반이고, 터미널도 그 글꼴을 써야 합니다. `litgrok install --user --status-line`은 아이콘 글꼴이 아직 없을 때 `SymbolsNerdFontMono-Regular.ttf`(기호만 담은 Nerd Font v3.5.1)와 라이선스 파일을 macOS에서는 `~/Library/Fonts`, Linux에서는 `${XDG_DATA_HOME:-~/.local/share}/fonts`에 추가합니다. SHA-256을 고정한 압축 파일 하나를 내려받거나 `LITGROK_ICON_FONT_ARCHIVE`에 적힌 사본을 읽습니다. 실패하거나 네트워크가 없어도 설치는 그대로 끝나고 나중에 `litgrok update`를 실행하라고 알려 주며, `uninstall`은 LitGrok이 추가했고 바뀌지 않은 파일만 지웁니다. 설치와 `litgrok doctor`는 `ROUND_ENDS:` 줄로 끝납니다. `shown`, `ready`, `check`, `square` 가운데 하나와 이유, 고치는 방법 하나가 나옵니다. `check`라면 `litgrok install --agent`가 보여 주는 알약을 보세요. 양쪽 끝이 둥글면 할 일이 없고, 네모 상자로 보이면 터미널 글꼴을 전체 Nerd Font로 바꾸거나 symbols 글꼴을 대체 글꼴로 정하세요. Terminal.app에는 대체 글꼴 설정이 없어서 전체 Nerd Font가 필요합니다.
 
 높이가 낮은 터미널은 카드를 몇 줄만 보여 줍니다. Grok이 몇 줄인지 알려 주면 카드는 가운데 줄부터 빼고 테두리는 닫아 둡니다. 창이 커지면 다시 커집니다.
 
@@ -559,7 +558,7 @@ LitGrok 스킬을 부르는 프롬프트가 나오기 전까지는 컨텍스트 
 
 어두운 배경의 truecolor 터미널에서 보이는 카드입니다. LIT 알약은 Tokyo Night 색을 지나고 설치된 버전을 담습니다. 행이 좁아지면 버전부터 뺍니다.
 터미널이나 설치된 Nerd Font가 그릴 수 있으면 알약과 게이지의 끝이 모두 둥글고, 아니면 모두 네모입니다.
-`litgrok install --glyphs round`나 `square`로 선택을 저장할 수도 있습니다. 256색 터미널은 가장 가까운 색과 네모 끝으로 같은 카드를
+256색 터미널은 가장 가까운 색과 네모 끝으로 같은 카드를
 받습니다. 16색이나 색이 없는 터미널, 밝은 배경, 좁은 화면에서는 같은 내용을 테두리 없는 줄로 보여 줍니다.
 
 노을도 있습니다. truecolor 터미널에서는 카드에서 글자가 쓰지 않는 자리에 반쯤 잠긴 해와 별 몇 개, 해에서 바깥으로
@@ -688,7 +687,7 @@ LitGrok은 대부분 명령 없이 씁니다. `lit`을 치고 일하면 됩니�
 - `litgrok workflow-check [--json]`, `litgrok workflow-stage <family> <stage>` — 워크플로 준비 상태를 점검(읽기 전용)하거나 세션 단계를 갱신합니다.
 - `litgrok start-work-next [--session-id <id>]` — 진행 중인 start-work의 다음 이어하기 지시를 출력합니다.
 - `litgrok litgoal create-goals|status|criteria|record-evidence|checkpoint|steer|record-review-blockers|complete|unknown|native-worker` — 목표 기준, 증거, 체크포인트, 리뷰 차단 항목, 스티어링, 미확정 항목을 관리합니다.
-- `litgrok update [--no-auto-update]` — 레지스트리의 최신 버전을 출력한 뒤 넘긴 플래그 그대로 설치를 다시 실행합니다. `--no-auto-update`는 `autoUpdate off`도 저장합니다. LitGrok은 스스로 업데이트를 시작하지 않습니다. `litgrok doctor`가 더 새 버전과 설치 명령을 알려 주고, 업데이트 영수증이 있으면 출력하며, 이름이 바뀐 사본이면 `OFFICIAL_BUILD:`와 경고를 출력합니다.
+- `litgrok update [--no-auto-update]` — 레지스트리의 최신 버전을 출력한 뒤 넘긴 플래그 그대로 설치를 다시 실행합니다. `--no-auto-update`는 `autoUpdate off`도 저장합니다. 사용자 설치는 하루에 한 번 스스로 업데이트되며, `LITGROK_NO_AUTO_UPDATE=1`이나 `litgrok config autoUpdate off`로 끕니다. `litgrok doctor`가 더 새 버전과 설치 명령을 알려 주고, 업데이트 영수증이 있으면 출력하며, 이름이 바뀐 사본이면 `OFFICIAL_BUILD:`와 경고를 출력합니다.
 - `litgrok path` — 설치된 `.grok` 폴더를 출력합니다(사용자 설치를 먼저, 그다음 이 프로젝트). 설치가 없으면 설치 명령을 알려 주고 멈춥니다.
 - `litgrok run [--dry-run] -- <인자>` — 설치가 있을 때만 주어진 인자로 Grok Build를 시작합니다. `--dry-run`은 `grok` 명령만 출력하고 아무것도 시작하지 않습니다.
 - `litgrok extensions prune-versions [--yes] [--dry-run]` — 오래된 확장 캐시 버전을 나열하고 `--yes`가 있을 때만 삭제합니다.
@@ -977,7 +976,8 @@ GitHub 연결을 요청할 수도 있습니다.
 Node.js와 Grok Build가 있으면 됩니다. 확장 가운데 슬라이드에는
 Node.js 20.9 이상이 필요하고, 문서 스킬은 처음 쓸 때 버전이 고정된 도구를 전용 캐시에 설치합니다.
 
-업데이트는 [설치 줄](#설치-옵션)을 다시 실행하면 됩니다. 설치를 돌보는 명령은 두 가지가 더 있습니다.
+사용자 설치는 하루에 한 번 스스로 업데이트됩니다. 끄려면 `LITGROK_NO_AUTO_UPDATE=1`을 쓰거나 `litgrok config autoUpdate off`를 실행하세요.
+직접 업데이트하려면 [설치 줄](#설치-옵션)을 다시 실행하면 됩니다. 설치를 돌보는 명령은 두 가지가 더 있습니다.
 
 ```bash
 npm exec --yes --package @litfamily/litgrok@latest -- litgrok doctor

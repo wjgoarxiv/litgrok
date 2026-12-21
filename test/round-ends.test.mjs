@@ -92,7 +92,7 @@ test('--round adds the pinned font once, and uninstall takes back only its own u
   const { home, env } = world(t);
   const preview = await install(['install', '--dry-run', '--round', '--glyphs', 'round'], { env, home, fetch: () => assert.fail('a preview downloads nothing') });
   assert.ok(preview.out.includes(`would add icon font file ${fontOf(home)}\n`));
-  assert.match(preview.out, /would save glyphs round in .*litgrok-hud\.json\n/u);
+  assert.match(preview.out, /row ends: automatic \(--glyphs round is no longer a choice\)\n/u);
   assert.match(preview.last, /^Nothing was installed: this was a preview \(DRY RUN \/ NON-INTERACTIVE\)\.$/u);
   assert.deepEqual(readdirSync(home), []);
 
@@ -294,34 +294,28 @@ test('on Linux the font cache is refreshed, on macOS the folder is ~/Library/Fon
   assert.deepEqual(readdirSync(home), []);
 });
 
-test('--glyphs saves a choice that plain installs keep, and the order is environment, saved, auto', async (t) => {
+test('--glyphs is accepted and saves auto; only the environment decides, then the terminal', async (t) => {
   const { home, env } = world(t);
-  const round = await install([...SURFACE, '--glyphs', 'round'], { env, home });
-  assert.equal(round.last, 'ROUND_ENDS: shown');
-  assert.equal(readHudSettings(env).glyphs, 'round');
-  assert.equal((await install([...SURFACE], { env, home })).last, 'ROUND_ENDS: shown');
-  assert.equal((await install(['install', '--user', '--yes', '--round'], { env, home })).last, 'ROUND_ENDS: shown');
-  assert.deepEqual((await install(['doctor'], { env: { ...env, CI: '1', SSH_CONNECTION: 'x' }, home })).ends, ['ROUND_ENDS: shown']);
-  assert.equal(drawsRoundCaps({ ...env, SSH_CONNECTION: 'x' }, () => false), true);
+  for (const word of ['round', 'square', 'auto']) {
+    const result = await install([...SURFACE, '--glyphs', word], { env, home });
+    assert.equal(result.code, 0, word);
+    assert.equal(readHudSettings(env).glyphs, 'auto', word);
+  }
+  assert.equal(drawsRoundCaps({ ...env, SSH_CONNECTION: 'x' }, () => false), false);
 
   for (const [setting, choice] of [['auto', 'auto'], ['round', 'round'], ['nerd', 'round'], ['square', 'square'], ['basic', 'square'], ['ascii', 'square']]) {
     assert.deepEqual(glyphChoice({ ...env, LITGROK_HUD_GLYPHS: setting }), { choice, from: 'environment' });
   }
   assert.equal(drawsRoundCaps({ ...env, LITGROK_HUD_GLYPHS: 'auto' }, () => false), false);
   assert.equal(drawsRoundCaps({ ...env, LITGROK_HUD_GLYPHS: 'square' }, () => true), false);
-  assert.deepEqual(glyphChoice({ ...env, LITGROK_HUD_GLYPHS: 'no such word' }), { choice: 'round', from: 'saved' });
-
-  assert.equal((await install([...SURFACE, '--glyphs', 'square'], { env, home })).last, 'ROUND_ENDS: square (choice is square; rerun the install with --glyphs auto)');
-  assert.equal(drawsRoundCaps(env, () => true), false);
-  await install([...SURFACE, '--glyphs', 'auto'], { env, home });
-  assert.deepEqual(glyphChoice(env), { choice: 'auto', from: 'auto' });
+  assert.deepEqual(glyphChoice({ ...env, LITGROK_HUD_GLYPHS: 'no such word' }), { choice: 'auto', from: 'auto' });
 
   for (const bad of [['--glyphs'], ['--glyphs', 'nerd'], ['--glyphs', 'round', '--glyphs', 'square']]) {
     assert.equal((await install(['install', ...bad], { env, home })).code, 1, bad.join(' '));
   }
   for (const bad of [['--glyphs', 'round'], ['--round']]) assert.equal((await install(['uninstall', ...bad], { env, home })).code, 1, bad.join(' '));
 
-  writeFileSync(hudSettingsPath(env), '{"schema":"litgrok.hud/v1","glyphs":"rounder"}');
+  writeFileSync(hudSettingsPath(env), '{"schema":"litgrok.hud/v1","glyphs":"round"}');
   assert.equal(glyphChoice(env).choice, 'auto');
   rmSync(hudSettingsPath(env));
   symlinkSync(join(home, 'nowhere'), hudSettingsPath(env));
@@ -338,20 +332,16 @@ test('--round drops the remembered font answer, also in another temporary folder
   assert.equal(rememberedIconFont(() => true, other, Date.now(), readHudSettings(env).fontCheckedAt), true);
 });
 
-test('the installed status line draws the saved choice, also over SSH', async (t) => {
+test('the installed status line follows the environment over SSH, never a saved choice', async (t) => {
   const { home, env } = world(t);
-  const row = () => spawnSync(process.execPath, [join(home, '.grok/hooks/lit-status-line.mjs')], {
+  const row = (more = {}) => spawnSync(process.execPath, [join(home, '.grok/hooks/lit-status-line.mjs')], {
     cwd: home, encoding: 'utf8', input: JSON.stringify({ cwd: home, context_window: { used_percentage: 42 } }),
-    env: { PATH: process.env.PATH, ...env, LANG: 'en_US.UTF-8', TERM: 'xterm-256color', COLORTERM: 'truecolor', COLUMNS: '100', SSH_CONNECTION: 'x' },
+    env: { PATH: process.env.PATH, ...env, LANG: 'en_US.UTF-8', TERM: 'xterm-256color', COLORTERM: 'truecolor', COLUMNS: '100', SSH_CONNECTION: 'x', ...more },
   }).stdout;
-  await install(SURFACE, { env, home });
-  assert.doesNotMatch(row(), /[\ue0b4\ue0b6]/u);
-  await install([...SURFACE, '--glyphs', 'round'], { env, home });
-  assert.match(row(), /\ue0b6/u);
-  await install(SURFACE, { env, home });
-  assert.match(row(), /\ue0b6/u, 'a plain install keeps the choice');
-  await install([...SURFACE, '--glyphs', 'square'], { env, home });
-  assert.doesNotMatch(row(), /[\ue0b4\ue0b6]/u);
+  await install([...SURFACE, '--glyphs', 'round'], { env, home, fetch: async () => { throw new TypeError('offline'); } });
+  assert.doesNotMatch(row(), /[\ue0b4\ue0b6]/u, 'a saved round draws nothing round over SSH');
+  assert.match(row({ LITGROK_HUD_GLYPHS: 'round' }), /\ue0b6/u);
+  assert.doesNotMatch(row({ LITGROK_HUD_GLYPHS: 'square' }), /[\ue0b4\ue0b6]/u);
 });
 
 test('ROUND_ENDS says shown, ready, check or square with one reason and one fix', async (t) => {
@@ -371,7 +361,7 @@ test('ROUND_ENDS says shown, ready, check or square with one reason and one fix'
     assert.equal(at(own, { tty: true }), 'ROUND_ENDS: ready');
   }
   assert.match(at({}, { font: true }), /^ROUND_ENDS: check \(an icon font is here, and this terminal may not use it; show your user the pill /u);
-  assert.match(at({}, { font: false }), /^ROUND_ENDS: square \(no icon font; rerun the install with --round\)$/u);
+  assert.match(at({}, { font: false }), /^ROUND_ENDS: square \(no icon font; rerun litgrok update; it adds the icon font\)$/u);
   assert.match(at({ SSH_CONNECTION: 'x' }, { font: true }), /^ROUND_ENDS: square \(SSH; /u);
   assert.match(at({}, { platform: 'win32' }), /^ROUND_ENDS: square \(Windows console; /u);
   assert.match(at({}, { tried: { state: 'failed', why: 'offline' } }), /^ROUND_ENDS: square \(font not installed \(offline\); rerun /u);
@@ -379,10 +369,10 @@ test('ROUND_ENDS says shown, ready, check or square with one reason and one fix'
     assert.ok(at(more, { tty: true, font: true }).startsWith(`ROUND_ENDS: square (${reason}; `), reason);
     assert.match(at(more, { font: true }), /^ROUND_ENDS: check/u, reason);
   }
-  assert.match(at({ LITGROK_HUD_GLYPHS: 'square' }), /choice is square; unset LITGROK_HUD_GLYPHS/u);
+  assert.match(at({ LITGROK_HUD_GLYPHS: 'square' }), /LITGROK_HUD_GLYPHS says square; unset LITGROK_HUD_GLYPHS/u);
   assert.match(at({ LITGROK_HUD_GLYPHS: 'round' }), /^ROUND_ENDS: check/u);
   saveGlyphs(env, home, 'round');
-  assert.equal(at({ SSH_CONNECTION: 'x' }), 'ROUND_ENDS: shown');
+  assert.match(at({ SSH_CONNECTION: 'x' }), /^ROUND_ENDS: square \(SSH; /u, 'a saved round is read as auto');
 });
 
 test('NO_COLOR with --yes installs without colour; without --yes and with --no-color it is a preview', async (t) => {
@@ -413,4 +403,34 @@ test('an install without grok on PATH says so and still installs', async (t) => 
   assert.equal(grokOnPath({ PATH: bin }, 'linux'), true);
   assert.equal(grokOnPath({ PATH: bin }, 'win32'), false);
   assert.doesNotMatch((await install(['install', '--yes'], { env: { ...env, PATH: bin }, home })).out, /Host:/u);
+});
+
+test('round is the default: a user install with the status row adds the icon font unasked, and no saved choice turns it square', async (t) => {
+  const { home, env } = world(t);
+  const first = await install(SURFACE, { env, home });
+  assert.equal(first.code, 0, first.err);
+  assert.equal(sha(readFileSync(fontOf(home))), sha(FONT), 'the font comes without --round');
+
+  // A choice an older install saved is read as auto; only the variable turns the ends square.
+  writeFileSync(hudSettingsPath(env), JSON.stringify({ schema: 'litgrok.hud/v1', glyphs: 'square' }));
+  assert.deepEqual(glyphChoice(env), { choice: 'auto', from: 'auto' });
+  assert.equal(drawsRoundCaps(env, () => true), true);
+  assert.equal(drawsRoundCaps({ ...env, LITGROK_HUD_GLYPHS: 'square' }, () => true), false);
+
+  // --glyphs stays accepted for older commands and saves nothing but auto.
+  const old = await install([...SURFACE, '--glyphs', 'square'], { env, home, fetch: () => assert.fail('the font is here') });
+  assert.equal(old.code, 0, old.err);
+  assert.equal(readHudSettings(env).glyphs, 'auto');
+
+  // An offline install still succeeds and names the fix.
+  const offline = world(t);
+  const result = await install(SURFACE, { ...offline, fetch: async () => { throw new TypeError('fetch failed'); } });
+  assert.equal(result.code, 0, result.err);
+  assert.match(result.last, /^ROUND_ENDS: square \(font not installed .*; rerun litgrok update when online\)$/u);
+
+  // A project install never touches the font folder.
+  const project = world(t);
+  const local = await install(['install', '--yes', '--project'], { ...project, fetch: () => assert.fail('a project install adds no font') });
+  assert.equal(local.code, 0, local.err);
+  assert.ok(!existsSync(folderOf(project.home)));
 });

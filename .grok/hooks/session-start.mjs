@@ -70,6 +70,16 @@ try {
   } catch {
     // No archive sweep; session folders stay where they are.
   }
+  // A user install checks for a newer release and the icon font once a day, in a detached child; what an earlier check
+  // did is said once. Neither waits on the network.
+  try {
+    const { kickAutoUpdate, updateReceiptNotice } = await import('./auto-update-kick.mjs');
+    const notice = updateReceiptNotice();
+    if (notice) process.stdout.write(`${notice}\n`);
+    kickAutoUpdate();
+  } catch {
+    // No check; session start continues.
+  }
   // The version this session loaded, so a later install can ask for a restart. A failed write changes nothing else.
   try {
     const { recordLoadedVersion } = await import('./lit-status-line.mjs');

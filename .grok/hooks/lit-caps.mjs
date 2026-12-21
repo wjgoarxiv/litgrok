@@ -83,8 +83,8 @@ export function hasIconFont(env = process.env, { platform = process.platform, fo
 export function glyphChoice(env = process.env) {
   const setting = env.LITGROK_HUD_GLYPHS;
   if (Object.hasOwn(SETTING_WORDS, setting ?? '')) return { choice: SETTING_WORDS[setting], from: 'environment' };
-  const { glyphs } = readHudSettings(env);
-  return { choice: glyphs, from: glyphs === 'auto' ? 'auto' : 'saved' };
+  // Round is the look: a choice an older install saved reads as auto, and only the variable above turns it off.
+  return { choice: 'auto', from: 'auto' };
 }
 
 /** The narrowest terminal that draws the card; below it the status command draws its one-line row. */

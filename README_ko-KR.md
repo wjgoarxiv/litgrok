@@ -67,7 +67,7 @@ xAI Grok Build용 스킬 묶음인 LitGrok을 이 프로젝트에 설치해 줘.
 먼저 Node.js와 Grok Build가 설치되어 있는지, 이 폴더가 프로젝트의 Git 루트인지 확인해. Git 저장소가 아니면 git init을 실행하기 전에 나에게 물어봐.
 
 1. 미리 봐. 아무것도 쓰지 않아.
-   npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --dry-run --round
+   npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --dry-run
    무엇이 바뀌는지 나에게 보여 줘.
 2. 나에게 물어봐. 한 번에 대답할게.
    - 모두 기본값으로 할까? 그러면 4단계 명령을 그대로 써. 다른 대답이 있으면 그 옵션을 명령 끝에 붙여.
@@ -75,25 +75,25 @@ xAI Grok Build용 스킬 묶음인 LitGrok을 이 프로젝트에 설치해 줘.
    - Grok Build 아래쪽에 LIT 상태 행을 보여 줄까? 기본값: 아니요. --user --status-line: 예. LitGrok을 ~/.grok에 복사하고, ~/.grok/config.toml을 백업한 뒤 상태 행을 추가해. 둥근 끝이 보이는 곳이 이 상태 행이야.
    - 턴이 끝나면 터미널 알림을 보낼까? 기본값: 아니요. --user --notify: 예.
    - LitGrok 규칙 파일에 짧은 기본 규칙(ground rules)을 넣을까? 기본값: 예. --no-ground: 아니요.
-   - 상태 행의 끝을 어떻게 그릴까? 기본값: auto 또는 전에 저장한 선택. --glyphs: 옵션 뒤에 round, square, auto 가운데 하나.
-   - 이 설치가 기록할 권한 모드는? 기본값: safe. --permission-mode --yolo: 첫 옵션 뒤에는 safe, balanced, yolo 가운데 하나, 두 번째 옵션만 쓰면 yolo.
    - 컨텍스트가 몇 퍼센트에 차면 자동 핸드오프를 할까? 기본값: 꺼짐 또는 전에 저장한 선택. --auto-handoff: 옵션 뒤에 1에서 99 사이의 정수나 off. 40이 무난한 시작점이야. --user와 함께 쓰면 모든 프로젝트에, 없으면 이 프로젝트에만 적용돼.
-   - 아이콘 글꼴: --round는 이 컴퓨터에 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을 ~/Library/Fonts(macOS)나 ${XDG_DATA_HOME:-~/.local/share}/fonts(Linux)에 추가해. Windows에서는 글꼴을 추가하지 않아.
+   - 이 설치가 기록할 권한 모드는? 기본값: safe. --permission-mode --yolo: 첫 옵션 뒤에는 safe, balanced, yolo 가운데 하나, 두 번째 옵션만 쓰면 yolo.
+   - 아이콘 글꼴: 상태 행까지 설치하면 이 컴퓨터에 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을 ~/Library/Fonts(macOS)나 ${XDG_DATA_HOME:-~/.local/share}/fonts(Linux)에 추가해. Windows에서는 글꼴을 추가하지 않아.
 3. 내가 예라고 할 때까지 기다려. 이 패키지만 쓰고 다른 소스를 추가하지 마. 훅 승인, 신뢰, 로그인은 나 대신 하지 마.
 4. 설치해.
-   env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes --round
+   env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes
    상태 행까지 원하면 이 명령이야.
-   env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes --round --user --status-line
+   env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes --user --status-line
    Windows PowerShell나 cmd에서는 이 명령을 쓰고, 다른 옵션은 마지막 따옴표 앞에 붙여.
-   cmd /c "set CI=&& npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes --round"
-5. 나중에 업데이트할 때는 처음 설치한 옵션으로 같은 명령을 다시 실행해. 저장한 끝 모양은 그대로 남아.
+   cmd /c "set CI=&& npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes"
+5. 나중에 업데이트할 때: 사용자 설치는 하루에 한 번 스스로 업데이트돼. 직접 하려면 처음 설치한 옵션으로 같은 명령을 다시 실행해.
+   env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes
 6. 확인해. 설치 결과에 "Status: Ready"나 "Status: Already current"가 있고 ROUND_ENDS: 줄이 하나 나와. 그다음 실행해.
    npm exec --yes --package @litfamily/litgrok@latest -- litgrok doctor
    종료 코드가 0이고 "litgrok"과 버전, ROUND_ENDS: 줄 하나가 나오면 통과야. 설치의 마지막 줄에 아무것도 설치하지 않았다고 나오거나(Nothing was installed) 어느 단계가 실패하면 그 줄을 나에게 보여 주고 멈춰.
 7. 둥근 끝을 확인해. 이것을 보여 주고 양쪽 끝이 둥근지 나에게 물어봐:  LIT 
-   - 둥글면: 설치 명령에 --glyphs round를 붙여 다시 실행해. 선택이 저장돼. 되돌리려면 --glyphs auto.
-   - 네모 상자로 보이면: 설치 명령에 --glyphs square를 붙여 다시 실행해. 둥근 끝을 보려면 터미널 글꼴이 전체 Nerd Font이거나 symbols 글꼴이 대체 글꼴이어야 해(iTerm2 Non-ASCII Font, VS Code terminal.integrated.fontFamily, kitty symbol_map). Terminal.app에는 대체 글꼴 설정이 없어서 전체 Nerd Font가 필요해.
-   - SSH나 휴대폰이라 내가 알 수 없으면: 그대로 둬. 기본값은 --glyphs auto야.
+   - 둥글면: 할 일이 없어. Round ends are the default and follow the terminal by themselves.
+   - 네모 상자로 보이면: 터미널이 아이콘 글꼴을 쓰지 않는 거야. 터미널 글꼴이 전체 Nerd Font이거나 symbols 글꼴이 대체 글꼴이어야 해(iTerm2 Non-ASCII Font, VS Code terminal.integrated.fontFamily, kitty symbol_map). Terminal.app에는 대체 글꼴 설정이 없어서 전체 Nerd Font가 필요해.
+   - SSH나 휴대폰이라 내가 알 수 없으면: 그대로 둬.
 8. 무엇을 어디에 썼는지, 설치 프로그램이 거부한 것, 확인하지 못한 것을 보고해. 그리고 나만 할 수 있는 일을 알려 줘: 프로젝트의 Git 루트에서 Grok Build 다시 시작하기, /hooks-trust로 프로젝트 훅을 살펴보고 신뢰하기, Grok Build에 로그인하기.
 ```
 
@@ -220,8 +220,8 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok install     # 같�
 npm exec --yes --package @litfamily/litgrok@latest -- litgrok uninstall   # LitGrok이 넣은 것을 제거
 ```
 
-`--user`로 설치했다면 뒤의 두 줄에도 `--user`를 붙이세요. 새 버전이 나오면 `doctor`가 알려 줍니다. LitGrok이 스스로 업데이트하는
-일은 없습니다. 직접 고친 파일은 덮어쓰거나 지우지 않고, 명령을 멈춘 뒤 그 파일 이름을 알려 줍니다.
+`--user`로 설치했다면 뒤의 두 줄에도 `--user`를 붙이세요. 새 버전이 나오면 `doctor`가 알려 줍니다. 사용자 설치는 하루에 한 번 스스로
+업데이트됩니다. 끄려면 `LITGROK_NO_AUTO_UPDATE=1`을 쓰거나 `litgrok config autoUpdate off`를 실행하세요. 직접 고친 파일은 덮어쓰거나 지우지 않고, 명령을 멈춘 뒤 그 파일 이름을 알려 줍니다.
 [더 자세히](./docs/guide_ko-KR.md#점검-업데이트-제거)
 
 ## 더 알아보기
