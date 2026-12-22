@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import test from 'node:test';
 
@@ -305,8 +305,10 @@ test('R12 case 3: why shows at most 80 characters of the prompt, control charact
 
 test('R12 case 4: why writes nothing (the project and home folders are unchanged)', async (t) => {
   const fx = project(t);
-  const snapshot = (dir) => readdirSync(dir, { recursive: true }).map((name) => `${name}:${statSync(join(dir, name)).mtimeMs}`).sort().join('\n');
+  const snapshot = (dir) => readdirSync(dir, { recursive: true }).filter((name) => name.split(sep)[0] !== '.git').map((name) => `${name}:${statSync(join(dir, name)).mtimeMs}`).sort().join('\n');
   const before = [snapshot(fx.root), snapshot(fx.home)];
+  // Git's own housekeeping may come and go meanwhile.
+  writeFileSync(join(fx.root, '.git', 'gc.pid'), '');
   await why(fx.root, ['lit fix the flaky test']);
   assert.deepEqual([snapshot(fx.root), snapshot(fx.home)], before);
 });
