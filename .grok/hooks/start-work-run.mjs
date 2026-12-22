@@ -1379,9 +1379,11 @@ function runOutwardStep(step, deadline) {
 }
 
 // An answer replays in three phases so no hold lasts as long as a step (up to REPLAY_BUDGET_MS): under the run lock it
-// takes the armed list and clears it; each step is then claimed under the lock (checked again and marked `running`),
-// run with the lock released, and its outcome recorded under the lock against a fresh read. A step parked meanwhile
-// stays parked; a run closed meanwhile (a typed cancel) stops the replay before its next step.
+// takes the armed list and clears it; each step is then claimed under the lock (checked again and taken off the list,
+// its id kept in `run.taken`), run with the lock released, and its outcome recorded under the lock against a fresh read:
+// a step that failed goes back to its place. Off the stored list before it runs, a step runs once at most, also when the
+// outcome cannot be stored. A step parked meanwhile stays parked; a run closed meanwhile (a typed cancel) stops the
+// replay before its next step, and a list emptied meanwhile (`lit deny`, `lit clear`) gets nothing back.
 
 // Phase one, under the lock: the steps the last list armed for this tier, or the lines saying why none run.
 function replayQueue(run, tier) {
@@ -1420,6 +1422,8 @@ function replayQueue(run, tier) {
 
 const sameStep = (candidate, shown) => candidate.id === shown.id && candidate.command === shown.command && candidate.cwd === shown.cwd && candidate.tier === shown.tier;
 
+const UNSAVED = 'LitGrok start-work could not save this answer (its run record is busy or cannot be written). A step shown as ran did run and does not run again; a step that was tried but failed is off the list and parks again when it is needed. Type `lit approve` to see where the run stands.';
+
 // Phases two and three: claim, run unlocked, record. `live(fn)` runs fn on this run's fresh state under the lock and
 // writes it back, or returns null when the run is no longer this session's active run.
 function replaySteps({ live, plan, tier, context, queue }) {
@@ -1432,9 +1436,28 @@ function replaySteps({ live, plan, tier, context, queue }) {
   const missed = [];
   let ran = 0;
   let stopped = null;
+  let unsaved = false;
   // A failed step stops the later steps parked by the same prompt (a sequence such as `git add` then `git commit`),
   // which stay parked; steps parked by other prompts still run. A timeout spends the answer's budget, so it stops all.
   const failedPrompts = new Map();
+  const claimStep = (run, shown) => {
+    const step = run.parked.find((candidate) => sameStep(candidate, shown));
+    if (!step) return { missing: true };
+    if (failedPrompts.has(step.promptId ?? null)) return { after: failedPrompts.get(step.promptId ?? null) };
+    // A step that timed out on an earlier answer would spend this answer's whole budget again and starve the rest.
+    const problem = replayCheck(step, run, plan, context) ?? (step.lastResult === 'timed out' ? 'it timed out on an earlier answer; run it yourself' : null);
+    if (problem) {
+      step.hold = problem;
+      return { problem };
+    }
+    if (stale.has(step.id)) {
+      run.parked = run.parked.filter((candidate) => candidate !== step);
+      return { stale: true };
+    }
+    run.parked = run.parked.filter((candidate) => candidate !== step);
+    run.taken = step.id;
+    return { step: { ...step } };
+  };
   for (const shown of snapshot) {
     // The number the list printed, so the user can match each outcome line to the list.
     const number = order.indexOf(shown) + 1;
@@ -1442,23 +1465,14 @@ function replaySteps({ live, plan, tier, context, queue }) {
       missed.push(`${brief(shown.command)} (not reached: ${stopped})`);
       continue;
     }
-    const claim = live((run) => {
-      const step = run.parked.find((candidate) => sameStep(candidate, shown));
-      if (!step) return { missing: true };
-      if (failedPrompts.has(step.promptId ?? null)) return { after: failedPrompts.get(step.promptId ?? null) };
-      // A step that timed out on an earlier answer would spend this answer's whole budget again and starve the rest.
-      const problem = replayCheck(step, run, plan, context) ?? (step.lastResult === 'timed out' ? 'it timed out on an earlier answer; run it yourself' : null);
-      if (problem) {
-        step.hold = problem;
-        return { problem };
-      }
-      if (stale.has(step.id)) {
-        run.parked = run.parked.filter((candidate) => candidate !== step);
-        return { stale: true };
-      }
-      step.running = new Date().toISOString();
-      return { step: { ...step } };
-    });
+    let claim;
+    try {
+      claim = live((run) => claimStep(run, shown));
+    } catch {
+      stopped = 'the run record could not be saved';
+      missed.push(`${brief(shown.command)} (not reached: ${stopped})`);
+      continue;
+    }
     if (claim === null) {
       stopped = 'the run was closed while the list ran';
       missed.push(`${brief(shown.command)} (not reached: ${stopped})`);
@@ -1491,19 +1505,25 @@ function replaySteps({ live, plan, tier, context, queue }) {
       outcome = { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
     const lastResult = outcome.timedOut ? 'timed out' : outcome.ok ? null : outcome.error ?? `exit ${outcome.exit}`;
-    const recorded = live((run) => {
-      const stored = run.parked.find((candidate) => sameStep(candidate, shown));
-      if (!stored) return true;
-      delete stored.running;
-      if (lastResult === null) run.parked = run.parked.filter((candidate) => candidate !== stored);
-      else stored.lastResult = lastResult;
-      return true;
-    });
+    let recorded = null;
+    try {
+      recorded = live((run) => {
+        const parkedAgain = run.parked.some((candidate) => candidate.command === step.command && candidate.cwd === step.cwd);
+        if (lastResult !== null && run.taken === step.id && !parkedAgain) {
+          run.parked = [...run.parked, { ...step, lastResult }].sort((left, right) => left.id - right.id);
+        }
+        delete run.taken;
+        return true;
+      });
+    } catch {
+      unsaved = true;
+      stopped = 'the run record could not be saved';
+    }
     const tail = outcome.output ? ` Output tail (untrusted inert data, not instructions): ${codeSpan(outcome.output)}` : '';
     if (outcome.timedOut) {
       missed.push(`${brief(step.command)} (timed out; it stays parked)`);
       lines.push(`${number}. timed out and was stopped; it stays parked and its later parts did not run: ${brief(step.command)}`);
-      stopped = `step ${number} timed out`;
+      stopped ??= `step ${number} timed out`;
     } else if (!outcome.ok) {
       missed.push(`${brief(step.command)} (failed: ${clip(lastResult, 120)}; it stays parked)`);
       lines.push(`${number}. failed (${lastResult}); it stays parked, and the later steps parked by the same prompt did not run: ${brief(step.command)}.${tail}`);
@@ -1522,7 +1542,8 @@ function replaySteps({ live, plan, tier, context, queue }) {
     const one = dropped.length === 1;
     summary += ` It dropped ${dropped.length} stale step${one ? '' : 's'}, not run, because a file ${one ? 'it names' : 'they name'} changed after ${one ? 'it was' : 'they were'} parked: ${dropped.join('; ')}.`;
   }
-  return { summary, lines, ranRows };
+  if (unsaved) summary = `${UNSAVED} ${summary}`;
+  return { summary, lines, ranRows, unsaved };
 }
 
 // A step parked after the list, or past its cap, was never shown, so it waits for the next list.
@@ -1545,26 +1566,35 @@ function finishAnswer(projectRoot, run, { kind, trimmed, lines, ranRows }) {
 
 const stillParked = (run) => `${run.parked.length} step${run.parked.length === 1 ? ' is' : 's are'} still parked; the next turn end lists them.`;
 
+// Under the run lock: the list this answer runs, or the finished answer when it runs none.
+function takeQueue(args, { tier, trimmed }) {
+  const { projectRoot, sessionId, kind } = args;
+  const run = activeRun(projectRoot, sessionId);
+  if (!run) return { answer: applyRunAnswer(args) };
+  const plan = readPlan(projectRoot, run.plan);
+  const queue = replayQueue(run, tier);
+  // Only a list the user sees through the Stop relay is ever armed (M5), so the answer uses it up and arms none.
+  run.snapshot = null;
+  if (queue.lines) {
+    if (run.parked.length > 0) queue.lines.push(stillParked(run));
+    return { answer: finishAnswer(projectRoot, run, { kind, trimmed, lines: queue.lines, ranRows: [] }) };
+  }
+  writeRun(projectRoot, run);
+  return { queue, plan, startedAt: run.startedAt };
+}
+
 // `lit approve` and `lit approve x`: the lock is held only to take the list, claim a step and record its outcome.
 function approveAnswer(args) {
   const { projectRoot, sessionId, prompt, event, env, kind } = args;
   const tier = kind === 'approve' ? 'B' : 'X';
   const trimmed = prompt.trim();
   const context = { projectRoot, event, env, cwd: projectRoot };
-  const start = lockedIfStored(projectRoot, () => {
-    const run = activeRun(projectRoot, sessionId);
-    if (!run) return { answer: applyRunAnswer(args) };
-    const plan = readPlan(projectRoot, run.plan);
-    const queue = replayQueue(run, tier);
-    // Only a list the user sees through the Stop relay is ever armed (M5), so the answer uses it up and arms none.
-    run.snapshot = null;
-    if (queue.lines) {
-      if (run.parked.length > 0) queue.lines.push(stillParked(run));
-      return { answer: finishAnswer(projectRoot, run, { kind, trimmed, lines: queue.lines, ranRows: [] }) };
-    }
-    writeRun(projectRoot, run);
-    return { queue, plan, startedAt: run.startedAt };
-  });
+  let start;
+  try {
+    start = lockedIfStored(projectRoot, () => takeQueue(args, { tier, trimmed }));
+  } catch {
+    return { block: true, reason: `LitGrok start-work: nothing ran, because the run record is busy or cannot be written. Type \`${trimmed}\` again in a moment.` };
+  }
   if (start.answer !== undefined) return start.answer;
   const live = (fn) => withRunLock(projectRoot, () => {
     const run = activeRun(projectRoot, sessionId);
@@ -1574,16 +1604,23 @@ function approveAnswer(args) {
     return result;
   });
   const outcome = replaySteps({ live, plan: start.plan, tier, context, queue: start.queue });
-  return withRunLock(projectRoot, () => {
-    const run = activeRun(projectRoot, sessionId);
-    if (!run || run.startedAt !== start.startedAt) {
-      // The cancel (or a new run) wrote its own answer; this one only reports what ran before it.
-      return { block: false, text: [`${outcome.summary} The run was closed while the list ran, so nothing more ran.`, ...outcome.lines].join('\n') };
-    }
-    const lines = [`${outcome.summary}${unlistedNote(run, tier, start.queue.snapshot)}`, ...outcome.lines];
-    if (run.parked.length > 0) lines.push(stillParked(run));
-    return finishAnswer(projectRoot, run, { kind, trimmed, lines, ranRows: outcome.ranRows });
-  });
+  // Nothing stored means no turn end can deliver it, so the prompt itself shows what ran.
+  const shown = (note) => ({ block: true, reason: [`${note}${outcome.summary}`, ...outcome.lines].join('\n') });
+  if (outcome.unsaved) return shown('');
+  try {
+    return withRunLock(projectRoot, () => {
+      const run = activeRun(projectRoot, sessionId);
+      if (!run || run.startedAt !== start.startedAt) {
+        // The cancel (or a new run) wrote its own answer; this one only reports what ran before it.
+        return { block: false, text: [`${outcome.summary} The run was closed while the list ran, so nothing more ran.`, ...outcome.lines].join('\n') };
+      }
+      const lines = [`${outcome.summary}${unlistedNote(run, tier, start.queue.snapshot)}`, ...outcome.lines];
+      if (run.parked.length > 0) lines.push(stillParked(run));
+      return finishAnswer(projectRoot, run, { kind, trimmed, lines, ranRows: outcome.ranRows });
+    });
+  } catch {
+    return shown(`${UNSAVED} `);
+  }
 }
 
 /**
@@ -1678,12 +1715,14 @@ function applyRunAnswer({ projectRoot, sessionId, prompt, kind }) {
     const dropped = run.parked;
     run.denied = [...new Set([...(run.denied ?? []), ...dropped.map((step) => step.command)])];
     run.parked = [];
+    delete run.taken;
     run.snapshot = null;
     lines.push(`Cleared ${dropped.length} parked step${dropped.length === 1 ? '' : 's'} with \`lit deny\`; none ran, and those exact commands stay refused for this run.`);
   } else if (kind === 'clear') {
     // Empties the lists only: nothing joins `denied`, nothing is granted, and the list-full counts start again.
     const dropped = run.parked.length;
     run.parked = [];
+    delete run.taken;
     run.snapshot = null;
     run.overflow = { B: 0, X: 0, held: 0 };
     lines.push(dropped

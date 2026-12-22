@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -175,7 +175,57 @@ test('a park during a slow approved replay is stored at once and survives the re
   assert.deepEqual(run.parked.map((step) => step.command), ['touch ok.mjs race-during-replay.txt'], 'both replayed steps left the queue and the new park stayed');
   assert.equal(run.parked[0].id, 3, 'the new step took the next id');
   assert.match(run.answer.text, /ran 2 of 2 listed \[X\] steps/u);
-  assert.ok(run.parked.every((step) => step.running === undefined));
+  assert.equal(run.taken, undefined);
+});
+
+test('an approved step runs once at most, also when the run record cannot be saved', { skip: process.platform === 'win32' }, async (t) => {
+  const fx = await slowReplay(t);
+  const folder = stateDirectory(fx.root);
+  const marks = join(fx.root, 'runs.txt');
+  const runs = () => (existsSync(marks) ? readFileSync(marks, 'utf8') : '');
+  const shown = (result) => JSON.parse(result.stdout.trim().split('\n').at(-1)).reason;
+  // Each step itself makes the state folder read-only, so what it did cannot be saved after it.
+  writeFileSync(join(fx.root, 'slow.mjs'), `import { appendFileSync, chmodSync } from 'node:fs';\nappendFileSync('runs.txt', process.argv[2]);\nchmodSync(${JSON.stringify(folder)}, 0o500);\n`);
+  // The steps name the script, so an edit of it would drop them as stale: keep the stored stamp in step with the file.
+  const file = join(folder, 'run.json');
+  const run = JSON.parse(readFileSync(file, 'utf8'));
+  for (const step of run.parked) step.targets = [];
+  writeFileSync(file, JSON.stringify(run));
+  try {
+    chmodSync(folder, 0o500);
+    assert.match(shown(await prompt(fx, 'lit approve x')), /nothing ran/u);
+    assert.equal(runs(), '', 'no step runs while its record cannot be saved');
+    chmodSync(folder, 0o700);
+    const reply = shown(await prompt(fx, 'lit approve x'));
+    assert.match(reply, /could not save this answer/u);
+    assert.match(reply, /ran 1 of 2 listed \[X\] steps/u);
+    assert.equal(runs(), 'a');
+    chmodSync(folder, 0o700);
+    assert.deepEqual(readRun(fx.root).parked.map((step) => step.command), ['node slow.mjs b --write'], 'the step that ran is off the list, the one not reached stays');
+  } finally {
+    if (existsSync(folder)) chmodSync(folder, 0o700);
+  }
+});
+
+test('a failed approved step goes back to its place, and `lit clear` meanwhile keeps the list empty', async (t) => {
+  const fx = await slowReplay(t);
+  writeFileSync(join(fx.root, 'slow.mjs'), "import { writeFileSync } from 'node:fs';\nwriteFileSync(`started-${process.argv[2]}`, '');\nsetTimeout(() => process.exit(3), 1500);\n");
+  const file = join(stateDirectory(fx.root), 'run.json');
+  const run = JSON.parse(readFileSync(file, 'utf8'));
+  for (const step of run.parked) step.targets = [];
+  writeFileSync(file, JSON.stringify(run));
+  const approving = prompt(fx, 'lit approve x');
+  await untilExists(join(fx.root, 'started-a'));
+  await park(fx, 'meanwhile');
+  await approving;
+  assert.deepEqual(readRun(fx.root).parked.map((step) => [step.id, step.lastResult]), [[1, 'exit 3'], [2, undefined], [3, undefined]]);
+
+  const again = await slowReplay(t);
+  const approvingAgain = prompt(again, 'lit approve x');
+  await untilExists(join(again.root, 'started-a'));
+  await prompt(again, 'lit clear');
+  await approvingAgain;
+  assert.deepEqual(readRun(again.root).parked, []);
 });
 
 test('a lit cancel during a slow approved replay stops the steps after it', async (t) => {
