@@ -178,7 +178,8 @@ function takeOver(directory, lock, seen) {
     return;
   }
   try {
-    if (lockLine(lock) === seen) unlinkSync(lock);
+    // Two locks with no owner line yet read the same, so the one standing here now is judged again.
+    if (lockLine(lock) === seen && ownerGone(seen, lock)) unlinkSync(lock);
   } finally {
     unlinkSync(takeover);
   }

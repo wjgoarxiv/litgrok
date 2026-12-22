@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- An abandoned start-work lock is taken over by one waiting process only, so two sessions no longer write the run record at the same time.
+- The one-line status row draws its context gauge without square brackets, in 16 colours, without colour and on a light background too: `ctx █▎░ 42%`.
+
 ## 1.1.11 — 2026-12-22
 
 - A parked step that timed out on an earlier answer is held with that reason instead of running again, and the steps after it still run.
