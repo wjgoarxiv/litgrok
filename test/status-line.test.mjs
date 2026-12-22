@@ -122,17 +122,17 @@ function drawnCells(text) {
   return drawn;
 }
 
-// The gauge's own cells in a row, never the printed `NN%` beside them: between `ctx [` and `]`, or the five cells after
-// `ctx ` in the round form. `figure` is how the printed percent is drawn, which is the band colour.
+// The gauge's own cells in a row, never the printed `NN%` beside them: the three cells after `ctx `, or the five
+// in the round form. `figure` is how the printed percent is drawn, which is the band colour.
 function rowGauge(row, round) {
   const drawn = drawnCells(row);
   const characters = drawn.map(({ character }) => character);
   const text = characters.join('');
-  const lead = round ? 'ctx ' : 'ctx [';
+  const lead = 'ctx ';
   const start = [...text.slice(0, text.indexOf(lead))].length + lead.length;
-  const end = round ? start + 5 : characters.indexOf(']', start);
+  const end = start + (round ? 5 : 3);
   const key = ({ character, fg, bg }) => `${character}|${fg}|${bg}`;
-  return { cells: drawn.slice(start, end).map(key), figure: drawn[round ? end + 1 : end + 2].fg, plain: characters.slice(start, end).join('') };
+  return { cells: drawn.slice(start, end).map(key), figure: drawn[end + 1].fg, plain: characters.slice(start, end).join('') };
 }
 
 function captureIo() {
@@ -222,8 +222,8 @@ test('HUD discipline follows bounded visible prompt tokens and clears code or no
     const status = runStatus({ home, stateRoot, cwd: workspace, env: { LITGROK_HUD_COLOR: '0', COLUMNS: '120', LITGROK_HUD_LINES: '1' } });
     assert.equal(status.status, 0, `${prompt}: ${status.stderr}`);
     const expected = discipline
-      ? `[🔥LIT] | grok-4 │ ctx [█▎░] 42% │ 🔥 LIT IGNITED · ${discipline} 🔥`
-      : '[🔥LIT] | grok-4 │ ctx [█▎░] 42%';
+      ? `[🔥LIT] | grok-4 │ ctx █▎░ 42% │ 🔥 LIT IGNITED · ${discipline} 🔥`
+      : '[🔥LIT] | grok-4 │ ctx █▎░ 42%';
     assert.equal(stripVTControlCharacters(status.stdout).trim(), expected, prompt);
     assert.equal(status.stdout.includes('\u001b'), false, 'the plain HUD row emits zero escape bytes');
   }
@@ -294,7 +294,7 @@ test('status line renders activation, idle fallback, plain text, NO_COLOR, and a
 
   const plain = runStatus({ home, stateRoot, cwd: workspace, env: { ...ONE, LITGROK_HUD_COLOR: '0' } });
   assert.equal(plain.status, 0, plain.stderr);
-  assert.equal(stripVTControlCharacters(plain.stdout).trim(), '[🔥LIT] | grok-4 │ ctx [█▎░] 42% │ 🔥 LIT IGNITED · lit-plan 🔥');
+  assert.equal(stripVTControlCharacters(plain.stdout).trim(), '[🔥LIT] | grok-4 │ ctx █▎░ 42% │ 🔥 LIT IGNITED · lit-plan 🔥');
   assert.equal(plain.stdout.includes('\u001b'), false, 'LITGROK_HUD_COLOR=0 emits zero escape bytes');
 
   // While a discipline is active the default HUD is the card: its title and the figures.
@@ -303,24 +303,24 @@ test('status line renders activation, idle fallback, plain text, NO_COLOR, and a
   assert.equal(cardLines.length, 2);
   assert.match(cardLines[0], /^\[🔥LIT\] \| · lit-plan {2,}idle$/u, 'one badge, and the state sits at the right edge');
   assert.equal([...cardLines[0]].length + 1, 79, 'without COLUMNS the card keeps to 79 cells (the flame is two)');
-  assert.equal(cardLines[1], 'grok-4 │ ctx [█▎░] 42%');
+  assert.equal(cardLines[1], 'grok-4 │ ctx █▎░ 42%');
 
   const otherWorkspace = join(root, 'other-workspace');
   mkdirSync(otherWorkspace);
   const idle = runStatus({ home, stateRoot, cwd: otherWorkspace, env: { LITGROK_HUD_COLOR: '0' } });
   assert.equal(idle.status, 0, idle.stderr);
-  assert.equal(stripVTControlCharacters(idle.stdout).trim(), '[🔥LIT] | grok-4 │ ctx [█▎░] 42%', 'with nothing active the HUD stays one row');
+  assert.equal(stripVTControlCharacters(idle.stdout).trim(), '[🔥LIT] | grok-4 │ ctx █▎░ 42%', 'with nothing active the HUD stays one row');
   const coloredIdle = runStatus({ home, stateRoot, cwd: otherWorkspace, env: LIGHT });
   assert.equal(coloredIdle.status, 0, coloredIdle.stderr);
-  assert.equal(stripVTControlCharacters(coloredIdle.stdout).trim(), '🔥LIT  | grok-4 │ ctx [█▎░] 42%', 'in colour the brackets become the pill\'s padding');
+  assert.equal(stripVTControlCharacters(coloredIdle.stdout).trim(), '🔥LIT  | grok-4 │ ctx █▎░ 42%', 'in colour the brackets become the pill\'s padding');
   assert.ok(coloredIdle.stdout.startsWith('\u001b[0m\u001b[1m\u001b[48;2;125;207;255m '), 'the family mark is a space-padded pill from Tokyo Night cyan');
   assert.match(coloredIdle.stdout, /\u001b\[48;2;247;118;142m \u001b\[0m/u, 'the pill ends on Tokyo Night red');
   assert.match(coloredIdle.stdout, /\u001b\[38;2;255;99;55m\[?█/u, 'a context below 70% is the accent');
 
   const colored = runStatus({ home, stateRoot, cwd: workspace, env: { ...ONE, ...LIGHT } });
   assert.equal(colored.status, 0, colored.stderr);
-  const visible = '[🔥LIT] | grok-4 │ ctx [█▎░] 42% │ 🔥 LIT IGNITED · lit-plan 🔥';
-  assert.equal(stripVTControlCharacters(colored.stdout).trim(), '🔥LIT  | grok-4 │ ctx [█▎░] 42% │  🔥 LIT  IGNITED · lit-plan 🔥', 'in colour the 🔥 LIT of the mark is a padded chip');
+  const visible = '[🔥LIT] | grok-4 │ ctx █▎░ 42% │ 🔥 LIT IGNITED · lit-plan 🔥';
+  assert.equal(stripVTControlCharacters(colored.stdout).trim(), '🔥LIT  | grok-4 │ ctx █▎░ 42% │  🔥 LIT  IGNITED · lit-plan 🔥', 'in colour the 🔥 LIT of the mark is a padded chip');
   assert.ok(colored.stdout.includes('\u001b[48;2;255;45;149m\u001b[38;2;11;15;20m\u001b[1m 🔥 LIT \u001b[0m\u001b[1m\u001b[38;2;255;99;55m IGNITED · lit-plan 🔥\u001b[0m'), 'a pink chip, then the bold accent');
 
   const noColor = runStatus({ home, stateRoot, cwd: workspace, env: { ...ONE, NO_COLOR: '1' } });
@@ -338,7 +338,7 @@ test('status line renders activation, idle fallback, plain text, NO_COLOR, and a
   });
   const clippedDiscipline = runStatus({ home, stateRoot, cwd: workspace, env: { ...ONE, ...LIGHT, COLUMNS: '60' } });
   assert.equal(clippedDiscipline.status, 0, clippedDiscipline.stderr);
-  assert.match(stripVTControlCharacters(clippedDiscipline.stdout).trimEnd(), /^ 🔥LIT {2}\| … │ ctx \[█▎░\] 42% │ {2}🔥 LIT {2}IGNITED · [^\n]*… 🔥$/u, 'the model is clipped first, then the discipline');
+  assert.match(stripVTControlCharacters(clippedDiscipline.stdout).trimEnd(), /^ 🔥LIT {2}\| … │ ctx █▎░ 42% │ {2}🔥 LIT {2}IGNITED · [^\n]*… 🔥$/u, 'the model is clipped first, then the discipline');
   assert.match(clippedDiscipline.stdout, /\u001b\[38;2;255;99;55m IGNITED · [^\u001b]*… 🔥\u001b\[0m/u, 'the clipped ellipsis is painted after plain-text clipping');
 
   const long = runStatus({ home, stateRoot, cwd: workspace, model: 'grok-model-'.repeat(12), env: { ...ONE, ...LIGHT }, extra: { effort: { level: 'high' }, context_window: { used_percentage: 42, context_window_size: 256000 } } });
@@ -346,7 +346,7 @@ test('status line renders activation, idle fallback, plain text, NO_COLOR, and a
   const bounded = stripVTControlCharacters(long.stdout).trim();
   assert.equal(bounded.split(/\r?\n/u).length, 1);
   assert.ok(bounded.length < 80, 'the row must be trimmed below 80 cells');
-  assert.match(bounded, /^🔥LIT {2}\| … \[high\] │ ctx \[█▎░\] 42%\/256k │ /u, 'the model name is clipped and the effort and gauge stay');
+  assert.match(bounded, /^🔥LIT {2}\| … \[high\] │ ctx █▎░ 42%\/256k │ /u, 'the model name is clipped and the effort and gauge stay');
   const wide = runStatus({ home, stateRoot, cwd: workspace, model: 'grok-model-'.repeat(12), env: { ...ONE, COLUMNS: '200' } });
   assert.ok(stripVTControlCharacters(wide.stdout).trim().length > 80, 'a wider row from Grok COLUMNS keeps more of the model');
 });
@@ -368,13 +368,13 @@ test('status line keeps the compact layout: installed version, effort, window si
     return result.stdout.trimEnd();
   };
   const window = { context_window: { used_percentage: 10, context_window_size: 2000000 } };
-  assert.equal(row({ effort: { level: 'high' }, ...window }), '[🔥LIT v9.8.7] | Grok 4.5 [high] │ ctx [▍░░] 10%/2m');
-  assert.equal(row({ context_window: { used_percentage: 10, context_window_size: 256000 } }), '[🔥LIT v9.8.7] | Grok 4.5 │ ctx [▍░░] 10%/256k');
+  assert.equal(row({ effort: { level: 'high' }, ...window }), '[🔥LIT v9.8.7] | Grok 4.5 [high] │ ctx ▍░░ 10%/2m');
+  assert.equal(row({ context_window: { used_percentage: 10, context_window_size: 256000 } }), '[🔥LIT v9.8.7] | Grok 4.5 │ ctx ▍░░ 10%/256k');
   assert.equal(row({ context_window: { context_window_size: 256000 } }), '[🔥LIT v9.8.7] | Grok 4.5 │ ctx ?/256k');
   assert.equal(row({ context_window: {} }), '[🔥LIT v9.8.7] | Grok 4.5 │ ctx ?');
-  assert.equal(row({ effort: { level: '\u001b[31mhigh' }, ...window }), '[🔥LIT v9.8.7] | Grok 4.5 │ ctx [▍░░] 10%/2m', 'an odd effort value is not echoed');
+  assert.equal(row({ effort: { level: '\u001b[31mhigh' }, ...window }), '[🔥LIT v9.8.7] | Grok 4.5 │ ctx ▍░░ 10%/2m', 'an odd effort value is not echoed');
   writeFileSync(join(installed, '.litgrok-install-manifest.json'), '{"version":"\u001b[31m1"}\n');
-  assert.equal(row(window), '[🔥LIT] | Grok 4.5 │ ctx [▍░░] 10%/2m', 'an unreadable manifest drops the version');
+  assert.equal(row(window), '[🔥LIT] | Grok 4.5 │ ctx ▍░░ 10%/2m', 'an unreadable manifest drops the version');
 });
 
 test('user opt-in merges status line config and backs up the prior config', async (t) => {
@@ -860,17 +860,17 @@ test('the one-line row gauge draws every percent from 0 to 100 differently, unic
   }
 });
 
-test('at 0 and 100 percent the row gauge is drawn as before, byte for byte', async (t) => {
+test('at 0 and 100 percent the row gauge is drawn byte for byte, with no brackets', async (t) => {
   const { root, home, workspace, stateRoot } = sandbox();
   t.after(() => rmSync(root, { recursive: true, force: true }));
   // Before the per-percent change; colour set explicitly as in ROW_FORMS.
   const BEFORE = {
-    'unicode, truecolor': ['ctx [\u001b[0m\u001b[38;2;68;68;68m░░░\u001b[0m\u001b[38;2;255;99;55m]', 'ctx [\u001b[0m\u001b[38;2;215;95;95m███\u001b[0m\u001b[38;2;255;99;55m]'],
+    'unicode, truecolor': ['ctx \u001b[0m\u001b[38;2;68;68;68m░░░\u001b[0m ', 'ctx \u001b[0m\u001b[38;2;215;95;95m███\u001b[0m '],
     'round, truecolor': [
       'ctx \u001b[0m\u001b[38;2;42;36;64m\u001b[0m\u001b[38;2;255;99;55m\u001b[48;2;42;36;64m   \u001b[0m\u001b[38;2;42;36;64m\u001b[0m ',
       'ctx \u001b[0m\u001b[38;2;215;95;95m\u001b[0m\u001b[38;2;215;95;95m\u001b[48;2;42;36;64m███\u001b[0m\u001b[38;2;215;95;95m\u001b[0m ',
     ],
-    'unicode, 256 colours': ['ctx [\u001b[0m\u001b[38;5;238m░░░\u001b[0m\u001b[38;5;203m]', 'ctx [\u001b[0m\u001b[38;5;167m███\u001b[0m\u001b[38;5;203m]'],
+    'unicode, 256 colours': ['ctx \u001b[0m\u001b[38;5;238m░░░\u001b[0m ', 'ctx \u001b[0m\u001b[38;5;167m███\u001b[0m '],
   };
   for (const [name, { env }] of Object.entries(ROW_FORMS)) {
     for (const [at, percentage] of [0, 100].entries()) {
@@ -895,7 +895,7 @@ test('without colour and in ASCII the row gauge gains partial marks, and the pri
     const rows = await rowsAtEveryPercent({ home, stateRoot, cwd: workspace }, env);
     const bars = rows.map((row, percent) => {
       assert.equal(row.includes('\u001b'), false, `${name}: no escape bytes`);
-      const match = /ctx \[([^\]]*)\] (\d+)%/u.exec(row);
+      const match = /ctx (\S+) (\d+)%/u.exec(row);
       assert.ok(match, `${name} ${percent}%: ${row}`);
       assert.equal(Number(match[2]), percent, `${name}: the printed figure is the exact percent`);
       assert.equal([...match[1]].length, 3, `${name} ${percent}%`);

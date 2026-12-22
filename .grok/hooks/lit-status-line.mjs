@@ -491,7 +491,7 @@ function figuresOf(status, glyphs, handoff, quiet = '') {
   };
 }
 
-// The figures in the family order: model [effort] │ ctx [█▎░] n%/size, then the automatic handoff percent,
+// The figures in the family order: model [effort] │ ctx █▎░ n%/size, then the automatic handoff percent,
 // the session's cost and the Git branch, each left out when Grok did not send it.
 function figureSegments(status, { glyphs, paint, handoff, round = false, bare = false, quiet = '' }) {
   const model = plainText(status?.model?.display_name, plainText(status?.model?.id, 'grok'));
@@ -512,8 +512,8 @@ function figureSegments(status, { glyphs, paint, handoff, round = false, bare = 
     const figure = `${percent}%${size ? `/${size}` : ''}`;
     if (bare) segments.push(segment(`ctx ${figure}`, (text) => paint.fg(text, band)));
     else if (round) segments.push(segment(`ctx ${' '.repeat(5)} ${figure}`, () => `${accent('ctx ')}${gauge(percent, 5, ROLES[band], true)} ${paint.fg(figure, band)}`));
-    else segments.push(segment(`ctx [${bar.filled}${bar.partial}${bar.empty}] ${figure}`, () => (
-      `${accent('ctx [')}${paint.fg(bar.filled, band)}${paint.hue(bar.partial, shadeOf(ROLES[band], bar.shade))}${paint.fg(bar.empty, 'empty')}${accent(']')} ${paint.fg(figure, band)}`)));
+    else segments.push(segment(`ctx ${bar.filled}${bar.partial}${bar.empty} ${figure}`, () => (
+      `${accent('ctx ')}${paint.fg(bar.filled, band)}${paint.hue(bar.partial, shadeOf(ROLES[band], bar.shade))}${paint.fg(bar.empty, 'empty')} ${paint.fg(figure, band)}`)));
   }
   if (handoff.invalid) segments.push(segment('handoff ⚠', accent, { drop: 4 }));
   else if (handoff.active) segments.push(segment(`handoff@${handoff.percent}%`, accent, { drop: 4 }));

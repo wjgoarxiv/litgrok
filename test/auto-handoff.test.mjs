@@ -282,7 +282,7 @@ test('the status line records the context percent only while active, and only wh
   assert.deepEqual(contextFiles(sb), [], 'an unknown percent is never guessed');
 
   const row = statusLine(sb, { percent: 42, threshold: 85 });
-  assert.match(row.stdout, /ctx \[[^\]]+\] 42%/u, 'the row itself is unchanged');
+  assert.match(row.stdout, /ctx [█▎░]{3} 42%/u, 'the row itself is unchanged');
   const files = contextFiles(sb);
   assert.equal(files.length, 1);
   const record = JSON.parse(readFileSync(join(sb.stateRoot, files[0]), 'utf8'));

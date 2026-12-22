@@ -186,7 +186,7 @@ test('the HUD judge needs drawn text, the expected fields and the colour depth t
   const fixture = (name) => readFileSync(join(PRODUCT_ROOT, 'test', 'fixtures', 'qa-host', name), 'utf8');
   const truecolor = '\u001b[38;2;255;99;55m';
   const palette = '\u001b[38;5;203m';
-  const row = '[LIT v9.9.9] | Grok 4.5 [high] │ ctx [█▎░] 42%/2m │ $0.42 │ git main';
+  const row = '[LIT v9.9.9] | Grok 4.5 [high] │ ctx █▎░ 42%/2m │ $0.42 │ git main';
   const judge = (mode, ansi, plain, surface = 'status-row') => judgeCapture({ surface, mode, ansi, plain });
   assert.equal(judge('truecolor', `${truecolor}${row}`, row).verdict, 'PASS');
   assert.match(judge('truecolor', '', '  \n').reason, /drew nothing/);

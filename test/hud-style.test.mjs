@@ -13,7 +13,7 @@ import { updateWorkflowState } from '../.grok/hooks/workflow-stage.mjs';
 
 // The LitFamily status-line style: the bold [🔥LIT v…] mark, a Tokyo Night pill in truecolor; one
 // LitGrok accent (flame orange, 255 99 55) for all ordinary text and separators; `|` after the mark and `│`
-// between segments; bracketed gauges in the order model [effort] │ ctx [..] n%/size; yellow at 70% and red
+// between segments; bracket-free gauges in the order model [effort] │ ctx ... n%/size; yellow at 70% and red
 // at 90%; the pink 🔥 LIT chip, an accent chip for the current stage and dim stages around it.
 
 const HOOKS = join(dirname(dirname(fileURLToPath(import.meta.url))), '.grok', 'hooks');
@@ -83,7 +83,7 @@ test('the mark is the bold [🔥LIT v…] pill on the Tokyo Night stops in truec
   for (const depth of ['256', '16', '0']) assert.doesNotMatch(run(sb, { env: { LITGROK_HUD_COLOR: depth } }).lines[0], /48;2;125;207;255/u, `no pill at depth ${depth}`);
   assert.doesNotMatch(run(sb, { env: { LITGROK_HUD_GLYPHS: 'ascii' } }).plain[0], /🔥/u, 'the ascii glyph set keeps its fire-free mark');
   assert.ok(run(sb, { env: { LITGROK_HUD_GLYPHS: 'ascii' } }).lines[0].startsWith(pill('[LIT v1.1.11]')), 'the ascii glyph set still gets the pill in truecolor');
-  assert.equal(run(sb, { env: LIGHT }).plain[0], ' 🔥LIT v1.1.11  | Grok 4.5 [high] │ ctx [█▎░] 42%/2m │ $1.87 │ git main');
+  assert.equal(run(sb, { env: LIGHT }).plain[0], ' 🔥LIT v1.1.11  | Grok 4.5 [high] │ ctx █▎░ 42%/2m │ $1.87 │ git main');
   // 256 colours draw the same framed row as truecolor with the nearest 256-colour cells, never a plainer stand-in.
   const indexed = run(sb, { env: { LITGROK_HUD_COLOR: '256', LITGROK_HUD_GLYPHS: 'basic' } });
   const full = run(sb, { env: { LITGROK_HUD_COLOR: '24', LITGROK_HUD_GLYPHS: 'basic' } });
@@ -176,11 +176,11 @@ test('one accent carries every ordinary segment and separator, | after the mark 
   assert.equal([...line.matchAll(new RegExp(`\\u001b\\[${ACCENT}m │ \\u001b\\[0m`, 'gu'))].length, 3, '│ separates the segments');
 });
 
-test('the gauge is bracketed, in the accent below 70%, yellow from 70% and red from 90%, never green', (t) => {
+test('the gauge has no brackets and is in the accent below 70%, yellow from 70% and red from 90%, never green', (t) => {
   const sb = sandbox(t, { discipline: null });
   const gauge = (percent, extra) => {
     const line = run(sb, { percent, extra, env: LIGHT }).lines[0];
-    return /ctx \[\u001b\[0m\u001b\[(38;2;[\d;]+)m[█▏▎▍▌▋▊▉]/u.exec(line)?.[1] ?? /ctx \[\u001b\[0m(?:\u001b\[38;2;68;68;68m)/u.exec(line)?.[0];
+    return /ctx \u001b\[0m\u001b\[(38;2;[\d;]+)m[█▏▎▍▌▋▊▉]/u.exec(line)?.[1] ?? /ctx \u001b\[0m(?:\u001b\[38;2;68;68;68m)/u.exec(line)?.[0];
   };
   assert.equal(gauge(42), ACCENT);
   assert.equal(gauge(69), ACCENT);
@@ -204,7 +204,7 @@ test('the card: the mark, the pink 🔥 LIT chip and the discipline in the accen
   assert.match(light.lines[0], new RegExp(`\\u001b\\[1m\\u001b\\[${ACCENT}mlitwork`, 'u'), 'the discipline is the bold accent');
   assert.match(light.lines[0], new RegExp(`^\\u001b\\[${ACCENT}m▎`, 'u'), 'on a light background the card edge is the accent');
   assert.equal((light.plain[0].match(/LIT/gu) ?? []).length, 1, 'the bracket mark is the only badge on the title row');
-  assert.equal(light.plain.at(-1), '▎ Grok 4.5 [high] │ ctx [█▎░] 42%/2m │ $1.87 │ git main', 'the figures keep the family order');
+  assert.equal(light.plain.at(-1), '▎ Grok 4.5 [high] │ ctx █▎░ 42%/2m │ $1.87 │ git main', 'the figures keep the family order');
 });
 
 test('the stage map uses LitGrok\'s own stages as the family card draws them', (t) => {
@@ -246,7 +246,7 @@ test('teammates never read blocked: a live subagent is a corner count, never a l
 test('the one-line row keeps the family order and lights the ignition mark after the gauge', (t) => {
   const sb = sandbox(t);
   const { lines, plain } = run(sb, { env: { LITGROK_HUD_LINES: '1', ...LIGHT } });
-  assert.equal(plain[0], ' 🔥LIT v1.1.11  | Grok 4.5 [high] │ ctx [█▎░] 42%/2m │  🔥 LIT  IGNITED · litwork 🔥 │ $1.87 │ git main');
+  assert.equal(plain[0], ' 🔥LIT v1.1.11  | Grok 4.5 [high] │ ctx █▎░ 42%/2m │  🔥 LIT  IGNITED · litwork 🔥 │ $1.87 │ git main');
   assert.match(lines[0], new RegExp(`\\u001b\\[48;2;255;45;149m\\u001b\\[38;2;11;15;20m\\u001b\\[1m 🔥 LIT \\u001b\\[0m\\u001b\\[1m\\u001b\\[${ACCENT}m IGNITED · litwork 🔥`, 'u'));
-  assert.equal(run(sb, { env: { LITGROK_HUD_LINES: '1', LITGROK_HUD_COLOR: '0' } }).plain[0], '[🔥LIT v1.1.11] | Grok 4.5 [high] │ ctx [█▎░] 42%/2m │ 🔥 LIT IGNITED · litwork 🔥 │ $1.87 │ git main');
+  assert.equal(run(sb, { env: { LITGROK_HUD_LINES: '1', LITGROK_HUD_COLOR: '0' } }).plain[0], '[🔥LIT v1.1.11] | Grok 4.5 [high] │ ctx █▎░ 42%/2m │ 🔥 LIT IGNITED · litwork 🔥 │ $1.87 │ git main');
 });

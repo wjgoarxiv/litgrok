@@ -107,8 +107,8 @@ function runStatus(sb, { env = {}, turnAgoMs, sessionId = SESSION, promptId, per
 }
 
 const PLAIN = { LITGROK_HUD_COLOR: '0' };
-const LINE_ONE = '[🔥LIT] | Grok 4.5 [high] │ ctx [█▎░] 42%/2m │ 🔥 LIT IGNITED · litwork 🔥';
-const FIGURES = 'Grok 4.5 [high] │ ctx [█▎░] 42%/2m';
+const LINE_ONE = '[🔥LIT] | Grok 4.5 [high] │ ctx █▎░ 42%/2m │ 🔥 LIT IGNITED · litwork 🔥';
+const FIGURES = 'Grok 4.5 [high] │ ctx █▎░ 42%/2m';
 
 function cells(text) {
   return [...text].reduce((total, character) => total + (/[ᄀ-ᅟ가-힣\u{1f300}-\u{1faff}]/u.test(character) ? 2 : 1), 0);
@@ -122,7 +122,7 @@ test('one-line mode keeps the family row within the 1024-character cut for the l
   for (const columns of ['120', '400']) {
     const { lines, plain } = runStatus(sb, { env: { COLUMNS: columns, LITGROK_HUD_LINES: '1', ...LIGHT } });
     assert.equal(lines.length, 1);
-    assert.equal(plain[0], ' 🔥LIT  | Grok 4.5 [high] │ ctx [█▎░] 42%/2m │  🔥 LIT  IGNITED · lit-scientific-visualization 🔥');
+    assert.equal(plain[0], ' 🔥LIT  | Grok 4.5 [high] │ ctx █▎░ 42%/2m │  🔥 LIT  IGNITED · lit-scientific-visualization 🔥');
     const card = runStatus(sb, { env: { COLUMNS: columns, ...LIGHT } });
     assert.match(card.plain[0], /^▎ {2}🔥LIT {2}\| · lit-scientific-visualization +idle$/u, 'the card title carries the whole skill name, after one badge');
   }
@@ -233,7 +233,7 @@ test('amber warnings: a plan-gate block this turn and a context nearing the auto
   const handoff = { ...PLAIN, LITGROK_AUTO_HANDOFF: '1', LITGROK_AUTO_HANDOFF_PERCENT: '80' };
   const near = runStatus(sb, { env: handoff, turnAgoMs: 100_000, promptId: 'p1', percent: 76 });
   assert.match(title(near), /⚠ ctx 76%→80%/u);
-  assert.deepEqual(near.plain.slice(1), ['└ ⚠ ctx 76% → handoff at 80%', 'Grok 4.5 [high] │ ctx [██▎] 76%/2m │ handoff@80%']);
+  assert.deepEqual(near.plain.slice(1), ['└ ⚠ ctx 76% → handoff at 80%', 'Grok 4.5 [high] │ ctx ██▎ 76%/2m │ handoff@80%']);
   assert.equal(runStatus(sb, { env: handoff, turnAgoMs: 100_000, promptId: 'p1', percent: 85 }).plain[1], '└ ⚠ ctx 85% ≥ handoff at 80%');
   assert.doesNotMatch(runStatus(sb, { env: handoff, turnAgoMs: 100_000, promptId: 'p1', percent: 50 }).plain.join('\n'), /⚠/u, 'far below the percent there is no warning');
   assert.doesNotMatch(runStatus(sb, { env: PLAIN, turnAgoMs: 100_000, promptId: 'p1', percent: 85 }).plain.join('\n'), /⚠/u, 'no warning while automatic handoff is off');
@@ -303,13 +303,13 @@ test('colour: truecolor by default, 256 and 16 colour fallbacks, and none for NO
 
 test('the card\'s context gauge keeps the family bands: the accent, yellow at 70% and red at 90%', (t) => {
   const sb = sandbox(t);
-  const tone = (percent) => /ctx \[\u001b\[0m\u001b\[38;2;(\d+;\d+;\d+)m/u.exec(runStatus(sb, { percent, env: LIGHT }).lines.at(-1))[1];
+  const tone = (percent) => /ctx \u001b\[0m\u001b\[38;2;(\d+;\d+;\d+)m/u.exec(runStatus(sb, { percent, env: LIGHT }).lines.at(-1))[1];
   assert.equal(tone(42), '255;99;55');
   assert.equal(tone(71), '215;175;0');
   assert.equal(tone(90), '215;95;95');
   // With automatic handoff on at N the gauge turns yellow from N-10 and red from N, beside its words.
   const ON40 = { LITGROK_AUTO_HANDOFF: '1', LITGROK_AUTO_HANDOFF_PERCENT: '40', ...LIGHT };
-  const onTone = (percent, env = ON40) => /ctx \[\u001b\[0m\u001b\[38;2;(\d+;\d+;\d+)m/u.exec(runStatus(sb, { percent, env }).lines.at(-1))[1];
+  const onTone = (percent, env = ON40) => /ctx \u001b\[0m\u001b\[38;2;(\d+;\d+;\d+)m/u.exec(runStatus(sb, { percent, env }).lines.at(-1))[1];
   assert.deepEqual([35, 45].map((percent) => onTone(percent)), ['215;175;0', '215;95;95']);
   assert.match(runStatus(sb, { percent: 29, env: ON40 }).lines.at(-1), /\u001b\[38;2;255;99;55m29%/u, 'under N-10 the accent stays');
   assert.deepEqual([35, 45].map((percent) => onTone(percent, LIGHT)), ['255;99;55', '255;99;55'], 'off: no visual change');
@@ -332,7 +332,7 @@ test('the figures line shows cost, branch and worktree when Grok sends them, and
   assert.equal(runStatus(sb, { env: { ...PLAIN, COLUMNS: '50' }, extra }).plain.at(-1), `${FIGURES} │ $1.87`, 'the branch goes before the cost');
   assert.equal(runStatus(sb, { env: { ...PLAIN, COLUMNS: '40' }, extra }).plain.at(-1), FIGURES);
   const idle = sandbox(t, null);
-  assert.equal(runStatus(idle, { env: PLAIN, extra }).plain[0], '[🔥LIT] | Grok 4.5 [high] │ ctx [█▎░] 42%/2m │ $1.87 │ git feat/lit-humanizer · humanizer', 'the one-line row carries them too');
+  assert.equal(runStatus(idle, { env: PLAIN, extra }).plain[0], '[🔥LIT] | Grok 4.5 [high] │ ctx █▎░ 42%/2m │ $1.87 │ git feat/lit-humanizer · humanizer', 'the one-line row carries them too');
 });
 
 test('Nerd glyphs are opt-in and need colour for the rounded caps; ascii glyphs print nothing outside ASCII', (t) => {
@@ -353,7 +353,7 @@ test('Nerd glyphs are opt-in and need colour for the rounded caps; ascii glyphs 
     const ascii = runStatus(sb, { env, turnAgoMs: 100_000, promptId: 'p1', extra: { workspace: { current_dir: sb.workspace, branch: 'main' } } });
     assert.match(ascii.plain.join('\n'), /^[\x20-\x7e\n]+$/u, `${JSON.stringify(env)}: ASCII only`);
   }
-  assert.equal(runStatus(sb, { env: { ...PLAIN, LITGROK_HUD_GLYPHS: 'ascii', LITGROK_HUD_LINES: '1' } }).plain[0], '[LIT] | Grok 4.5 [high] | ctx [#.-] 42%/2m | LIT IGNITED - litwork');
+  assert.equal(runStatus(sb, { env: { ...PLAIN, LITGROK_HUD_GLYPHS: 'ascii', LITGROK_HUD_LINES: '1' } }).plain[0], '[LIT] | Grok 4.5 [high] | ctx #.- 42%/2m | LIT IGNITED - litwork');
 });
 
 test('a wide-character model name is measured in cells', (t) => {
@@ -361,12 +361,12 @@ test('a wide-character model name is measured in cells', (t) => {
   const model = { model: { display_name: '그록 모델 '.repeat(8) } };
   const result = runStatus(sb, { env: { ...PLAIN, COLUMNS: '60' }, extra: model });
   for (const line of result.plain) assert.ok(cells(line) <= 59, `"${line}" is ${cells(line)} cells`);
-  assert.match(result.plain.at(-1), /… \[high\] │ ctx \[█▎░\] 42%\/2m$/u);
+  assert.match(result.plain.at(-1), /… \[high\] │ ctx █▎░ 42%\/2m$/u);
   const row = runStatus(sb, { env: { ...PLAIN, COLUMNS: '70', LITGROK_HUD_LINES: '1' }, extra: model });
   assert.ok(cells(row.plain[0]) <= 69, `"${row.plain[0]}" is ${cells(row.plain[0])} cells`);
-  assert.match(row.plain[0], /^\[🔥LIT\] \| [^│]*… \[high\] │ ctx \[█▎░\] 42%\/2m │ 🔥 LIT IGNITED · litwork 🔥$/u, 'the model is clipped before the discipline');
+  assert.match(row.plain[0], /^\[🔥LIT\] \| [^│]*… \[high\] │ ctx █▎░ 42%\/2m │ 🔥 LIT IGNITED · litwork 🔥$/u, 'the model is clipped before the discipline');
   const narrow = runStatus(sb, { env: { ...PLAIN, COLUMNS: '56', LITGROK_HUD_LINES: '1' }, extra: model });
-  assert.match(narrow.plain[0], /^\[🔥LIT\] \| ctx \[█▎░\] 42%\/2m │ 🔥 LIT IGNITED · /u, 'narrower still the gauge and the mark outlast the model, and | follows the mark');
+  assert.match(narrow.plain[0], /^\[🔥LIT\] \| ctx █▎░ 42%\/2m │ 🔥 LIT IGNITED · /u, 'narrower still the gauge and the mark outlast the model, and | follows the mark');
 });
 
 test('the prompt id Grok sends picks the turn the card counts', (t) => {
@@ -400,7 +400,7 @@ test('malformed or hostile stdin still prints a safe row, quickly', (t) => {
     assert.match(out, /^\[🔥LIT\] \| grok │ ctx \?\n$/u, `${input.slice(0, 40)}: the minimal row`);
   }
   const card = raw(JSON.stringify({ cwd: sb.workspace, session_id: SESSION, model: { display_name: 'Grok 4.5' }, context_window: { used_percentage: 1e9, context_window_size: -5 }, workspace: { current_dir: 7 } }));
-  assert.match(card.out, /ctx \[███\] 100%\n$/u, 'an impossible percent is clamped and a negative window is left out');
+  assert.match(card.out, /ctx ███ 100%\n$/u, 'an impossible percent is clamped and a negative window is left out');
   // A node start dominates; the rendering itself must stay small next to it.
   const times = Array.from({ length: 5 }, () => raw(JSON.stringify({ cwd: sb.workspace, session_id: SESSION, model: { display_name: 'Grok 4.5' } })).ms).sort((a, b) => a - b);
   assert.ok(times[2] < 500, `median run ${times[2]} ms`);
