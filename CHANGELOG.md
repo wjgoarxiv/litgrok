@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.12 — 2026-12-22
 
 - An abandoned start-work lock is taken over by one waiting process only, so two sessions no longer write the run record at the same time.
 - A step you approve with `lit approve` or `lit approve x` runs once at most: it leaves the list before it runs, and nothing runs when the run record cannot be saved. An answer that could not be saved says so.
