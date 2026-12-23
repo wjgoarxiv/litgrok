@@ -87,12 +87,13 @@ test('install output names the extension shelf and one command, no command list,
   assert.ok(result.stdout.indexOf('╭─ INSTALL RECEIPT') < result.stdout.indexOf('╭─ LITFAMILY EXTENSIONS'), 'the card follows the receipt');
   assert.match(block, /LitGrok's core is complete and works on its own\./u);
   assert.match(block, /LitFamily extensions/u);
-  assert.match(block, /decks, documents, spreadsheets, figures, design and video covers/u);
+  assert.match(block, /17 skills that make files \(decks, documents, spreadsheets, figures, design, video covers and 3D scenes\)/u);
+  assert.match(block, /3D scenes skills 3d-director, 3d-build, 3d-lookdev, 3d-assets, 3d-web, 3d-review and 3d-plant/u);
   assert.ok(block.includes(SHELF), 'names the shelf');
   assert.ok(block.includes('Add them any time: litgrok extensions install --all'), 'one line, no command list');
   assert.ok(!block.includes(CLONE_LINE) && !block.includes(PLUGIN_LINE), 'the manual lines stay in the notes and docs, not first in the card');
   assert.doesNotMatch(block, /same-name cop/u, 'a clean home has no finding line');
-  for (const id of ['lit-pptx', 'lit-docx', 'lit-xlsx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion']) {
+  for (const id of ['lit-pptx', 'lit-docx', 'lit-xlsx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion', '3d-director', '3d-build', '3d-lookdev', '3d-assets', '3d-web', '3d-review', '3d-plant']) {
     assert.ok(block.includes(id), `names ${id}`);
   }
   const lines = block.split('\n');

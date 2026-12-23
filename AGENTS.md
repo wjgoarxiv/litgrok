@@ -134,6 +134,10 @@ install|update|remove` asking `[y/N]` in a terminal without `--yes`, and the one
 `litgrok install` (a No is kept in `~/.grok/litgrok-extensions-offer.json`; LitGrok's own `--yes` is no consent). Never
 delete or move a same-name skill of the user's, and never add `--allow-shadow` without asking. The manual lines stay in the
 notes and docs as the fallback.
+The seven 3D scenes skills (`3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant`) have no
+same-name note, route word or suggestion rule here, and none may be added. They come through the same offer, through
+`litgrok extensions install --family 3dscenes`, and through one pack question in `litgrok install --agent` (default No; the
+agent runs `extensions install --all --yes` only after an explicit yes, and the product's own `--yes` is no consent).
 
 ## State and cleanup
 

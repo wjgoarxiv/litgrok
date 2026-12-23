@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { EXTENSION_IDS, EXTENSIONS_USAGE } from '../bin/extensions.mjs';
+import { EXTENSION_IDS, EXTENSIONS_USAGE, THREE_D_IDS } from '../bin/extensions.mjs';
 import { ruleWithDetails } from './support/rule-text.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -77,7 +77,8 @@ test('the lit +alias escape hatch names real skills only', () => {
     ids.add(id);
     assert.ok(existsSync(join(root, '.grok', 'skills', id, 'SKILL.md')), `${pair}: ${id} is a shipped skill`);
   }
-  for (const id of EXTENSION_IDS) assert.ok(ids.has(id), `${id} has an alias`);
+  // The seven 3D scenes skills have no same-name note and no alias: the shelf offer is the only way to them.
+  for (const id of EXTENSION_IDS) assert.equal(ids.has(id), !THREE_D_IDS.includes(id), `${id} ${THREE_D_IDS.includes(id) ? 'has no alias' : 'has an alias'}`);
   assert.ok(ids.has('ultra-brainstorm') && ids.has('lit-crucible'));
 });
 

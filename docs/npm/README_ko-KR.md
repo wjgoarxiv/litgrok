@@ -106,7 +106,7 @@ npm exec --yes --package "$LITGROK_PACK" -- litgrok install
 
 세션이 불러온 전체 목록은 `/skills`에서 보입니다. [GitHub의 스킬 갤러리](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills_ko-KR.md)에서는 43개 스킬을 결과 그림과 함께 볼 수 있습니다.
 
-코드 밖의 일도 있습니다. 발표자료(`lit-pptx`), Word 문서(`lit-docx`), Excel 통합 문서(`lit-xlsx`), 웹 페이지(`/frontend-ui-ux`), README(`/readme-studio`), 설비 도면(`lit-schematic`), 다이어그램, 데이터 그래프, 짧은 영상은 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) 선반의 확장 스킬 열 개가 만듭니다. 이런 것을 부탁하면 Grok이 설치할지 한 번 묻고, 예라고 답하면 직접 설치한 뒤 하던 일을 이어 갑니다. 코어에 든 스킬로는 딱딱한 한국어나 영어 문장을 다시 쓰는 `lit-humanizer`, 공개된 기법을 글은 베끼지 않고 내 스킬로 옮겨 오는 `lit-hijack`, 비용을 먼저 보여 준 뒤 값싼 아이디어 에이전트 백 개 이상을 워크플로 하나로 돌리는 `ultra-brainstorm`, 이 세션을 팀의 지휘자로 만드는 `lit team <목표>`가 있습니다.
+코드 밖의 일도 있습니다. 발표자료(`lit-pptx`), Word 문서(`lit-docx`), Excel 통합 문서(`lit-xlsx`), 웹 페이지(`/frontend-ui-ux`), README(`/readme-studio`), 설비 도면(`lit-schematic`), 다이어그램, 데이터 그래프, 짧은 영상, 3D 장면(`3d-director` 외 여섯 개, 렌더링에는 Blender가 필요하고 설치하지는 않습니다)은 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) 선반의 확장 스킬 열일곱 개가 만듭니다. 이런 것을 부탁하면 Grok이 설치할지 한 번 묻고, 예라고 답하면 직접 설치한 뒤 하던 일을 이어 갑니다. 3D 장면 스킬은 `litgrok install`이 끝날 때 권합니다. 코어에 든 스킬로는 딱딱한 한국어나 영어 문장을 다시 쓰는 `lit-humanizer`, 공개된 기법을 글은 베끼지 않고 내 스킬로 옮겨 오는 `lit-hijack`, 비용을 먼저 보여 준 뒤 값싼 아이디어 에이전트 백 개 이상을 워크플로 하나로 돌리는 `ultra-brainstorm`, 이 세션을 팀의 지휘자로 만드는 `lit team <목표>`가 있습니다.
 
 ## 설치하면 달라지는 것
 

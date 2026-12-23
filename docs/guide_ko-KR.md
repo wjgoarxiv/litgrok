@@ -702,9 +702,11 @@ LitGrok은 대부분 명령 없이 씁니다. `lit`을 치고 일하면 됩니�
 ## 확장 스킬
 
 LitGrok의 코어는 그 자체로 완성되어 있고 혼자서도 동작합니다. 계획, 구현, 리뷰, 조사, 핸드오프 같은 lit 흐름에는 다른
-것이 필요하지 않습니다. 덱, 문서, 스프레드시트, 그림, 디자인, 영상 커버처럼 완성된 파일을 만드는 스킬 열 개는 이제 LitFamily 확장
-선반인 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 LitFamily 확장으로 있습니다. 쓰는 것만 골라
-LitGrok 옆에 설치하면 LitFamily를 온전히 다 쓸 수 있고, 나머지는 설치하지 않아도 됩니다.
+것이 필요하지 않습니다. 덱, 문서, 스프레드시트, 그림, 디자인, 영상 커버, 3D 장면처럼 완성된 파일을 만드는 스킬 열일곱 개는 LitFamily 확장
+선반인 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 LitFamily 확장으로 있습니다. 그중 열 개는 LitGrok에서 옮겨 갔고
+여기에 안내가 남아 있습니다. 3D 장면 스킬 일곱 개(`3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant`)는
+LitGrok에 있던 적이 없어서 안내가 없습니다. 쓰는 것만 골라 LitGrok 옆에 설치하면 LitFamily를 온전히 다 쓸 수 있고, 나머지는 설치하지 않아도 됩니다.
+3D 장면의 렌더링에는 Blender가 필요하고, 확장은 Blender를 설치하지 않습니다.
 
 `litgrok install`은 지금도 스킬 폴더 43개를 복사합니다. 33개는 코어 스킬이고, 열 개는 확장의 예전 이름으로 남겨 둔 짧은
 안내입니다. 슬래시 이름이나 `lit`으로 시작하는 요청, 그 스킬을 미리 불러오는 에이전트가 확장을 찾으면 이 안내가 받아서
@@ -742,20 +744,22 @@ wjgoarxiv-skills clone>"`으로 그 클론을 씁니다. 그다음 아래 손 �
 
 | 동사 | 하는 일 |
 | --- | --- |
-| `litgrok extensions list` | 확장 열 개와 설치 여부, 어느 폴더에서 언제 설치했는지를 보여 줍니다. |
+| `litgrok extensions list` | 확장 열일곱 개와 설치 여부, 어느 폴더에서 언제 설치했는지를 보여 줍니다. |
 | `litgrok extensions check` | 중복, 같은 이름으로 겹치는 스킬, 소스 폴더가 사라진 사본, 백업과 그 크기를 고치는 줄과 함께 알려 주고, 손볼 것이 있는 동안에는 1로 끝납니다. |
 | `litgrok extensions update` | 선반을 받아 온 뒤 선반과 달라진 확장만 다시 설치합니다. |
 | `litgrok extensions remove lit-pptx` | 선반 폴더에서 온 사본을 백업하고 지우며, 다른 곳에서 온 같은 이름의 플러그인은 거절합니다. |
 | `litgrok extensions prune-backups --older-than 30` | 백업과 크기를 보여 주고 `--yes`가 있을 때만 지웁니다. |
 
-여러 개를 한 번에 고르려면 `--family decks|documents|sheets|figures|design|video-covers`나 `--all`을 씁니다. `litgrok doctor`는
+여러 개를 한 번에 고르려면 `--family decks|documents|sheets|figures|design|video-covers|3dscenes`나 `--all`을 씁니다. `litgrok doctor`는
 확인 결과를 한 줄로 요약해 줍니다.
 
 터미널에서 `litgrok install`과 `litgrok update`가 끝나면 아직 없는 확장 전체를 `[y/N]` 하나로 권합니다. 같은 이름의 내 스킬은
-건드리지 않고 이름만 알려 줍니다. Enter는 아니오이고, 아니오는 `~/.grok/litgrok-extensions-offer.json`에 기억해 다음
+건드리지 않고 이름만 알려 줍니다. 처음 열 개를 이미 가진 사람에게는 빠진 3D 장면 스킬 일곱 개만 권합니다. Enter는 아니오이고, 아니오는 `~/.grok/litgrok-extensions-offer.json`에 기억해 다음
 업데이트에서 다시 묻지 않습니다. LitGrok 자체의 `--yes`는 확장 설치에 대한 동의가 아닙니다. 터미널이 없으면 한 줄만
-출력하고 묻지 않습니다. Grok Build 세션에서 없는 확장을 요청하면 같은 질문을 한 번 하고, 예라고 하면
-`litgrok extensions install <skill> --yes`를 대신 실행합니다.
+출력하고 묻지 않습니다. Grok Build 세션에서 안내가 있는 확장을 요청하면 같은 질문을 한 번 하고, 예라고 하면
+`litgrok extensions install <skill> --yes`를 대신 실행합니다. 코딩 에이전트가 LitGrok을 대신 설치할 때(`litgrok install --agent`)는
+묶음 전체를 기본값 아니요인 질문 하나로 묻고, 사용자가 분명히 예라고 한 뒤에만 `litgrok extensions install --all --yes`를 실행합니다.
+LitGrok이 `~/.cache/litgrok/extensions-src`에 둔 선반 사본이 3D 에디션보다 오래됐으면 `--yes`가 먼저 받아 옵니다.
 
 영상과 README 커버는 확장 가운데 두 가지가 만듭니다. `lit-typographic-motion`(연출안을 먼저 쓰고 QA 검사를 거친 짧은
 영상, 또는 소리 없는 README 커버 루프)과 `readme-studio`입니다. 둘 다 자기 엔진을
@@ -819,7 +823,7 @@ grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-
 </details>
 
 <details>
-<summary>확장 열 개의 설치 한 줄</summary>
+<summary>확장 열일곱 개의 설치 한 줄</summary>
 
 | 스킬 | wjgoarxiv-skills 안의 폴더 | 설치 한 줄 |
 | --- | --- | --- |
@@ -833,6 +837,13 @@ grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-
 | `lit-docx` | `variants/litgrok/lit-docx/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-docx" --trust` |
 | `lit-pptx` | `variants/litgrok/lit-pptx/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-pptx" --trust` |
 | `lit-xlsx` | `variants/litgrok/lit-xlsx/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-xlsx" --trust` |
+| `3d-director` | `variants/litgrok/3d-director/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-director" --trust` |
+| `3d-build` | `variants/litgrok/3d-build/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-build" --trust` |
+| `3d-lookdev` | `variants/litgrok/3d-lookdev/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-lookdev" --trust` |
+| `3d-assets` | `variants/litgrok/3d-assets/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-assets" --trust` |
+| `3d-web` | `variants/litgrok/3d-web/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-web" --trust` |
+| `3d-review` | `variants/litgrok/3d-review/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-review" --trust` |
+| `3d-plant` | `variants/litgrok/3d-plant/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-plant" --trust` |
 
 </details>
 

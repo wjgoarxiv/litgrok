@@ -713,10 +713,12 @@ session, and `lit check-back` reports where it stands. `lit-handoff auto on 60` 
 ## Extensions
 
 LitGrok's core is complete and works on its own: planning, building, review, research, handoff and the rest of the lit
-workflow need nothing else. Ten skills that make finished files, such as decks, documents, spreadsheets, figures, design work and
-video covers, are now LitFamily extensions on the LitFamily extension shelf,
-[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use beside LitGrok for
-the full LitFamily experience, and leave out the rest.
+workflow need nothing else. Seventeen skills that make finished files, such as decks, documents, spreadsheets, figures, design work,
+video covers and 3D scenes, are LitFamily extensions on the LitFamily extension shelf,
+[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills). Ten of them moved out of LitGrok and keep a note here; the
+seven 3D scenes skills (`3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant`) were never in
+LitGrok and have no note. Install the ones you use beside LitGrok for the full LitFamily experience, and leave out the rest.
+Rendering a 3D scene needs Blender, which the extensions do not install.
 
 `litgrok install` still copies 43 skill folders: the 33 core skills and a short note under each extension's old name.
 A request for one, by its slash name, a bare `lit` prompt or an agent that preloads it, still reaches that note, which
@@ -754,20 +756,23 @@ the extension is installed, because Grok Build then trusts the extension's code.
 
 | Verb | What it does |
 | --- | --- |
-| `litgrok extensions list` | Shows the ten extensions and what is installed, from which folder and when. |
+| `litgrok extensions list` | Shows the seventeen extensions and what is installed, from which folder and when. |
 | `litgrok extensions check` | Reports duplicates, competing same-name skills, copies whose source folder is gone and the backups with their size, with the line that fixes each; exits 1 while something needs action. |
 | `litgrok extensions update` | Pulls the shelf and reinstalls only the extensions that differ from it. |
 | `litgrok extensions remove lit-pptx` | Backs up and uninstalls a copy that came from a shelf folder, and refuses a plugin of that name from anywhere else. |
 | `litgrok extensions prune-backups --older-than 30` | Lists the backups with their size and deletes them only with `--yes`. |
 
-Pick several at once with `--family decks|documents|sheets|figures|design|video-covers` or `--all`. `litgrok doctor` prints a
+Pick several at once with `--family decks|documents|sheets|figures|design|video-covers|3dscenes` or `--all`. `litgrok doctor` prints a
 one-line summary of the check.
 
 At the end of `litgrok install` and `litgrok update` in a terminal, one `[y/N]` offers every extension you do not have
-yet (a same-name skill of yours is left alone and named). Enter is No, and a No is remembered in
+yet (a same-name skill of yours is left alone and named; someone who has the first ten is offered only the missing seven 3D scenes skills). Enter is No, and a No is remembered in
 `~/.grok/litgrok-extensions-offer.json`, so the next update does not ask. LitGrok's own `--yes` is not consent to the
 pack; a run without a terminal prints one line and asks nothing. Inside a Grok Build session, a request for a
-missing extension gets the same question once, and a yes runs `litgrok extensions install <skill> --yes` for you.
+missing extension that has a note gets the same question once, and a yes runs `litgrok extensions install <skill> --yes` for you.
+A coding agent that installs LitGrok for you (`litgrok install --agent`) asks about the whole pack as one question with the default No, and runs
+`litgrok extensions install --all --yes` only after your explicit yes. If the shelf copy LitGrok keeps in `~/.cache/litgrok/extensions-src` is older than
+the 3D editions, `--yes` pulls it first.
 
 Films and README covers come from two of the extensions: `lit-typographic-motion` (a treatment first, then a short film
 checked by a QA gate, or a silent README cover loop) and `readme-studio`. Each one sets up its
@@ -832,7 +837,7 @@ clone keeps the source. `litgrok install` and its updates never touch Grok Build
 </details>
 
 <details>
-<summary>The install line for each of the ten extensions</summary>
+<summary>The install line for each of the seventeen extensions</summary>
 
 | Skill | Folder in wjgoarxiv-skills | Install line |
 | --- | --- | --- |
@@ -846,6 +851,13 @@ clone keeps the source. `litgrok install` and its updates never touch Grok Build
 | `lit-docx` | `variants/litgrok/lit-docx/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-docx" --trust` |
 | `lit-pptx` | `variants/litgrok/lit-pptx/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-pptx" --trust` |
 | `lit-xlsx` | `variants/litgrok/lit-xlsx/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/lit-xlsx" --trust` |
+| `3d-director` | `variants/litgrok/3d-director/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-director" --trust` |
+| `3d-build` | `variants/litgrok/3d-build/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-build" --trust` |
+| `3d-lookdev` | `variants/litgrok/3d-lookdev/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-lookdev" --trust` |
+| `3d-assets` | `variants/litgrok/3d-assets/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-assets" --trust` |
+| `3d-web` | `variants/litgrok/3d-web/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-web" --trust` |
+| `3d-review` | `variants/litgrok/3d-review/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-review" --trust` |
+| `3d-plant` | `variants/litgrok/3d-plant/` | `grok plugin install "<path to your wjgoarxiv-skills clone>/variants/litgrok/3d-plant" --trust` |
 
 </details>
 

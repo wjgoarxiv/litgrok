@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { run } from '../bin/litgrok.mjs';
-import { IDS, answering, plugins, sandbox, terminal } from './support/extension-fakes.mjs';
+import { IDS, OLD_IDS, THREE_D, answering, plugins, sandbox, terminal } from './support/extension-fakes.mjs';
 
 // One y/N answer is enough: in a terminal `litgrok extensions install|update|remove` shows its plan and asks
 // `Install now? [y/N]` (Update now, Remove now); the end of `litgrok install` offers the whole pack with one question,
@@ -160,9 +160,11 @@ test('litgrok install in a terminal offers the pack with one question and instal
   assert.match(shown, /--trust/u, 'the offer says it installs with --trust');
   assert.match(shown, /same-name skill of yours is never changed or deleted/u);
   assert.match(shown, /trusts their code/u);
+  assert.match(shown, /Install the 17 LitFamily extensions now/u);
+  assert.match(shown, /3D scenes skills render with Blender, which this does not install/u);
   assert.match(shown, /\[y\/N\]/u);
   assert.doesNotMatch(shown, /By hand|git clone/u, 'the command list is no longer the first thing the user sees');
-  assert.deepEqual(plugins(context).map(({ name }) => name).sort(), [...IDS].sort(), 'one answer installed all ten');
+  assert.deepEqual(plugins(context).map(({ name }) => name).sort(), [...IDS].sort(), 'one answer installed all seventeen');
   assert.equal(existsSync(OFFER_FILE(context)), false, 'a yes records nothing');
 });
 
@@ -242,4 +244,44 @@ test('nothing is offered once every extension is installed', async (t) => {
   const code = await productInstall(context, ['--project', '--auto-handoff', 'off'], next)();
   assert.equal(code, 0);
   assert.doesNotMatch(next.text(), /\[y\/N\]/u);
+});
+
+test('a person who has the first ten and never said No is offered only the missing seven', async (t) => {
+  const context = sandbox(t);
+  const first = terminal();
+  await answering(first, ext(context, ['install', ...OLD_IDS], first), 'y\n');
+  assert.deepEqual(plugins(context).map(({ name }) => name).sort(), [...OLD_IDS].sort());
+  const io = terminal();
+  const { result, asked } = await answering(io, productInstall(context, ['--project', '--auto-handoff', 'off'], io), 'y\n');
+  assert.equal(asked, true, io.text());
+  assert.equal(result, 0, io.errors());
+  assert.match(io.text(), /Install 7 of the 17 LitFamily extensions now \(3d-director, 3d-build, 3d-lookdev, 3d-assets, 3d-web, 3d-review, 3d-plant\)\?/u);
+  assert.match(io.text(), /--trust, so Grok Build trusts their code/u);
+  assert.deepEqual(plugins(context).map(({ name }) => name).sort(), [...IDS].sort());
+  assert.equal(existsSync(OFFER_FILE(context)), false);
+});
+
+test('a person who has the first ten and said No before is not asked about the 3D scenes', async (t) => {
+  const context = sandbox(t);
+  const first = terminal();
+  await answering(first, ext(context, ['install', ...OLD_IDS], first), 'y\n');
+  mkdirSync(join(context.home, '.grok'), { recursive: true });
+  writeFileSync(OFFER_FILE(context), `${JSON.stringify({ schema: 'litgrok.extensions-offer/v1', answer: 'no' })}\n`);
+  const io = terminal();
+  const code = await Promise.race([productInstall(context, ['--project', '--auto-handoff', 'off'], io)(), new Promise((resolve) => setTimeout(() => resolve('waited'), 30000))]);
+  assert.equal(code, 0, io.errors());
+  assert.doesNotMatch(io.text(), /\[y\/N\]/u);
+  assert.deepEqual(plugins(context).map(({ name }) => name).sort(), [...OLD_IDS].sort());
+});
+
+test('declining the 3D scenes offer installs none and records the No', async (t) => {
+  const context = sandbox(t);
+  const first = terminal();
+  await answering(first, ext(context, ['install', ...OLD_IDS], first), 'y\n');
+  const io = terminal();
+  const { asked } = await answering(io, productInstall(context, ['--project', '--auto-handoff', 'off'], io), '\n');
+  assert.equal(asked, true, io.text());
+  assert.deepEqual(plugins(context).map(({ name }) => name).sort(), [...OLD_IDS].sort());
+  assert.ok(!plugins(context).some(({ name }) => THREE_D.includes(name)));
+  assert.deepEqual(JSON.parse(readFileSync(OFFER_FILE(context), 'utf8')), { schema: 'litgrok.extensions-offer/v1', answer: 'no' });
 });

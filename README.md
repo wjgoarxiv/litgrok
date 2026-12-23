@@ -65,7 +65,7 @@ install into a preview. `litgrok install --agent` prints the same steps.
 
 ```text
 Install LitGrok, the skill pack for xAI's Grok Build, into this project.
-Use only the official npm package @litfamily/litgrok. Do not clone repositories, run other install scripts or use any other package.
+Use only the official npm package @litfamily/litgrok. Do not clone repositories, run other install scripts or use any other package. The one exception is the extension pack below, only after my yes.
 Check first that Node.js and Grok Build are installed and that this folder is the project's Git root. If it is not a Git repository, ask me before running git init.
 
 1. Preview. It writes nothing:
@@ -79,14 +79,18 @@ Check first that Node.js and Grok Build are installed and that this folder is th
    - Add the short LitGrok ground rules to the LitGrok rule file? Default: yes. --no-ground: no.
    - At what context percent should the automatic handoff run? Default: off, or the choice saved earlier. --auto-handoff: a whole number from 1 to 99, or off, after the flag; 40 is a good start. It is saved for every project with --user, and for this project without it.
    - Which permission mode should this install record? Default: safe. --permission-mode --yolo: safe, balanced or yolo after the first flag, or yolo with the second.
+   - Add the extension pack, 17 skills that make decks, documents, workbooks, figures, web interfaces, covers and films, and 3D scenes (rendering needs Blender, which the pack does not install)? Default: no. Yes: they come from github.com/wjgoarxiv/wjgoarxiv-skills, and each installs with grok plugin install --trust, so Grok Build then trusts its code. No answer, or keeping every default, means no: install nothing and say nothing more about it. The install's own --yes is not a yes to the pack.
    - Icon font: the install with the status row adds SymbolsNerdFontMono-Regular.ttf and its license to ~/Library/Fonts (macOS) or ${XDG_DATA_HOME:-~/.local/share}/fonts (Linux), only when no icon font is here. On Windows it adds no font.
-3. Wait for my yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for me.
+3. Wait for my yes. Use only this package; add no other source, except the extension pack after its own yes (step 4), and do not approve hooks, trust or sign-in for me.
 4. Install:
    env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes
    With the status row it is:
    env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes --user --status-line
    In Windows PowerShell or cmd, with any other flags before the last quote:
    cmd /c "set CI=&& npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes"
+   Only if I said yes to the extension pack, and only after the install above has finished, run this one line, in any shell:
+   npm exec --yes --package @litfamily/litgrok@latest -- litgrok extensions install --all --yes
+   It needs grok on PATH. If it stops and names a same-name skill of mine, show me the lines and stop; do not move that skill or add --allow-shadow.
 5. Update, later: a user install updates itself once a day. By hand, run the same command again, with the flags of the first install.
    env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes
 6. Check. The install says "Status: Ready" or "Status: Already current" and prints one ROUND_ENDS: line. Then run:
@@ -186,9 +190,11 @@ One thing Grok Build does not let a hook do is start `/compact`. A run picks its
 
 ## Extensions
 
-Slides, Word reports, Excel sheets, figures, web pages and short films come from ten extra skills on the
+Slides, Word reports, Excel sheets, figures, web pages, short films and 3D scenes come from seventeen extra skills on the
 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) shelf. You don't have to set anything up. Ask for a deck,
-and Grok asks once whether to install the skill; after your yes it installs it and makes the deck.
+and Grok asks once whether to install the skill; after your yes it installs it and makes the deck. The seven 3D scenes
+skills have no note in LitGrok, so you meet them in the `[y/N]` at the end of `litgrok install` (Enter means no) or with
+`litgrok extensions install --family 3dscenes`. Rendering needs Blender, which they do not install.
 
 <table>
 <tr><td width="25%" valign="top"><img src="./docs/assets/showcase/pid.webp" width="190" alt="A3 P&amp;ID of a hypochlorite dosing skid: tank, duty and standby metering pumps, relief valve, instruments and control loop, title block at the bottom." /><br /><b>lit-schematic</b><br />a P&amp;ID</td><td width="25%" valign="top"><img src="./docs/assets/showcase/deck-night.webp" width="190" alt="Contact sheet of ten dark navy slides with amber accents from a Q3 mobile banking app data review: a KPI title slide, line and bar charts, a retention cohort table, a section divider, metric definitions, an Android and iOS comparison and a Q4 release timeline." /><br /><b>lit-pptx</b><br />a ten-slide deck</td><td width="25%" valign="top"><img src="./docs/assets/showcase/docx-report.webp" width="190" alt="The first three pages of a Korean Word report on the first year of a rooftop solar installation: a bold title block, a key-figure strip, section headings and ruled data tables." /><br /><b>lit-docx</b><br />a Korean Word report</td><td width="25%" valign="top"><img src="./docs/assets/showcase/page.webp" width="190" alt="Landing page built by frontend-ui-ux: hero with install command, how-it-works steps, pricing tiers and FAQ, shown at phone width with no sideways scroll." /><br /><b>frontend-ui-ux</b><br />a landing page</td></tr>
@@ -202,6 +208,7 @@ and Grok asks once whether to install the skill; after your yes it installs it a
 | `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization` | Diagrams, P&IDs and cutaways, plots of your data |
 | `frontend-ui-ux`, `visual-qa` | Web pages, and a visual check of a finished one |
 | `lit-typographic-motion`, `readme-studio` | Short films, README covers |
+| `3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant` | 3D scenes: a plan, the model, materials and light, assets, web scenes, a review, plant layouts |
 
 [Installing by hand, updating and removing them](./docs/guide.md#extensions)
 

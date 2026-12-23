@@ -4,14 +4,14 @@ import { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, r
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { ensureDirectory, writeAtomic } from './ground-rule.mjs';
 
-// `litgrok extensions` manages the ten LitFamily extensions through Grok Build's own plugin store. Each extension
+// `litgrok extensions` manages the seventeen LitFamily extensions through Grok Build's own plugin store. Each extension
 // is a one-skill plugin folder, `variants/litgrok/<id>/`, of the wjgoarxiv-skills shelf. LitGrok writes no receipt
 // of its own: Grok Build's `plugin list --json` and `installed-plugins/registry.json` record the source, the store
 // copy and the install time. On Grok Build 1.0.13 a second install of the same folder stops with
 // `already installed`, `grok plugin update` copies nothing for a local folder, and each `grok plugin uninstall <id>`
 // removes one copy, so install and update go through uninstall plus install, after a backup of each store copy.
 export const SHELF_URL = 'https://github.com/wjgoarxiv/wjgoarxiv-skills';
-export const EXTENSION_IDS = Object.freeze(['lit-pptx', 'lit-docx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion', 'lit-xlsx']);
+export const EXTENSION_IDS = Object.freeze(['lit-pptx', 'lit-docx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion', 'lit-xlsx', '3d-director', '3d-build', '3d-lookdev', '3d-assets', '3d-web', '3d-review', '3d-plant']);
 const FAMILIES = Object.freeze({
   decks: ['lit-pptx'],
   documents: ['lit-docx'],
@@ -19,7 +19,11 @@ const FAMILIES = Object.freeze({
   figures: ['lit-diagram-drawer', 'lit-schematic', 'lit-scientific-visualization'],
   design: ['frontend-ui-ux', 'visual-qa'],
   'video-covers': ['lit-typographic-motion', 'readme-studio'],
+  '3dscenes': ['3d-director', '3d-build', '3d-lookdev', '3d-assets', '3d-web', '3d-review', '3d-plant'],
 });
+// The 3D scenes skills have no same-name note in LitGrok's own skills folder; the other ten do.
+export const THREE_D_IDS = Object.freeze([...FAMILIES['3dscenes']]);
+const hasNote = (id) => !THREE_D_IDS.includes(id);
 // The eight skills folders Grok Build reads, project first. A same-name skill in one of them takes the bare /<id>.
 const SKILL_ROOTS = ['.grok', '.agents', '.claude', '.cursor'];
 const VARIANT = join('variants', 'litgrok');
@@ -260,12 +264,15 @@ function resolveSource(options, context, { refresh }) {
     if (status.isSymbolicLink() || !status.isDirectory() || lstatOrNull(join(cache, '.git')) === null || !usableShelf(cache)) {
       throw new ExtensionsError(`Refusing ${cache}: it is not the clone LitGrok keeps (a link, a file, or a folder without .git and variants/litgrok). Move it out of the way, or pass --from.`);
     }
-    if (refresh === 'pull' && context.write) {
+    // An install asks for folders the cached copy may not have yet (a cache older than the 3D editions): --yes pulls first.
+    const stale = refresh === 'fetch' ? (options.ids ?? []).filter((id) => lstatOrNull(sourceFolder(cache, id)) === null) : [];
+    if ((refresh === 'pull' || stale.length > 0) && context.write) {
       const pulled = tool('git', ['-C', cache, 'pull', '--ff-only'], { ...context, timeout: FETCH_TIMEOUT_MS });
       if (pulled.missing) throw new ExtensionsError(`git was not found on PATH, so the extensions could not be fetched. ${fetchHint(cache)}`);
       if (pulled.status !== 0) throw new ExtensionsError(`could not fetch the extensions: ${(pulled.stderr || pulled.stdout).trim()}\n${fetchHint(cache)}`);
       return { root: cache, kind: 'cache', ready: true, note: `pulled ${cache}` };
     }
+    if (stale.length > 0) return { root: cache, kind: 'cache', ready: false, note: `the cached copy in ${cache} has no ${stale.join(', ')} yet; --yes pulls it first` };
     return { root: cache, kind: 'cache', ready: true, note: refresh === 'pull' ? `compared with the cached copy in ${cache}; --yes pulls it first, so the result may differ` : null };
   }
   if (!refresh) return { root: cache, kind: 'cache', ready: false, note: null };
@@ -480,7 +487,7 @@ function runRemove(options, context) {
     uninstallCopies(id, copies.length, context);
     stdout.write(`${id}: removed; the store copy is saved in ${backup}\n`);
   }
-  if (context.write && plans.some(({ copies }) => copies.length > 0)) stdout.write('LitGrok keeps its note under each name, so /<skill> answers again with the install line.\n');
+  if (context.write && plans.some(({ id, copies }) => copies.length > 0 && hasNote(id))) stdout.write('LitGrok keeps its note under each name, so /<skill> answers again with the install line.\n');
   return 0;
 }
 
@@ -931,7 +938,8 @@ export function extensionPack({ cwd, home }) {
 function packQuestion({ missing, shadowed }) {
   const count = missing.length === EXTENSION_IDS.length ? `the ${missing.length}` : `${missing.length} of the ${EXTENSION_IDS.length}`;
   const left = shadowed.length > 0 ? ` Left alone, because a skill of yours has the same name: ${[...new Set(shadowed.map(({ path }) => path))].join(', ')}.` : '';
-  return `Install ${count} LitFamily extensions now (${missing.join(', ')})? They come from ${SHELF_URL}, and each installs with grok plugin install --trust, so Grok Build trusts their code. A same-name skill of yours is never changed or deleted.${left}`;
+  const blender = missing.some((id) => THREE_D_IDS.includes(id)) ? ' The 3D scenes skills render with Blender, which this does not install.' : '';
+  return `Install ${count} LitFamily extensions now (${missing.join(', ')})? They come from ${SHELF_URL}, and each installs with grok plugin install --trust, so Grok Build trusts their code. A same-name skill of yours is never changed or deleted.${blender}${left}`;
 }
 
 export const PACK_LATER_LINE = 'Skipped. Add them any time with: litgrok extensions install --all';

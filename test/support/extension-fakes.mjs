@@ -5,8 +5,10 @@ import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 
 // Fakes for the yes/no extension tests: the same fake `grok` and `git` as test/extensions-manager.test.mjs, a shelf of
-// ten one-skill plugin folders, and a terminal whose stdin the test types into once a question is on screen.
-export const IDS = ['lit-pptx', 'lit-docx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion', 'lit-xlsx'];
+// seventeen one-skill plugin folders, and a terminal whose stdin the test types into once a question is on screen.
+export const IDS = ['lit-pptx', 'lit-docx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion', 'lit-xlsx', '3d-director', '3d-build', '3d-lookdev', '3d-assets', '3d-web', '3d-review', '3d-plant'];
+export const OLD_IDS = IDS.slice(0, 10);
+export const THREE_D = IDS.slice(10);
 
 const FAKE_GROK = `#!${process.execPath}
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -66,8 +68,8 @@ if (args[0] === 'clone') {
 `;
 
 
-export function writeShelf(root) {
-  for (const id of IDS) {
+export function writeShelf(root, ids = IDS) {
+  for (const id of ids) {
     const folder = join(root, 'variants', 'litgrok', id);
     mkdirSync(join(folder, '.grok-plugin'), { recursive: true });
     writeFileSync(join(folder, '.grok-plugin', 'plugin.json'), `${JSON.stringify({ name: id, version: '0.1.0', skills: ['./'] })}\n`);

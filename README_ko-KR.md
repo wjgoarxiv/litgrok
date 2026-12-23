@@ -63,7 +63,7 @@ LitGrok의 스킬, 에이전트, 프로젝트 규칙, 훅을 그 프로젝트의
 
 ```text
 xAI Grok Build용 스킬 묶음인 LitGrok을 이 프로젝트에 설치해 줘.
-공식 npm 패키지 @litfamily/litgrok만 써. 저장소를 클론하거나, 다른 설치 스크립트를 실행하거나, 다른 패키지를 쓰지 마.
+공식 npm 패키지 @litfamily/litgrok만 써. 저장소를 클론하거나, 다른 설치 스크립트를 실행하거나, 다른 패키지를 쓰지 마. 아래 확장 묶음만 예외이고, 내가 예라고 한 뒤에만 써.
 먼저 Node.js와 Grok Build가 설치되어 있는지, 이 폴더가 프로젝트의 Git 루트인지 확인해. Git 저장소가 아니면 git init을 실행하기 전에 나에게 물어봐.
 
 1. 미리 봐. 아무것도 쓰지 않아.
@@ -77,14 +77,18 @@ xAI Grok Build용 스킬 묶음인 LitGrok을 이 프로젝트에 설치해 줘.
    - LitGrok 규칙 파일에 짧은 기본 규칙(ground rules)을 넣을까? 기본값: 예. --no-ground: 아니요.
    - 컨텍스트가 몇 퍼센트에 차면 자동 핸드오프를 할까? 기본값: 꺼짐 또는 전에 저장한 선택. --auto-handoff: 옵션 뒤에 1에서 99 사이의 정수나 off. 40이 무난한 시작점이야. --user와 함께 쓰면 모든 프로젝트에, 없으면 이 프로젝트에만 적용돼.
    - 이 설치가 기록할 권한 모드는? 기본값: safe. --permission-mode --yolo: 첫 옵션 뒤에는 safe, balanced, yolo 가운데 하나, 두 번째 옵션만 쓰면 yolo.
+   - 확장 묶음을 추가할까? 덱, 문서, 통합 문서, 그림, 웹 화면, 커버, 영상, 3D 장면을 만드는 17개의 스킬이야(렌더링에는 Blender가 필요하고, 묶음은 Blender를 설치하지 않아). 기본값: 아니요. 예: github.com/wjgoarxiv/wjgoarxiv-skills에서 오고, 각각 grok plugin install --trust로 설치되어 Grok Build가 그 코드를 신뢰하게 돼. 대답이 없거나 모두 기본값이면 아니요야. 아무것도 설치하지 말고 더 말하지 마. 설치의 --yes는 묶음에 대한 예가 아니야.
    - 아이콘 글꼴: 상태 행까지 설치하면 이 컴퓨터에 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을 ~/Library/Fonts(macOS)나 ${XDG_DATA_HOME:-~/.local/share}/fonts(Linux)에 추가해. Windows에서는 글꼴을 추가하지 않아.
-3. 내가 예라고 할 때까지 기다려. 이 패키지만 쓰고 다른 소스를 추가하지 마. 훅 승인, 신뢰, 로그인은 나 대신 하지 마.
+3. 내가 예라고 할 때까지 기다려. 이 패키지만 쓰고, 4단계의 확장 묶음만 그 묶음에 예라고 한 뒤에 예외로 두고 다른 소스를 추가하지 마. 훅 승인, 신뢰, 로그인은 나 대신 하지 마.
 4. 설치해.
    env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes
    상태 행까지 원하면 이 명령이야.
    env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes --user --status-line
    Windows PowerShell나 cmd에서는 이 명령을 쓰고, 다른 옵션은 마지막 따옴표 앞에 붙여.
    cmd /c "set CI=&& npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes"
+   확장 묶음에 내가 예라고 했을 때만, 위 설치가 끝난 뒤에, 어느 셸에서든 이 한 줄을 실행해.
+   npm exec --yes --package @litfamily/litgrok@latest -- litgrok extensions install --all --yes
+   grok이 PATH에 있어야 해. 내 같은 이름 스킬을 말하며 멈추면 그 줄을 나에게 보여 주고 멈춰. 그 스킬을 옮기거나 --allow-shadow를 붙이지 마.
 5. 나중에 업데이트할 때: 사용자 설치는 하루에 한 번 스스로 업데이트돼. 직접 하려면 처음 설치한 옵션으로 같은 명령을 다시 실행해.
    env -u CI npm exec --yes --package @litfamily/litgrok@latest -- litgrok install --yes
 6. 확인해. 설치 결과에 "Status: Ready"나 "Status: Already current"가 있고 ROUND_ENDS: 줄이 하나 나와. 그다음 실행해.
@@ -180,9 +184,11 @@ Grok Build에서는 훅이 `/compact`를 시작할 수 없습니다. Grok이 스
 
 ## 확장 스킬
 
-슬라이드, Word 보고서, Excel 시트, 그림, 웹 페이지, 짧은 영상은
-[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) 선반에 있는 스킬 열 개가 만듭니다. 미리 준비할 것은 없습니다.
-발표자료를 부탁하면 Grok이 그 스킬을 설치할지 한 번 묻고, 예라고 답하면 직접 설치한 뒤 발표자료를 만듭니다.
+슬라이드, Word 보고서, Excel 시트, 그림, 웹 페이지, 짧은 영상, 3D 장면은
+[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) 선반에 있는 스킬 열일곱 개가 만듭니다. 미리 준비할 것은 없습니다.
+발표자료를 부탁하면 Grok이 그 스킬을 설치할지 한 번 묻고, 예라고 답하면 직접 설치한 뒤 발표자료를 만듭니다. 3D 장면 스킬 일곱 개는
+LitGrok 안에 안내 파일이 없어서, `litgrok install`이 끝날 때의 `[y/N]`(Enter는 아니오)이나
+`litgrok extensions install --family 3dscenes`로 설치합니다. 렌더링에는 Blender가 필요하고, 이 스킬들은 Blender를 설치하지 않습니다.
 
 <table>
 <tr><td width="25%" valign="top"><img src="./docs/assets/showcase/pid.webp" width="190" alt="차아염소산나트륨 도징 스키드 A3 P&amp;ID: 탱크, 상용·예비 정량 펌프, 안전 밸브, 계기와 제어 루프, 아래쪽 타이틀 블록." /><br /><b>lit-schematic</b><br />P&amp;ID</td><td width="25%" valign="top"><img src="./docs/assets/showcase/deck-night.webp" width="190" alt="모바일 뱅킹 앱 3분기 데이터 리뷰 슬라이드 열 장의 모음. 짙은 남색 바탕에 호박색 강조, KPI 표지, 선과 막대 그래프, 리텐션 코호트 표, 구간 표지, 지표 정의, Android와 iOS 비교, 4분기 출시 일정." /><br /><b>lit-pptx</b><br />슬라이드 열 장</td><td width="25%" valign="top"><img src="./docs/assets/showcase/docx-report.webp" width="190" alt="옥상 태양광 설치 첫해를 다룬 한국어 Word 보고서의 앞 세 쪽. 굵은 제목 블록, 핵심 수치 띠, 절 제목, 괘선 데이터 표." /><br /><b>lit-docx</b><br />한국어 Word 보고서</td><td width="25%" valign="top"><img src="./docs/assets/showcase/page.webp" width="190" alt="frontend-ui-ux가 만든 랜딩 페이지: 설치 명령이 있는 히어로, 순서 안내, 요금제와 자주 묻는 질문. 휴대폰 너비에서 가로 스크롤 없이 보입니다." /><br /><b>frontend-ui-ux</b><br />랜딩 페이지</td></tr>
@@ -196,6 +202,7 @@ Grok Build에서는 훅이 `/compact`를 시작할 수 없습니다. Grok이 스
 | `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization` | 다이어그램, P&ID와 단면도, 데이터 그래프 |
 | `frontend-ui-ux`, `visual-qa` | 웹 페이지, 완성된 화면의 시각 검수 |
 | `lit-typographic-motion`, `readme-studio` | 짧은 영상, README 커버 |
+| `3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant` | 3D 장면: 계획, 모델, 재질과 조명, 에셋, 웹 장면, 검토, 설비 배치 |
 
 [손으로 설치하기, 업데이트와 제거](./docs/guide_ko-KR.md#확장-스킬)
 

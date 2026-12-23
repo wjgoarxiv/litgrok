@@ -14,7 +14,7 @@ import { AGENT_COMMAND, AGENT_HINTS, AGENT_POINTER, agentGuide } from './agent-g
 import { FLAG as AUTO_HANDOFF_FLAG, applyAutoHandoff, choiceText, decideAutoHandoff, parseChoice, removeAutoHandoffDefault, whereKept } from './auto-handoff-choice.mjs';
 import { applyStoredGround, backupIfSectionAbsent, decideGround, groundAsks, groundReport, ruleSourceForInstall, runGround } from './ground-rule.mjs';
 import { cardTerminal, colorCode, colorDepth, createCards } from './install-cards.mjs';
-import { competingSummary, extensionPack, extensionsDoctorLine, interactiveTerminal, offerPack, runExtensions } from './extensions.mjs';
+import { EXTENSION_IDS, THREE_D_IDS, competingSummary, extensionPack, extensionsDoctorLine, interactiveTerminal, offerPack, runExtensions } from './extensions.mjs';
 import { ARCHIVE_VARIABLE, ICON_FONT, addIconFont, grokOnPath, hudNote, observeDepth, planIconFont, removableFont, removeHudSettings, removeIconFont, roundEnds, saveDepth, saveGlyphs, statusLineNote, unsafeSettings } from './round-ends.mjs';
 import { installNotifications, installStatusLine, removeNotifications, removeStatusLine, statusLineOn } from './status-line-config.mjs';
 
@@ -1223,12 +1223,13 @@ function oldEngineCaches(env, home, manifest, ownedBefore) {
 function extensionLines(caches, competing, mode = 'line') {
   return [
     "LitGrok's core is complete and works on its own.",
-    'Ten skills that make files (decks, documents, spreadsheets, figures, design and video covers) are now',
+    `${EXTENSION_IDS.length} skills that make files (decks, documents, spreadsheets, figures, design, video covers and 3D scenes) are`,
     `LitFamily extensions, kept on the extension shelf at ${SHELF_URL}:`,
     'lit-pptx, lit-docx, lit-xlsx, lit-scientific-visualization, lit-diagram-drawer, lit-schematic,',
-    'frontend-ui-ux, visual-qa, readme-studio and lit-typographic-motion.',
+    'frontend-ui-ux, visual-qa, readme-studio, lit-typographic-motion,',
+    `and the 3D scenes skills ${THREE_D_IDS.slice(0, -1).join(', ')} and ${THREE_D_IDS.at(-1)}.`,
     ...(mode === 'line' ? ['Add them any time: litgrok extensions install --all'] : []),
-    ...(mode === 'installed' ? ['All ten are installed here; litgrok extensions update keeps them current.'] : []),
+    ...(mode === 'installed' ? [`All ${EXTENSION_IDS.length} are installed here; litgrok extensions update keeps them current.`] : []),
     ...(competing.length > 0
       ? [`Found ${competing.length === 1 ? 'a same-name copy' : `${competing.length} same-name copies`} of these skills outside the plugin store (${competing[0]}${competing.length > 1 ? ', ...' : ''}); run litgrok extensions check for the fix.`]
       : []),
@@ -2083,8 +2084,8 @@ export async function run(args, context = {}) {
       return;
     }
     const lines = extensionLines(caches, competingSummary({ env, cwd }), mode);
-    // The first five lines are one paragraph.
-    cards.text([lines.slice(0, 5).join(' '), ...lines.slice(5).flatMap(commandsApart)], 'LitFamily extensions');
+    // The first six lines are one paragraph.
+    cards.text([lines.slice(0, 6).join(' '), ...lines.slice(6).flatMap(commandsApart)], 'LitFamily extensions');
     if (permissionLine) cards.line(permissionLine);
     if (statusNote) cards.line(statusNote);
     if (hudLine) cards.line(hudLine);

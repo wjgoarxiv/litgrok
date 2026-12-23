@@ -48,7 +48,7 @@ test('the guide opens as a guide, asks before it installs and leaves the rest to
   const { stdout } = runBin(inEmptyHome(t), ['install', '--agent']);
   assert.equal(stdout.split('\n')[0], 'LitGrok install guide for coding agents');
   assert.match(stdout, /^If you are a coding agent and your user asked you to install LitGrok, follow these steps\. They are written for your user to read too\.$/mu);
-  const order = ['1. Preview', '2. Ask your user', '3. Wait for your user\'s yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for your user.', '4. Install', '5. Update', '6. Check', '7. Rounded ends', '8. Only your user can'];
+  const order = ['1. Preview', '2. Ask your user', '3. Wait for your user\'s yes. Use only this package; add no other source, except the extension pack after its own yes (step 4), and do not approve hooks, trust or sign-in for your user.', '4. Install', '5. Update', '6. Check', '7. Rounded ends', '8. Only your user can'];
   const places = order.map((step) => stdout.indexOf(step));
   assert.ok(places.every((place, index) => place > (places[index - 1] ?? -1)), JSON.stringify(places));
   assert.ok(stdout.includes(PILL));
@@ -75,14 +75,14 @@ test('the guide, the parser, the questions and both README prompts name the same
   })]) {
     for (const step of Object.values(STEPS)) assert.ok(text.includes(`\n   ${step}\n`), `${name}: ${step}`);
     for (const flag of asked) assert.ok(text.includes(flag), `${name}: ${flag}`);
-    for (const needed of ['SymbolsNerdFontMono-Regular.ttf', '~/Library/Fonts', '${XDG_DATA_HOME:-~/.local/share}/fonts', '~/.grok/config.toml', 'Round ends are the default', 'ROUND_ENDS:', PILL, 'Terminal.app', '/hooks-trust', 'git init']) {
+    for (const needed of ['SymbolsNerdFontMono-Regular.ttf', '~/Library/Fonts', '${XDG_DATA_HOME:-~/.local/share}/fonts', '~/.grok/config.toml', 'Round ends are the default', 'ROUND_ENDS:', PILL, 'Terminal.app', '/hooks-trust', 'git init', 'github.com/wjgoarxiv/wjgoarxiv-skills', 'grok plugin install --trust', 'Blender', '3D', '--allow-shadow']) {
       assert.ok(text.includes(needed), `${name}: ${needed}`);
     }
     assert.doesNotMatch(text, /-u NO_COLOR/u, name);
     // An install can name a failure that a later doctor run no longer knows.
     assert.doesNotMatch(text, /same ROUND_ENDS|같은 ROUND_ENDS/u, name);
     for (const [flag] of text.matchAll(/--[a-z][a-z-]+/gu)) {
-      assert.ok([...INSTALL_FLAGS, '--package', '--json', '--trust'].includes(flag), `${name}: ${flag}`);
+      assert.ok([...INSTALL_FLAGS, '--package', '--json', '--trust', '--all', '--allow-shadow'].includes(flag), `${name}: ${flag}`);
     }
   }
   assert.ok(AGENT_COMMAND.endsWith(' install --agent'));
@@ -99,4 +99,42 @@ test('--help and a run without a person name the guide', (t) => {
   assert.match(preview.stdout.split('\n')[1], /^ {2}Agent\? See npm exec --yes --package @litfamily\/litgrok@latest -- litgrok install --agent\.$/u);
   assert.match(preview.stdout, /\nLIT · grok build\n {2}litgrok v/u);
   assert.match(preview.stdout.trimEnd().split('\n').at(-1), /^Nothing was installed/u);
+});
+
+test('the guide asks about the extension pack, defaults to No, and gives one exact command only for an explicit yes', async (t) => {
+  const { COMMAND, STEPS } = await import('../bin/agent-guide.mjs');
+  const { EXTENSION_IDS } = await import('../bin/extensions.mjs');
+  const { stdout } = runBin(inEmptyHome(t), ['install', '--agent']);
+  const question = stdout.split('\n').find((line) => line.startsWith('   - Add the extension pack'));
+  assert.ok(question, 'the pack is a question in step 2');
+  assert.ok(question.includes(`${EXTENSION_IDS.length} skills that make decks, documents, workbooks, figures, web interfaces, covers and films, and 3D scenes`), question);
+  assert.ok(question.includes('github.com/wjgoarxiv/wjgoarxiv-skills'));
+  assert.match(question, /Default: no\./u);
+  assert.match(question, /No answer, or keeping every default, means no: install nothing and say nothing more about it/u);
+  assert.match(question, /grok plugin install --trust, so Grok Build then trusts its code/u);
+  assert.match(question, /install's own --yes is not a yes to the pack/u);
+  assert.equal(STEPS.pack, `${COMMAND} extensions install --all --yes`);
+  assert.ok(STEPS.pack.startsWith('npm exec --yes --package @litfamily/litgrok@latest -- litgrok extensions install --all'));
+  const lines = stdout.split('\n');
+  const at = lines.indexOf(`   ${STEPS.pack}`);
+  assert.ok(at > lines.findIndex((line) => line.startsWith('4. Install')) && at < lines.findIndex((line) => line.startsWith('5. Update')), 'the line sits in step 4, after the install');
+  assert.match(lines[at - 1], /^ {3}Only if your user said yes to the extension pack, and only after the install above has finished/u);
+  assert.equal(stdout.split(STEPS.pack).length, 2, 'the pack line appears once');
+  assert.equal(question.includes(STEPS.pack), false, 'the question carries no command');
+});
+
+test('the pack line is a command the package runs as written, with CI set and no terminal', async (t) => {
+  const { STEPS } = await import('../bin/agent-guide.mjs');
+  const { run } = await import('../bin/litgrok.mjs');
+  const { IDS, plugins, sandbox, terminal } = await import('./support/extension-fakes.mjs');
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  const [, name, bin, ...args] = STEPS.pack.match(/--package (\S+)@latest -- (\S+) (.*)$/u);
+  assert.equal(name, pkg.name);
+  assert.ok(Object.hasOwn(pkg.bin, bin), `${bin} is a bin of the package`);
+  const context = sandbox(t);
+  const io = terminal({ tty: false });
+  const code = await run(args.join(' ').split(' '), { stdin: io.stdin, stdout: io.stdout, stderr: io.stderr, cwd: context.project, env: { ...context.env, CI: '1' } });
+  assert.equal(code, 0, io.errors());
+  assert.deepEqual(plugins(context).map((plugin) => plugin.name).sort(), [...IDS].sort());
+  assert.doesNotMatch(io.text(), /\[y\/N\]|DRY RUN/u);
 });

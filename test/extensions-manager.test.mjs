@@ -14,7 +14,8 @@ import { run } from '../bin/litgrok.mjs';
 // `plugin list --json` prints an array of {name, repo_key, path, source}, a second install of the same folder stops
 // with `already installed`, and each `plugin uninstall <name>` removes one copy.
 const PRODUCT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const IDS = ['lit-pptx', 'lit-docx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion', 'lit-xlsx'];
+const IDS = ['lit-pptx', 'lit-docx', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'frontend-ui-ux', 'visual-qa', 'readme-studio', 'lit-typographic-motion', 'lit-xlsx', '3d-director', '3d-build', '3d-lookdev', '3d-assets', '3d-web', '3d-review', '3d-plant'];
+const THREE_D = IDS.slice(10);
 
 const FAKE_GROK = `#!${process.execPath}
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -419,7 +420,7 @@ test('an old full LitGrok copy of a moved skill is reported with the install lin
   assert.ok(result.stdout.includes('litgrok install --user'), result.stdout);
 });
 
-test('list shows all ten with their state and never fetches anything', async (t) => {
+test('list shows all seventeen with their state and never fetches anything', async (t) => {
   const context = sandbox(t);
   await ext(context, ['install', 'lit-docx', '--from', context.shelf, '--yes']);
   const result = await ext(context, ['list']);
@@ -428,7 +429,8 @@ test('list shows all ten with their state and never fetches anything', async (t)
   assert.match(result.stdout, /lit-docx\s+installed/u);
   assert.match(result.stdout, /lit-pptx\s+not installed/u);
   const json = JSON.parse((await ext(context, ['list', '--json'])).stdout);
-  assert.equal(json.extensions.length, 10);
+  assert.equal(json.extensions.length, 17);
+  assert.deepEqual(json.extensions.filter(({ family }) => family === '3dscenes').map(({ id }) => id), THREE_D);
   const docx = json.extensions.find(({ id }) => id === 'lit-docx');
   assert.equal(docx.plugins[0].source, join(context.shelf, 'variants', 'litgrok', 'lit-docx'));
   assert.ok(docx.plugins[0].installed_at, 'reads installed_at from Grok Build\'s registry');
@@ -455,13 +457,13 @@ test('the top-level help and doctor name the extensions verbs', async (t) => {
   await ext(context, ['install', 'lit-docx', '--from', context.shelf, '--yes']);
   const doctorIo = captureIo();
   assert.equal(await run(['doctor'], { ...doctorIo, cwd: context.project, env: { ...context.env, LITGROK_NO_UPDATE_CHECK: '1' } }), 0);
-  assert.match(doctorIo.read().stdout, /^EXTENSIONS: 1 of 10 installed · nothing to fix \(litgrok extensions list\)$/mu);
+  assert.match(doctorIo.read().stdout, /^EXTENSIONS: 1 of 17 installed · nothing to fix \(litgrok extensions list\)$/mu);
   const personal = join(context.home, '.cursor', 'skills', 'lit-pptx');
   mkdirSync(personal, { recursive: true });
   writeFileSync(join(personal, 'SKILL.md'), '---\nname: lit-pptx\n---\n');
   const second = captureIo();
   assert.equal(await run(['doctor'], { ...second, cwd: context.project, env: { ...context.env, LITGROK_NO_UPDATE_CHECK: '1' } }), 0, 'doctor stays exit 0');
-  assert.match(second.read().stdout, /^EXTENSIONS: 1 of 10 installed · 1 to fix \(run: litgrok extensions check\)$/mu);
+  assert.match(second.read().stdout, /^EXTENSIONS: 1 of 17 installed · 1 to fix \(run: litgrok extensions check\)$/mu);
 });
 
 test('the package ships the extensions module', () => {
@@ -645,4 +647,67 @@ test('check --from a folder that is not a shelf stops with the reason', async (t
   const result = await ext(context, ['check', '--from', join(context.root, 'nowhere')]);
   assert.equal(result.code, 1);
   assert.match(result.stderr, /variants\/litgrok/u);
+});
+
+test('the 3D scenes family installs one skill or all seven, lists, updates to current and removes with no stub to restore', async (t) => {
+  const context = sandbox(t);
+  const folder = (id) => join(context.shelf, 'variants', 'litgrok', id);
+  const one = await ext(context, ['install', '3d-web', '--from', context.shelf, '--yes']);
+  assert.equal(one.code, 0, one.stderr);
+  assert.deepEqual(plugins(context).map(({ name, source }) => [name, source]), [['3d-web', folder('3d-web')]]);
+  assert.match((await ext(context, ['list'])).stdout, /3d-web\s+installed/u);
+  const current = await ext(context, ['update', '3d-web', '--from', context.shelf, '--yes']);
+  assert.equal(current.code, 0, current.stderr);
+  assert.match(current.stdout, /3d-web: current/u);
+  const removed = await ext(context, ['remove', '3d-web', '--yes']);
+  assert.equal(removed.code, 0, removed.stderr);
+  assert.match(removed.stdout, /3d-web: removed/u);
+  assert.doesNotMatch(removed.stdout, /keeps its note|answers again/u, 'a 3D skill has no same-name note to restore');
+  assert.deepEqual(plugins(context), []);
+
+  const family = await ext(context, ['install', '--family', '3dscenes', '--from', context.shelf, '--yes']);
+  assert.equal(family.code, 0, family.stderr);
+  assert.deepEqual(plugins(context).map(({ name }) => name), THREE_D);
+  const all = await ext(context, ['install', '--all', '--from', context.shelf, '--yes']);
+  assert.equal(all.code, 0, all.stderr);
+  assert.equal(plugins(context).length, IDS.length);
+  const mixed = await ext(context, ['remove', '3d-plant', 'lit-pptx', '--yes']);
+  assert.match(mixed.stdout, /keeps its note under each name/u, 'a removed lit-pptx still gets its note line');
+  assert.equal((await ext(context, ['check', '--from', context.shelf])).code, 0);
+});
+
+test('a LitGrok cache older than the 3D editions is pulled before install --yes looks for them', async (t) => {
+  const context = sandbox(t);
+  const env = { FAKE_SHELF: context.shelf };
+  const cache = join(context.env.XDG_CACHE_HOME, 'litgrok', 'extensions-src');
+  // The cache a release before the 3D editions left: a clone that holds the first ten only.
+  const old = join(context.root, 'old-shelf');
+  for (const id of IDS.slice(0, 10)) cpSync(join(context.shelf, 'variants', 'litgrok', id), join(old, 'variants', 'litgrok', id), { recursive: true });
+  cpSync(old, cache, { recursive: true });
+  mkdirSync(join(cache, '.git'));
+  assert.equal(existsSync(join(cache, 'variants', 'litgrok', '3d-web')), false);
+
+  const dry = await ext(context, ['install', '3d-web'], env);
+  assert.equal(dry.code, 0, dry.stderr);
+  assert.match(dry.stdout, /3d-web: would install/u);
+  assert.match(dry.stdout, /no 3d-web yet|pulls it first/u, 'the plan says the cached copy is older');
+  assert.equal(existsSync(join(context.home, 'git-calls.log')), false, 'a dry run pulls nothing');
+  assert.deepEqual(plugins(context), []);
+
+  const done = await ext(context, ['install', '3d-web', '--yes'], env);
+  assert.equal(done.code, 0, done.stderr);
+  assert.match(readFileSync(join(context.home, 'git-calls.log'), 'utf8'), /pull --ff-only/u, 'fetched before it looked');
+  assert.deepEqual(plugins(context).map(({ name }) => name), ['3d-web']);
+
+  // A cache that already has what is asked for is not pulled again.
+  rmSync(join(context.home, 'git-calls.log'));
+  const again = await ext(context, ['install', 'lit-pptx', '--yes'], env);
+  assert.equal(again.code, 0, again.stderr);
+  assert.equal(existsSync(join(context.home, 'git-calls.log')), false, 'nothing is missing, so nothing is fetched');
+
+  // Offline with a stale cache: the real error, and nothing installed.
+  rmSync(join(cache, 'variants', 'litgrok', '3d-plant'), { recursive: true });
+  const offline = await ext(context, ['install', '3d-plant', '--yes']);
+  assert.equal(offline.code, 1);
+  assert.match(offline.stderr, /could not fetch the extensions/u);
 });
