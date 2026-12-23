@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const BIN = join(ROOT, 'bin', 'litgrok.mjs');
 const PILL = ' LIT ';
-// The flags every run of the guide already carries, or that a question's default stands for.
-const NOT_ASKED = ['--agent', '--dry-run', '--glyphs', '--no-color', '--project', '--round', '--yes'];
+// The flags every run of the guide already carries, that a question's default stands for, or that only a refusal names.
+const NOT_ASKED = ['--allow-downgrade', '--agent', '--dry-run', '--glyphs', '--no-color', '--project', '--round', '--yes'];
 
 function inEmptyHome(t) {
   const home = mkdtempSync(join(tmpdir(), 'litgrok-agent-'));

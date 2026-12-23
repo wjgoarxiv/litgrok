@@ -456,10 +456,10 @@ const PRE_MANIFEST_LEGACY_PAYLOAD_HASHES = Object.freeze({
   'skills/visual-qa/scripts/verify-evidence-manifest.mjs': '94be132b01eff2af91775a6e9c6841c6ecf008d44f641c61a4bf16726c11f779',
   'skills/lit-korean/SKILL.md': 'dc2e4b0ea2ff6acca904f05767a62448387571e4183a615d5e53b230704ee828',
 });
-export const INSTALL_FLAGS = Object.freeze(['--user', '--project', '--status-line', '--notify', '--round', '--glyphs', '--permission-mode', '--yolo', '--dry-run', '--no-color', '--yes', '--no-ground', '--agent', '--auto-handoff']);
+export const INSTALL_FLAGS = Object.freeze(['--user', '--project', '--status-line', '--notify', '--round', '--glyphs', '--permission-mode', '--yolo', '--dry-run', '--no-color', '--yes', '--no-ground', '--agent', '--auto-handoff', '--allow-downgrade']);
 // Same three choices as config-command.mjs. Kept here so install can parse without loading that module.
 const PERMISSION_MODES = Object.freeze(['safe', 'balanced', 'yolo']);
-const USAGE = 'Usage: litgrok [install|uninstall] [--user|--project] [--status-line] [--notify] [--auto-handoff <percent>|off] [--permission-mode safe|balanced|yolo|--yolo] [--dry-run] [--no-color] [--yes] [--no-ground]\n       litgrok install --agent\n       litgrok update [--no-auto-update] [install flags...]\n       litgrok config [<key> [<value>]]\n       litgrok evidence\n       litgrok style eli5|eli5-ko|off\n       litgrok prune [--json] [--root <dir>]\n       litgrok sessions [--json]\n       litgrok invite [@<github-id>] [--json]\n       litgrok public-read <url> [--json]\n       litgrok wikify capture|save|review|query|config [...args]\n       litgrok workflow-check [--json]\n       litgrok workflow-stage <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]\n       litgrok ground on|off|status\n       litgrok ground project [--dir <path>] [--remove] [--dry-run]\n       litgrok auto-handoff on [percent]|off|status\n       litgrok start-work restore <run id> [--exact]|autonomy [ask|zero-touch]|lane-finalize [--session-id <id>]\n       litgrok start-work-next [--session-id <id>]\n       litgrok why "<prompt>"\n       litgrok litgoal create-goals|status|criteria|record-evidence|checkpoint|steer|record-review-blockers|complete|unknown add|resolve|list|native-worker\n       litgrok doctor [--no-color]\n       litgrok path\n       litgrok run [--dry-run] -- <grok args>\n       litgrok --version|-v\n       litgrok extensions list|check|install|update|remove|prune-backups|prune-versions (litgrok extensions --help)\n';
+const USAGE = 'Usage: litgrok [install|uninstall] [--user|--project] [--status-line] [--notify] [--auto-handoff <percent>|off] [--permission-mode safe|balanced|yolo|--yolo] [--dry-run] [--no-color] [--yes] [--no-ground] [--allow-downgrade]\n       litgrok install --agent\n       litgrok update [--no-auto-update] [install flags...]\n       litgrok config [<key> [<value>]]\n       litgrok evidence\n       litgrok style eli5|eli5-ko|off\n       litgrok prune [--json] [--root <dir>]\n       litgrok sessions [--json]\n       litgrok invite [@<github-id>] [--json]\n       litgrok public-read <url> [--json]\n       litgrok wikify capture|save|review|query|config [...args]\n       litgrok workflow-check [--json]\n       litgrok workflow-stage <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]\n       litgrok ground on|off|status\n       litgrok ground project [--dir <path>] [--remove] [--dry-run]\n       litgrok auto-handoff on [percent]|off|status\n       litgrok start-work restore <run id> [--exact]|autonomy [ask|zero-touch]|lane-finalize [--session-id <id>]\n       litgrok start-work-next [--session-id <id>]\n       litgrok why "<prompt>"\n       litgrok litgoal create-goals|status|criteria|record-evidence|checkpoint|steer|record-review-blockers|complete|unknown add|resolve|list|native-worker\n       litgrok doctor [--no-color]\n       litgrok path\n       litgrok run [--dry-run] -- <grok args>\n       litgrok --version|-v\n       litgrok extensions list|check|install|update|remove|prune-backups|prune-versions (litgrok extensions --help)\n';
 const BRAILLE_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const SPINNER_INTERVAL_MS = 80;
 const CLEAR_LINE = '\r\u001b[2K';
@@ -515,7 +515,7 @@ function parseInstall(args) {
     permissionMode = 'yolo';
   }
   if (remaining.some((argument) => ['--glyphs', '--permission-mode', '--yolo', '--agent', AUTO_HANDOFF_FLAG].includes(argument) || !INSTALL_FLAGS.includes(argument))) return null;
-  if ((glyphs || permissionMode || autoHandoff || remaining.includes('--round')) && command !== 'install') return null;
+  if ((glyphs || permissionMode || autoHandoff || remaining.includes('--round') || remaining.includes('--allow-downgrade')) && command !== 'install') return null;
   if (remaining.includes('--user') && remaining.includes('--project')) return null;
   // Both opt-ins change ~/.grok/config.toml, which only a user install may touch.
   if ((remaining.includes('--status-line') || remaining.includes('--notify')) && (command !== 'install' || !remaining.includes('--user'))) return null;
@@ -528,6 +528,7 @@ function parseInstall(args) {
     statusLine: remaining.includes('--status-line'),
     notify: remaining.includes('--notify'),
     round: remaining.includes('--round'),
+    allowDowngrade: remaining.includes('--allow-downgrade'),
     glyphs,
     autoHandoff,
     permissionMode,
@@ -1436,6 +1437,16 @@ function isNewerVersion(candidate, current) {
   return false;
 }
 
+// The version installed at `root` when it is newer than this copy. A manifest that cannot be read is judged by the install itself.
+function newerInstalled(root) {
+  try {
+    const installed = readOwnershipManifest(root)?.version;
+    return isNewerVersion(installed, packageVersion()) ? installed : null;
+  } catch {
+    return null;
+  }
+}
+
 async function latestRegistryVersion(fetchFn) {
   // A referenced timer, unlike AbortSignal.timeout, keeps the process alive until the bound fires.
   const controller = new AbortController();
@@ -1883,6 +1894,12 @@ export async function run(args, context = {}) {
   const home = env.HOME || env.USERPROFILE || homedir();
   const root = join(options.scope === 'project' ? cwd : home, '.grok');
   const displayRoot = resolve(root);
+  // `npx` without a version can run an old global copy; it must not quietly replace a newer install.
+  const newer = options.command === 'install' && !options.allowDowngrade ? newerInstalled(root) : null;
+  if (newer) {
+    stderr.write(`litgrok: this copy is LitGrok ${packageVersion()}, older than the installed ${newer}. Nothing was changed.\nGet the newest with: ${UPDATE_INSTALL_LINE} --${options.scope}\nTo go back to ${packageVersion()} on purpose, add --allow-downgrade.\n`);
+    return 1;
+  }
   const cards = !options.yes && !options.dryRun && !options.noColor && !Object.hasOwn(env, 'NO_COLOR') && cardTerminal({ stdin, stdout, env })
     ? createCards({ stdin, stdout, env, hints: options.command === 'install' ? AGENT_HINTS : [] })
     : null;

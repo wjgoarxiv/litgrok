@@ -1297,3 +1297,32 @@ test('a terminal stdin with a piped stdout stays a no-write preview without --ye
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('an older copy does not replace a newer install unless --allow-downgrade says so', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'litgrok-older-copy-'));
+  const env = { ...process.env, HOME: home };
+  delete env.CI;
+  delete env.NO_COLOR;
+  try {
+    const { run } = await import('../bin/litgrok.mjs');
+    const cli = async (...args) => {
+      const io = captureIo({ interactive: false });
+      return { code: await run(['install', '--user', ...args], { ...io, cwd: home, env }), ...io.read() };
+    };
+    assert.equal((await cli('--yes')).code, 0);
+    const manifest = join(home, '.grok', '.litgrok-install-manifest.json');
+    const newer = JSON.stringify({ ...JSON.parse(readFileSync(manifest, 'utf8')), version: '99.0.0' });
+    writeFileSync(manifest, newer);
+    for (const flag of ['--yes', '--dry-run']) {
+      const refused = await cli(flag);
+      assert.equal(refused.code, 1);
+      assert.match(refused.stderr, /older than the installed 99\.0\.0/);
+      assert.match(refused.stderr, /@litfamily\/litgrok@latest .*--user/);
+    }
+    assert.equal(readFileSync(manifest, 'utf8'), newer);
+    assert.equal((await cli('--yes', '--allow-downgrade')).code, 0);
+    assert.notEqual(JSON.parse(readFileSync(manifest, 'utf8')).version, '99.0.0');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

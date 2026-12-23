@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `install` stops when the copy that runs is older than the installed LitGrok, says so and changes nothing. Before, `npx` could pick an old global copy and put it over a newer install. `--allow-downgrade` installs the older one on purpose.
+
 ## 1.1.12 — 2026-12-22
 
 - An abandoned start-work lock is taken over by one waiting process only, so two sessions no longer write the run record at the same time.
