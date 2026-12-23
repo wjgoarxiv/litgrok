@@ -116,7 +116,7 @@ An old skill or agent name typed by the user (`hyperplan`, `init-deep`, `git-mas
 `prometheus-planner`, `boulder-executor`, `oracle-verifier` agents) resolves by the table in `lit-route.md`.
 `review-plan <plan>`, `/review-plan`, `lit plan review` and `lit 계획 리뷰` as a prompt's first words are entries, not old names: load `review-work` in plan review, as `lit review plan` does.
 
-<!-- litfamily:litgrok:start v=1.1.12 pre=0a -->
+<!-- litfamily:litgrok:start v=1.1.13 pre=0a -->
 ## LitGrok ground rules
 
 Grok Build reads this file on every turn. These lines are the working agreement. The sections above still choose the skill.
