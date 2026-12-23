@@ -209,7 +209,7 @@ const SHOWCASE = 'docs/assets/showcase';
 const README_SHOTS = ['hud-working', 'hud-your-turn', 'end-report'];
 const GUIDE_SHOTS = ['install-banner', 'install-done', 'hud-working', 'hud-your-turn', 'hud-handoff', 'hud-done', 'end-report', 'goal-question', 'inbox', 'done'];
 const SHOWCASE_SHOTS = [...GUIDE_SHOTS, 'adhd-verdict-en', 'adhd-verdict-ko', 'recap-en', 'recap-ko'];
-const SHOWCASE_EXTENSION_ROW = ['pid', 'deck-night', 'docx-report', 'page'];
+const SHOWCASE_EXTENSION_ROW = ['pid-reactor-feed', 'deck-night', 'docx-report', 'page', '3d-lab-rig'];
 
 test('the old robot, Ignition and moved-skill art is gone and no page or package entry names it', () => {
   const removed = [
@@ -253,7 +253,7 @@ test('the showcase folder holds exactly the shots and the extension row that the
     assert.doesNotMatch(text, /assets\/showcase\/[\w-]+\.webp"[^>]*alt=""/u, `${page}: every showcase picture has alt text`);
     if (page.startsWith('README')) {
       const extension = text.indexOf(SHOWCASE_EXTENSION_ROW[0] + '.webp');
-      assert.ok(extension > text.indexOf(`${names[0]}.webp`) && extension > text.indexOf(`${names.at(-5)}.webp`), `${page}: the extension row closes the showcase`);
+      assert.ok(extension > text.indexOf(`${names[0]}.webp`) && extension > text.indexOf(`${names.at(-SHOWCASE_EXTENSION_ROW.length - 1)}.webp`), `${page}: the extension row closes the showcase`);
     }
     assert.ok(text.includes('https://github.com/wjgoarxiv/wjgoarxiv-skills'), `${page}: the extension row names the pack`);
   }
