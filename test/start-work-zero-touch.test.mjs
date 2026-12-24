@@ -767,8 +767,8 @@ for (const form of ['NFC', 'NFD']) {
     const taken = takeSnapshot(fx.root, 'work-ko', { ...LIMITS, files: 30 });
     assert.deepEqual(taken.left_out.map((dir) => dir.normalize('NFC')), ['실험 자료'], taken.reason);
     assert.deepEqual(restoreSnapshot(fx.root, 'work-ko', { exact: true }).removed, []);
-    assert.equal(readdirSync(join(fx.root, '실험 자료')).length, 40);
-    assert.equal(readdirSync(join(fx.root, '보고서')).length, 2);
+    assert.equal(readdirSync(join(fx.root, '실험 자료'.normalize(form))).length, 40);
+    assert.equal(readdirSync(join(fx.root, '보고서'.normalize(form))).length, 2);
   });
 }
 
