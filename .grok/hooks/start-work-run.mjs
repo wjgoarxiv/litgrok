@@ -16,18 +16,20 @@
 
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { closeSync, constants, copyFileSync, cpSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, copyFileSync, cpSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, planLinesOutsideFences } from '../skills/lit-plan/scripts/scaffold-plan.mjs';
 import { lintCondition, scopeLinesHash } from '../skills/lit-plan/scripts/goal-condition.mjs';
-import { GIT_READS, classifyCommand, editRefusal, gitHead, hostRoots, isOutward, lsRemoteRead, protectedHomes, readsOnly, realish, remoteRead, sessionReadRoots, splitOperators, statusLabel, words } from './start-work-shell.mjs';
+import { GIT_READS, classifyCommand, editRefusal, gitHead, hostRoots, isOutward, lsRemoteRead, protectedHomes, protectedReason, readsOnly, realish, remoteRead, sessionReadRoots, splitOperators, statusLabel, words } from './start-work-shell.mjs';
 import { livenessPath, readLivenessRecord } from './session-liveness.mjs';
 import { readLedgerRecords } from './record-passive-event.mjs';
 import { LEAD_END, WORD_END, rowNote } from './workflow-stage.mjs';
-import { takeSnapshot } from './start-work-snapshot.mjs';
+import { leftOutDirsOf, leftOutText, takeSnapshot } from './start-work-snapshot.mjs';
+import { plainForms } from './start-work-plain-forms.mjs';
+import { newToolCall } from './start-work-started-commands.mjs';
 import { hiddenFindings } from './start-work-hidden.mjs';
 import { MAX_SKIPPED_STEPS, RULE, WITHHELD, judgeEditPath, judgeShell, looksLikeCredential, printsCredential, readAutonomyMode } from './start-work-zero-touch.mjs';
 
@@ -479,7 +481,12 @@ function chooseAutonomy({ projectRoot, workId, env }) {
   const wanted = readAutonomyMode(env);
   if (wanted !== 'zero-touch') return { autonomy: 'ask', fileSnapshot: null, startNote: null };
   const taken = takeSnapshot(projectRoot, workId);
-  if (taken.ok) return { autonomy: 'zero-touch', fileSnapshot: taken, startNote: null };
+  if (taken.ok) {
+    const note = leftOutDirsOf(taken).length
+      ? `The project is too large for one restore point, so it ${leftOutText(taken)}; a change or a delete in there cannot be undone. This run refuses to delete those folders whole. Tell the user once.`
+      : null;
+    return { autonomy: 'zero-touch', fileSnapshot: taken, startNote: note };
+  }
   return {
     autonomy: 'ask',
     fileSnapshot: taken,
@@ -487,11 +494,25 @@ function chooseAutonomy({ projectRoot, workId, env }) {
   };
 }
 
+// A plain remote read (`git fetch` with no refspec or `--upload-pack`, `npm view` and its siblings): it changes
+// nothing there, so an unanswered one is no reason to stay open. A step no answer can run (a held one) is none either.
+const REMOTE_READ_SEGMENT = /^(?:git(?:[ \t]+-C[ \t]+[\w./@-]+)?[ \t]+fetch(?:[ \t]+(?!--upload-pack)[\w./@^~=-]+)*|(?:npm|pnpm|yarn)[ \t]+(?:view|info|show)(?:[ \t]+[\w./@:^~=-]+)*)$/u;
+function remoteReadStep(command) {
+  let parts;
+  try {
+    parts = splitOperators(command).parts;
+  } catch {
+    return false;
+  }
+  return parts.length > 0 && parts.every((part) => REMOTE_READ_SEGMENT.test(part.trim()));
+}
+const keepsRunOpen = (step, projectRoot) => !step.hold && !remoteReadStep(step.command) && isOutward(step.command, { cwd: step.cwd, projectRoot });
+
 // An active run is finished, though never closed (the host stopped before the closing Stop), only when every row of
 // its plan is ticked, nothing is parked, no lane of its session is at work and no failed or timed-out Done-when check
 // is on record: a run whose own check just failed is still live.
 function leftOpenFinished(projectRoot, run, now) {
-  if (!run || run.status !== 'active' || (Array.isArray(run.parked) && run.parked.length > 0)) return false;
+  if (!run || run.status !== 'active' || (Array.isArray(run.parked) && run.parked.some((step) => !step.hold && !remoteReadStep(step.command)))) return false;
   if (run.checkMemo?.status === 'fail' || run.checkMemo?.status === 'timeout') return false;
   const plan = typeof run.plan === 'string' ? readPlan(projectRoot, run.plan) : null;
   if (plan === null || plan.rows.length === 0 || !plan.rows.every((row) => row.ticked)) return false;
@@ -610,6 +631,56 @@ function scopeGrants(projectRoot, lines = []) {
   }).filter(({ root }) => dirname(dirname(root)) !== dirname(root) && root !== home);
 }
 
+// A file outside the project that the user names by its full path in a typed prompt is one the run may read, for as
+// long as the run lasts (`namedReads`, the newest first, at most eight): that exact file, never a folder or a secret.
+// A paste (also an unclosed one, or one that closes itself early) and a host notice are not the user's own words, and
+// a prompt with a word that forbids or leaves out something opens nothing at all, wherever the word stands.
+const MAX_NAMED_READS = 8;
+const NAMED_PATH = /(?<![^\s("'`=:,])(?:(["'`])((?:~\/|\/)[^"'`\n]+)\1|((?:~\/|\/)(?:\\.|[^\s\\"'`<>|])+))/gu;
+const NOT_TO_READ = /\b(?:do|can|ca|may|must|should|need|wo)\s?n(?:o|['’])?t\b|\b(?:never|without|except|ignor\w*|avoid\w*|skip\w*|exclud\w*|omit\w*)\b|\b(?:all|every\w*|any\w*) but\b|지\s*(?:마|말)|(?:보|읽|열|건드리|쓰|하)지\s*않|안\s?(?:봐|보|읽|열)|말고|금지|빼고|제외|무시/iu;
+const MAY_BE_SECRET = /token|secret|passw|credential|cookie|history|wallet|vault|private|service[-_]?account|(?:^|[-_.])auth(?:[-_.]|$)|^\.env(?:\..+)?$|^\.envrc$|^id_[a-z0-9]+(?:\.pub)?$|\.(?:pem|key|p12|pfx|keystore|jks|gpg|asc|kdbx?|ovpn|sqlite3?|db)$|^\.(?:netrc|npmrc|pypirc|git-credentials)$|^\.?credentials(?:\.json)?$/iu;
+const NAMED_PARTICLE = /[)\]}>.,;:!?"'`]*(?:을|를|은|는|이|가|의|와|과|도|만|로|으로|에|에서|에는|에도|부터|까지|랑|이랑|하고|이나|나|처럼|보고|읽고)[.,!?]*$/u;
+
+function namedPath(written, projectRoot, env) {
+  const home = typeof env?.HOME === 'string' && env.HOME ? env.HOME : homedir();
+  const typed = written.replace(/^~(?=\/)/u, home);
+  const plain = typed.replace(/[)\]}>.,;:!?]+$/u, '');
+  for (const path of [typed, plain, plain.replace(/(?::\d+){1,2}$/u, ''), plain.replace(NAMED_PARTICLE, '')]) {
+    if (path.length < 2 || !existsSync(path)) continue;
+    const target = realpathSync(path);
+    if (!statSync(target).isFile()) return null;
+    if ([path, target].some((file) => MAY_BE_SECRET.test(basename(file)))) return null;
+    const homes = protectedHomes(env);
+    if (homes.some((work) => { const rel = relative(work, target); return rel && rel.split(sep)[0] !== '..' && !resolve(rel).startsWith('/') && rel.split(sep)[0].startsWith('.'); })) return null;
+    const ctx = { homes, projectReal: realish(projectRoot) ?? projectRoot, readRoots: [] };
+    if (protectedReason(path, ctx) || protectedReason(target, ctx)) return null;
+    return target;
+  }
+  return null;
+}
+
+/** Keeps the paths a typed prompt names for this session's asking run; a zero-touch run records none. */
+export function recordNamedReads({ projectRoot, sessionId, prompt, env = process.env }) {
+  if (typeof prompt !== 'string') return;
+  const typed = prompt
+    .replace(/<pasted_content\b[^>]*>[\s\S]*?(?:<\/pasted_content\b[^>]*>|$)/gu, ' ')
+    .replace(/<(system-reminder|task-notification)\b[^>]*>[\s\S]*?(?:<\/\1\b[^>]*>|$)/gu, ' ');
+  if (/<\/(?:pasted_content|system-reminder|task-notification|cross-session-message|teammate-message)\b/u.test(typed)) return;
+  if (NOT_TO_READ.test(typed.replace(NAMED_PATH, ' '))) return;
+  const named = [...new Set([...typed.matchAll(NAMED_PATH)].slice(0, 64).map(([, , quoted, bare]) => namedPath(quoted ?? bare.replace(/\\(.)/gu, '$1'), projectRoot, env)).filter(Boolean))];
+  if (!named.length) return;
+  try {
+    withRunLock(projectRoot, () => {
+      const run = activeRun(projectRoot, sessionId);
+      if (!run || run.autonomy === 'zero-touch') return;
+      run.namedReads = [...new Set([...named, ...(run.namedReads ?? [])])].slice(0, MAX_NAMED_READS);
+      writeRun(projectRoot, run);
+    });
+  } catch {
+    // A busy run record keeps no named read; the read then parks as it did before.
+  }
+}
+
 function guardContext(run, plan, { projectRoot, cwd, event, env }) {
   const consentCurrent = plan ? plan.scopeHash === run.consent?.hash && !run.consent?.stale : false;
   const scope = consentCurrent && Array.isArray(run.consent?.scope) ? run.consent.scope : [];
@@ -619,6 +690,7 @@ function guardContext(run, plan, { projectRoot, cwd, event, env }) {
     homes: protectedHomes(env),
     extraRoots: hostRoots(env),
     readRoots: [...sessionReadRoots(event, env), ...scope.map(({ root }) => root)],
+    namedReads: run.autonomy === 'zero-touch' ? [] : [...(run.namedReads ?? [])],
     // Outside folders a `Scope roots:` line grants writes to (zero-touch writes there like in the project).
     scopeWrite: scope.filter(({ actions }) => actions.some((action) => action === 'write' || action === 'edit')).map(({ root }) => root),
     // Where a charter commit may take its `-F` message file from, besides the repository itself.
@@ -628,7 +700,7 @@ function guardContext(run, plan, { projectRoot, cwd, event, env }) {
     // When the run began: a script changed since then counts as written by the run.
     startedMs: Date.parse(run.startedAt),
     // The start snapshot of a zero-touch run: a script whose bytes equal it is unchanged, whatever its change time says.
-    snapshot: run.fileSnapshot?.ok ? { ref: run.fileSnapshot.ref } : null,
+    snapshot: run.fileSnapshot?.ok ? { ref: run.fileSnapshot.ref, left_out: run.fileSnapshot.left_out ?? [], large_in: run.fileSnapshot.large_in ?? [] } : null,
     charter: run.consent?.charter?.length ? run.consent.charter : null,
     consentCurrent,
     denied: new Set(run.denied ?? []),
@@ -645,7 +717,12 @@ export function guardShellCall(options) {
   const { projectRoot, sessionId, command } = options;
   // The size cap comes before every text rule: on a very long command the regexes outlast the hook's 5 s timeout,
   // and a timed-out hook lets the call run.
-  if (typeof command === 'string' && Buffer.byteLength(command) > MAX_COMMAND_BYTES && (activeRun(projectRoot, sessionId) || watchedRun(projectRoot, sessionId))) return { allow: false, reason: TOO_LONG };
+  const overLong = typeof command === 'string' && Buffer.byteLength(command) > MAX_COMMAND_BYTES;
+  if (overLong) {
+    const current = activeRun(projectRoot, sessionId) || watchedRun(projectRoot, sessionId);
+    // A zero-touch run judges the plain forms first: a long typed command whose forms are short is judged by them.
+    if (current && (current.autonomy ?? current.run?.autonomy) !== 'zero-touch') return { allow: false, reason: TOO_LONG };
+  }
   if (!activeRun(projectRoot, sessionId)) return runStateUnreadable(projectRoot) ? { allow: false, reason: UNREADABLE } : watchShellCall(options);
   return withRunLock(projectRoot, () => guardActiveShellCall(options), GUARD_LOCK_WAIT_MS);
 }
@@ -668,13 +745,26 @@ function guardActiveShellCall({ projectRoot, sessionId, command, cwd: eventCwd, 
   const cwd = realish(eventCwd) ?? eventCwd;
   const plan = readPlan(projectRoot, run.plan);
   const context = guardContext(run, plan, { projectRoot, cwd, event, env });
-  let verdict = classifyCommand(command, context);
-  // A credential or environment print is refused in both modes and never parked, so no answer can run it.
-  if (run.autonomy === 'zero-touch' && printsCredential(command)) return skipStep({ projectRoot, run, plan, text: command, cwd, rule: RULE.secret, tool: 'shell' });
   if (run.autonomy === 'zero-touch') {
-    const rule = judgeShell(command, cwd, verdict, { ...context, projectReal: realish(projectRoot) ?? projectRoot }, env);
-    return rule === null ? { allow: true } : skipStep({ projectRoot, run, plan, text: command, cwd, rule, tool: 'shell' });
+    // Judge the command in its plain forms (start-work-plain-forms.mjs): every form must pass, and a refusal lists
+    // the command as it was typed.
+    newToolCall();
+    const zeroTouch = { ...context, projectReal: realish(projectRoot) ?? projectRoot, readsStarts: true };
+    const forms = plainForms(command);
+    if (forms.some((form) => Buffer.byteLength(form) > MAX_COMMAND_BYTES)) return { allow: false, reason: TOO_LONG };
+    // What the typed command writes, with its contents, counts for each form: a form that blanks a written string must
+    // not lose what a later start runs.
+    if (forms[0] !== command) {
+      const typed = hiddenFindings(command, { ...zeroTouch, cwd, writesOnly: true }, env);
+      Object.assign(zeroTouch, { writtenFiles: typed.written, codeWrites: typed.codeWrites });
+    }
+    for (const form of forms) {
+      const rule = printsCredential(form) ? RULE.secret : judgeShell(form, cwd, classifyCommand(form, context), zeroTouch, env);
+      if (rule !== null) return skipStep({ projectRoot, run, plan, text: command, cwd, rule, tool: 'shell' });
+    }
+    return { allow: true };
   }
+  let verdict = classifyCommand(command, context);
   // The second reading (start-work-hidden.mjs): a secret, credential or environment dump in a hidden shape is refused and
   // never parked; any other shape a plain allow would let through (a run-written script that starts programs, inline code
   // that starts programs, a program-picking setting) waits as [X].
@@ -704,6 +794,16 @@ function guardActiveShellCall({ projectRoot, sessionId, command, cwd: eventCwd, 
   if (known) {
     known.count += 1;
     known.lastSeen = new Date().toISOString();
+    // A script that changed since the first parking is the one the answer is for, once the list has shown it again:
+    // the step takes the new stamps and leaves the shown list, so it is shown once more before it can run.
+    if (changedTargets(known).length) {
+      known.targets = parkedTargets(command, cwd);
+      known.parkedAt = known.lastSeen;
+      if (run.snapshot) {
+        run.snapshot.steps = run.snapshot.steps.filter((shown) => shown.id !== known.id);
+        run.snapshot.digest = snapshotDigest(run.snapshot.steps);
+      }
+    }
     if (!stored(projectRoot, run)) return { allow: false, reason: STATE_FULL };
     return { allow: false, reason: `${GUARD_STOPPED}\nLitGrok start-work already parked this exact call (asked ${known.count} times); do not retry it. Continue with ${next}; it waits in the wrap-up list.` };
   }
@@ -976,6 +1076,37 @@ function fingerprint(plan, run, lanes) {
   return sha(`${rows}|${run.parked.map((step) => step.id).join(',')}|${lanes.stuck}`).slice(0, 24);
 }
 
+// What a parked `git push` or `git tag` would send or mark, as a digest of the branches, tags and HEAD it reads
+// and the remote settings it reads them through; null for any other step, whose code or files may have changed
+// since it was shown. A list shown long ago still counts only while every step's digest is unchanged.
+const REFS_STEP = /^git(?:[ \t]+-C[ \t]+([\w./@-]+))?[ \t]+(?:push|tag)(?:[ \t]+[\w./@:^~=+"', -]+)?$/u;
+function refsOf(step, projectRoot) {
+  let dir = resolve(projectRoot, step.cwd ?? '');
+  const read = [];
+  let parts;
+  try {
+    parts = splitOperators(step.command).parts;
+  } catch {
+    return null;
+  }
+  for (const part of parts) {
+    const text = part.trim();
+    const [, folder] = /^cd[ \t]+([\w./@-]+)$/u.exec(text) ?? [];
+    const match = REFS_STEP.exec(text);
+    if (folder && !match) dir = resolve(dir, folder);
+    else if (!match) return null;
+    else {
+      const cwd = resolve(dir, match[1] ?? '');
+      for (const args of [['for-each-ref', 'refs/heads', 'refs/tags'], ['config', '--get-regexp', '^(remote|url|branch|push)\\.'], ['rev-parse', 'HEAD'], ['rev-parse', '--symbolic-full-name', 'HEAD']]) {
+        const { status, stdout } = spawnSync('git', args, { cwd, encoding: 'utf8', timeout: 5_000 });
+        if (status !== 0 && !(args[0] === 'config' && status === 1)) return null;
+        read.push(stdout);
+      }
+    }
+  }
+  return read.length ? sha(read.join('\0')).slice(0, 16) : null;
+}
+
 /**
  * Draws the wrap-up list and records its snapshot: the exact steps `lit approve` and `lit approve x` may run. Only
  * runnable steps are numbered, the newest INBOX_ROWS per tier, [B] before [X], each tier newest first; an answer
@@ -1024,7 +1155,7 @@ export function drawInbox(run, plan, { lead, projectRoot, budget = CONTEXT_CAP -
   }
   const heldOverflow = run.overflow?.held ?? 0;
   if (heldOverflow > 0) lines.push(`(${heldOverflow} more call${heldOverflow === 1 ? '' : 's'} could not be noted: the guard cannot check commands of their shape and had already noted the maximum number)`);
-  const snapshot = shown.map(({ step: { id, command, cwd, tier } }) => ({ id, command, cwd, tier }));
+  const snapshot = shown.map(({ step: { id, command, cwd, tier } }) => ({ id, command, cwd, tier, refs: refsOf({ command, cwd }, projectRoot) }));
   run.snapshot = { id: randomUUID(), steps: snapshot, digest: snapshotDigest(snapshot), nextId: run.nextId, shownAt: new Date().toISOString() };
   if (snapshot.length) lines.push(`(list ${run.snapshot.digest}: only these steps can be approved)`);
   const count = (tier) => {
@@ -1064,7 +1195,7 @@ function skippedText(run, projectRoot) {
 }
 
 const restoreLine = (run) => (run.fileSnapshot?.ok
-  ? `To put the project back as it was when the run started: ${codeSpan(`litgrok start-work restore ${run.workId}`)} (add \`--exact\` to also remove files made since).`
+  ? `To put the project back as it was when the run started: ${codeSpan(`litgrok start-work restore ${run.workId}`)} (add \`--exact\` to also remove files made since). What it replaces or removes is kept in \`.grok/litgrok/restored-over/\`.${leftOutText(run.fileSnapshot) ? ` The restore point ${leftOutText(run.fileSnapshot)}; a change or a delete in there cannot be undone.` : ''}`
   : '');
 
 /** What a zero-touch run says when it stops by itself: rows done, BLOCKED rows with reasons, skipped steps, the restore command. */
@@ -1207,7 +1338,7 @@ function driveActiveTurnEnd({ projectRoot, sessionId, event = {}, records = [], 
       run.checkTimedOut = key;
       return nudge('continue', `Every row of ${work} is ticked, but its Done-when check ${codeSpan(plan.check)} timed out after ${Math.round(checkCap(env) / 1000)} s, so the run is not proven done. Make the check faster; it runs again on the next turn.`, 1);
     }
-    const outward = run.parked.filter((step) => isOutward(step.command, { cwd: step.cwd, projectRoot }));
+    const outward = run.parked.filter((step) => keepsRunOpen(step, projectRoot));
     if (outward.length > 0) {
       return speak('wrap-up', drawInbox(run, plan, { lead: `${work}: every row is ticked and the check passed, but ${outward.length} parked step${outward.length === 1 ? '' : 's'} may reach outside the project, so the run waits for you.`, projectRoot, budget: listBudget }));
     }
@@ -1386,7 +1517,7 @@ function runOutwardStep(step, deadline) {
 // replay before its next step, and a list emptied meanwhile (`lit deny`, `lit clear`) gets nothing back.
 
 // Phase one, under the lock: the steps the last list armed for this tier, or the lines saying why none run.
-function replayQueue(run, tier) {
+function replayQueue(run, tier, projectRoot) {
   // The run file is refused to every guarded tool; a snapshot that no longer matches its recorded digest was
   // edited some other way, so nothing in it runs (C-4).
   if (run.snapshot && run.snapshot.digest !== snapshotDigest(run.snapshot.steps ?? [])) {
@@ -1397,7 +1528,17 @@ function replayQueue(run, tier) {
   const snapshot = order.filter((step) => step.tier === tier).sort((left, right) => left.id - right.id);
   if (snapshot.length === 0) return { lines: [`No [${tier}] step was in the last list shown, so nothing ran.`] };
   // A list shown long ago is not what the user has in mind now: nothing runs, and the next turn end shows it again.
-  if (!(Date.now() - Date.parse(run.snapshot.shownAt ?? '') <= LIST_FRESH_MS)) {
+  // It still counts when it is exactly the queue and every step in it is a `git push` or `git tag` whose branches,
+  // tags, HEAD and remote settings are as they were when it was shown.
+  const stillTheList = () => {
+    const queue = run.parked.filter((step) => step.tier === tier && !step.hold);
+    if (queue.length !== snapshot.length) return false;
+    return queue.every((step) => {
+      const shown = snapshot.find((candidate) => candidate.id === step.id && candidate.command === step.command && candidate.cwd === step.cwd && candidate.tier === step.tier);
+      return Boolean(shown?.refs) && !changedTargets(step).length && shown.refs === refsOf(step, projectRoot);
+    });
+  };
+  if (!(Date.now() - Date.parse(run.snapshot.shownAt ?? '') <= LIST_FRESH_MS) && !stillTheList()) {
     return { lines: ['LitGrok start-work ran nothing: the list you answered is more than 30 minutes old. The next turn end shows the list as it is now; answer that one.'] };
   }
   // A step of this tier parked after the list was drawn means the list the user answered is not the queue any more:
@@ -1572,7 +1713,7 @@ function takeQueue(args, { tier, trimmed }) {
   const run = activeRun(projectRoot, sessionId);
   if (!run) return { answer: applyRunAnswer(args) };
   const plan = readPlan(projectRoot, run.plan);
-  const queue = replayQueue(run, tier);
+  const queue = replayQueue(run, tier, projectRoot);
   // Only a list the user sees through the Stop relay is ever armed (M5), so the answer uses it up and arms none.
   run.snapshot = null;
   if (queue.lines) {
@@ -1684,6 +1825,7 @@ function cancelAt({ root, projectRoot, sessionId, prompt }) {
 }
 
 export function applyAnswer({ projectRoot, sessionId, prompt, event = {}, env = process.env }) {
+  recordNamedReads({ projectRoot, sessionId, prompt, env });
   let kind = answerKind(prompt);
   if (kind === null && typeof prompt === 'string' && PLAIN_PAUSE.test(prompt.trim())) {
     const run = activeRun(projectRoot, sessionId);

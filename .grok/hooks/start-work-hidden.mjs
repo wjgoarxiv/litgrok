@@ -25,6 +25,8 @@ import { inflateSync } from 'node:zlib';
 import { lex, newScope } from './start-work-lex.mjs';
 import { protectedReason, realish } from './start-work-shell.mjs';
 import { RULE, codeRule, historyVerb, releaseVerb } from './start-work-zero-touch.mjs';
+import { inMadeFolder } from './start-work-plain-forms.mjs';
+import { startedCommands } from './start-work-started-commands.mjs';
 
 const PRODUCT_SKILLS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'skills');
 
@@ -75,7 +77,7 @@ const SAFE_READ = new RegExp([
   String.raw`process\.env\.${SAFE_KEY}\b`, String.raw`process\.env\[\s*["']${SAFE_KEY}["']\s*\]`,
   String.raw`\$ENV\{\s*["']?${SAFE_KEY}["']?\s*\}`, String.raw`ENV\[\s*["']${SAFE_KEY}["']\s*\]`, String.raw`ENVIRON\[\s*["']${SAFE_KEY}["']\s*\]`,
 ].join('|'), 'u');
-const CREDENTIAL_IN_CODE = /\bprintenv\b|\bgh\s+auth\s+(?:token\b|status\b[^"'\n]*(?:\s-t\b|--show-token))|\bgit\b[^"'\n|;]*?\s(?:credential\b|var\s+-l\b|config\s+(?:-l|--list)\b)|\bsecurity\s+(?:find-\w+-password|dump-keychain)/u;
+const CREDENTIAL_IN_CODE = /\bprintenv\b|\bgh\s+auth\s+(?:token\b|status\b[^"'\n]{0,300}?(?:\s-t\b|--show-token))|\bgit\b[^"'\n|;]{0,300}?\s(?:credential\b|var\s+-l\b|config\s+(?:-l|--list)\b)|\bsecurity\s+(?:find-\w+-password|dump-keychain)/u;
 const SECRET_LITERAL = /(?:^|[\s"'`(/\\=,])(?:\.env(?:\.(?!example\b|sample\b|template\b)[\w.-]*)?|id_(?:rsa|dsa|ecdsa|ed25519)|\.netrc|\.npmrc|\.pypirc|\.git-credentials|[\w.-]+\.(?:pem|p12|pfx))(?=$|[\s"'`)\\,])|(?:^|[\s"'`/])\.(?:ssh|aws|gnupg)\/|\.config\/gh\/|Library\/Keychains|\.claude\/\.credentials/u;
 const CODE_TREE_DELETE = /\b(?:rmtree|rmSync|rmdirSync|removedirs|remove_dir_all|rm_rf|rm_r|rimraf)\b|\bfs(?:\.promises)?\.rm\b|\bfsp?\.rm\s*\(/u;
 const CODE_WRITES = /\bopen\s*\([^)]*,\s*["'][wa]|\bwrite_?(?:text|bytes|file)|\bwriteFile\w*|\bfs\.(?:write|append|copy|rename|symlink)\w*|\bcreateWriteStream\b|\bFile\.(?:write|open)|\bfile_put_contents\b|\bshutil\.(?:copy|move)/u;
@@ -84,6 +86,12 @@ const PRELOAD_NAMES = new Set(['NODE_OPTIONS', 'PYTHONSTARTUP', 'LD_PRELOAD', 'D
 const PROGRAM_VARS = /^(?:GIT_SSH|GIT_SSH_COMMAND|GIT_EXTERNAL_DIFF|GIT_ASKPASS|SSH_ASKPASS|GIT_PROXY_COMMAND|GIT_EXEC_PATH|GIT_CONFIG_PARAMETERS|GIT_CONFIG_COUNT|GIT_CONFIG_KEY_\d+|GIT_CONFIG_VALUE_\d+|GIT_CONFIG|GIT_CONFIG_GLOBAL|GIT_CONFIG_SYSTEM|GIT_TEMPLATE_DIR|GIT_DIR|GIT_COMMON_DIR|GIT_WORK_TREE|GIT_INDEX_FILE|LESSOPEN|LESSCLOSE|MAKEFLAGS_PROGRAM)$|^npm_config_(?:script[-_]shell|shell|editor|git|node[-_]options|userconfig|globalconfig|browser|viewer|call|onload[-_]script|init[-_]module)$/iu;
 const VIEWER_VARS = /^(?:PAGER|GIT_PAGER|MANPAGER|GIT_EDITOR|GIT_SEQUENCE_EDITOR|EDITOR|VISUAL)$/u;
 const PLAIN_VIEWER = /^(?:(?:cat|less|more|true|:)(?:\s+-[\w-]+)*)?$/u;
+// For the started-commands reader (start-work-started-commands.mjs): an environment assignment that makes a program
+// load or run something else.
+const loadsCode = (name, value) => name === 'PATH'
+  || (!/^env$/iu.test(name) && (PRELOAD_NAMES.has(name) || PROGRAM_VARS.test(name)
+    || (VIEWER_VARS.test(name) && !PLAIN_VIEWER.test(String(value ?? '').trim()))));
+const secretName = (value) => SECRET_FILE.test(String(value).replace(/^~(?=\/)/u, '/HOME'));
 const NODE_LOADERS = /^(?:-r|--require|--import|--loader|--experimental-loader|--preload)(?:=|$)|^-r./u;
 const NPM_PROGRAM_FLAG = /^--(?:script-shell|shell|editor|git|node-options|userconfig|globalconfig|browser|viewer|onload-script|init-module)(?:=|$)/u;
 const GIT_PROGRAM_SETTING = /^(?:alias\.[^=]+=|core\.(?:sshCommand|pager|editor|fsmonitor|hooksPath|askPass)=|credential\.helper=|(?:diff|merge)\.[^=]+\.(?:command|textconv|driver)=|sequence\.editor=|gpg\.program=|uploadpack\.packObjectsHook=|http\.proxy=|url\..*=|protocol\.(?:\w+\.)?allow=)/iu;
@@ -133,11 +141,14 @@ function newState(ctx, depth = 0) {
     home,
     cwd: ctx.cwd ?? null,
     prevCwd: null,
-    written: new Map(),
+    written: ctx.writtenFiles instanceof Map ? new Map(ctx.writtenFiles) : new Map(ctx.writtenFiles ?? []),
     mutated: false,
+    // An earlier step of this call may have changed which files are there.
+    changed: false,
+    dots: false,
     dirtyAll: false,
     depth,
-    found: { secret: null, action: null },
+    found: { secret: null, action: null, starts: [], startsBad: false },
     steps: 0,
   };
 }
@@ -295,7 +306,7 @@ function sameAsSnapshot(path, size, st) {
   try {
     // The native real path keeps the stored letter case, which a case-insensitive file system hides from the plain one.
     const rel = relative(realpathSync.native(projectReal), realpathSync.native(path)).split('\\').join('/');
-    if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return false;
+    if (rel === '' || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) return false;
     const body = readFileSync(path);
     const blob = createHash('sha1').update(`blob ${body.length}\0`).update(body).digest('hex');
     const found = spawnSync('git', ['--git-dir', join(projectReal, SNAPSHOT_STORE), 'rev-parse', '-q', '--verify', `${snapshot.ref}:${rel}`], { encoding: 'utf8', timeout: 1500, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -333,6 +344,28 @@ function globMayHitSecret(text, st) {
   } catch {
     return true;
   }
+  // A pattern that can only meet dot files (it starts with one, or the command turns dot globs on, or its `(D)`
+  // qualifier does) matches the secret samples it can name, whatever stands there now.
+  const dots = st.dots || tail.startsWith('.') || tail.includes('(.D)') || tail.includes('(D)');
+  let samplePattern = pattern;
+  try {
+    samplePattern = globRegexp(tail.replace(/\([^()]*\)$/u, ''));
+  } catch { /* the pattern as it stands */ }
+  if (dots && SECRET_SAMPLES.some((name) => samplePattern.test(name))) return true;
+  // A glob in the last part is judged by the files that are there now (`*` does not match a dot file), unless an
+  // earlier step of the same command already wrote something: then what stands there may not be what the glob meets.
+  const segments = text.split('/');
+  const globAt = segments.findIndex((part) => /[*?[]/u.test(part));
+  if (globAt === segments.length - 1 && !st.mutated && !st.changed && /^[\w.*?@%+,-]+$/u.test(tail)) {
+    const dir = abs(st, segments.slice(0, globAt).join('/') || '.');
+    if (dir !== null) {
+      try {
+        return readdirSync(dir).filter((name) => pattern.test(name) && (segments[globAt].startsWith('.') || !name.startsWith('.'))).some((name) => secretPath(join(dir, name), st));
+      } catch {
+        return true;
+      }
+    }
+  }
   if (SECRET_SAMPLES.some((name) => pattern.test(name))) return true;
   // A glob in a hidden home folder (`~/.ssh/*`) or one that reaches a secret folder.
   const full = abs(st, text.replace(/[*?[].*$/u, ''));
@@ -342,7 +375,11 @@ function globMayHitSecret(text, st) {
 // ---- code ----------------------------------------------------------------------------------------------
 
 /** The findings for a piece of code a program reads from its arguments, stdin or a file. */
-function judgeCode(text, st, { inline, awk = false, lang = '' }) {
+function judgeCode(text, st, { inline, awk = false, lang = '', file = null, readStarts = false }) {
+  if (st.ctx.writesOnly) {
+    st.dirtyAll ||= CODE_WRITES.test(text);
+    return null;
+  }
   if (text.length > MAX_FILE) return flagAction(st, HIDDEN_RULE.unreadable);
   if (ENV_DUMP.test(text) || CREDENTIAL_IN_CODE.test(text)) flagSecret(st);
   // One safe single-name read is no secret read; any other mention of the environment is.
@@ -352,19 +389,38 @@ function judgeCode(text, st, { inline, awk = false, lang = '' }) {
     if (!SAFE_READ.test(here.slice(0, 80)) && !SAFE_READ.test(around)) flagSecret(st);
   }
   if (inline && SECRET_LITERAL.test(text)) flagSecret(st);
+  let extracted = false;
   const spawns = STARTS_PROGRAMS.test(text) || OTHER_SPAWNERS.test(text) || (awk && AWK_PIPES.test(text)) || (BACKTICK_LANGS.test(lang) && text.includes('`'));
   if (spawns) {
-    flagAction(st, inline ? HIDDEN_RULE.inline : HIDDEN_RULE.script);
-    // What the code hands to a shell is read as shell text, so a secret or a forbidden verb in it is still named.
-    for (const match of text.matchAll(/(?:"((?:[^"\\]|\\.){3,300})"|'((?:[^'\\]|\\.){3,300})')/gu)) {
-      if (st.depth < MAX_DEPTH - 1) judgeBody(match[1] ?? match[2], st);
+    // The programs this code starts are read as shell commands for the guard to judge (start-work-started-commands.mjs);
+    // a start that cannot be read keeps the refusal below, with the shell text of its strings read as before.
+    let found = null;
+    if (readStarts) {
+      try {
+        found = startedCommands(text, lang, { file, cwd: st.cwd, loads: loadsCode, secret: secretName });
+      } catch {
+        found = null;
+      }
+    }
+    if (found !== null) {
+      extracted = true;
+      st.found.starts.push(...found.map((command) => ({ command, cwd: st.cwd })));
+    } else {
+      st.found.startsBad = true;
+      flagAction(st, inline ? HIDDEN_RULE.inline : HIDDEN_RULE.script);
+      // What the code hands to a shell is read as shell text, so a secret or a forbidden verb in it is still named.
+      for (const match of text.matchAll(/(?:"((?:[^"\\]|\\.){3,300})"|'((?:[^'\\]|\\.){3,300})')/gu)) {
+        if (st.depth < MAX_DEPTH - 1) judgeBody(match[1] ?? match[2], st);
+      }
     }
   }
-  const forbidden = codeRule(text);
+  // When every start was read, the verbs in its data strings are not runs: `console.log('git push')` beside a clean spawn.
+  const forbidden = extracted ? null : codeRule(text);
   if (forbidden) flagAction(st, forbidden);
-  if (CODE_TREE_DELETE.test(text)) {
+  // The started-commands reader gives each delete it read as an `rm`.
+  if (!extracted && CODE_TREE_DELETE.test(text)) {
     const literals = [...text.matchAll(/["'`]([^"'`\n]{1,200})["'`]/gu)].map((match) => match[1]).filter((value) => /^(?:\/|~|\.\.|\$)/u.test(value) || /\/\.\.\//u.test(value));
-    if (literals.some((value) => !insideRoots(abs(st, value), st))) flagAction(st, HIDDEN_RULE.delete);
+    if (literals.some((value) => !insideRoots(abs(st, value.replace(/^\$\{?HOME\}?\//u, '~/')), st))) flagAction(st, HIDDEN_RULE.delete);
   }
   if (CODE_WRITES.test(text)) st.dirtyAll = true;
 }
@@ -375,7 +431,7 @@ function insideRoots(path, st) {
   const roots = [st.ctx.projectReal, ...(st.ctx.charter ?? []).map((grant) => grant.repo), ...(st.ctx.scopeWrite ?? [])].filter(Boolean).map((root) => realish(root) ?? root);
   return roots.some((root) => {
     const rel = relative(root, real);
-    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+    return rel === '' || (rel.split(/[\\/]/u)[0] !== '..' && !isAbsolute(rel));
   });
 }
 
@@ -388,7 +444,7 @@ function runFile(word, st, kind, { entry = true, lang = '' } = {}) {
   const state = fileState(path, st);
   if (state.how === 'bad' || state.how === 'special') return flagAction(st, HIDDEN_RULE.unreadable);
   if (state.how === 'missing') {
-    if (entry && st.mutated) flagAction(st, HIDDEN_RULE.unreadable);
+    if (entry && (st.mutated || st.dirtyAll)) flagAction(st, HIDDEN_RULE.unreadable);
     return null;
   }
   if (st.dirtyAll && state.how !== 'call') return flagAction(st, HIDDEN_RULE.unreadable);
@@ -404,7 +460,7 @@ function runFile(word, st, kind, { entry = true, lang = '' } = {}) {
     if (text === null) return flagAction(st, HIDDEN_RULE.unreadable);
   }
   if (ownCopy(path, text)) return null;
-  return judgeFileText(text, st, kind, lang || langOf(path, text));
+  return judgeFileText(text, st, kind, lang || langOf(path, text), { file: path, readStarts: Boolean(st.ctx.readsStarts) && state.how === 'run' });
 }
 // A file under a `.grok/skills/<skill>/` folder whose bytes equal the packaged copy of this install is the product's own.
 function ownCopy(path, text) {
@@ -419,10 +475,12 @@ function langOf(path, text) {
   if (head) return head;
   return { pl: 'perl', rb: 'ruby', php: 'php', lua: 'lua', R: 'R', awk: 'awk', applescript: 'osascript', scpt: 'osascript' }[path.split('.').at(-1)] ?? '';
 }
-function judgeFileText(text, st, kind, lang = '') {
+// `readStarts`: a script the run wrote earlier. One written and run in the same call was seen by nobody, so any start in it
+// refuses it, like inline code.
+function judgeFileText(text, st, kind, lang = '', { file = null, readStarts = false } = {}) {
   if (kind === 'shell') return judgeText(text, st, { body: true });
   if (kind === 'make') return judgeText(text.replace(/^\t+/gmu, ''), st, { body: true });
-  return judgeCode(text, st, { inline: false, awk: kind === 'awk', lang });
+  return judgeCode(text, st, { inline: false, awk: kind === 'awk', lang, file, readStarts: readStarts && kind === 'code' });
 }
 const kindOfFile = (path, text) => {
   const shebang = /^#!\s*(\S+)(?:\s+(\S+))?/u.exec(text ?? '');
@@ -449,11 +507,14 @@ function judgeText(text, st, { body = false } = {}) {
   const read = lex(text, scope);
   if (read.bad) flagAction(st, HIDDEN_RULE.unreadable);
   const inner = body ? { ...st, depth: st.depth + 1, found: st.found } : st;
+  if (read.commands.length > 1 && /\b(?:for|while|until)\b/u.test(text)) inner.changed = true;
   for (const command of read.commands) {
     st.steps += 1;
     if (st.steps > 4000) return flagAction(st, HIDDEN_RULE.unreadable);
     judgeCommand(command, body ? inner : st, read);
+    if (command.words.length && !PURE.has(command.words[0].text) && command.words[0].text !== 'cd') inner.changed = true;
     if (body) {
+      st.changed ||= inner.changed;
       st.mutated ||= inner.mutated;
       st.dirtyAll ||= inner.dirtyAll;
     }
@@ -464,6 +525,7 @@ function judgeBody(text, st) {
   const child = { ...st, depth: st.depth + 1, written: st.written, found: st.found };
   judgeText(text, child, {});
   st.mutated ||= child.mutated;
+  st.changed ||= child.changed;
   st.dirtyAll ||= child.dirtyAll;
   st.steps = child.steps;
 }
@@ -763,6 +825,23 @@ function verb(prog, args, envs, command, st, normal) {
     }
     return null;
   }
+  // sed's `e` command runs a shell command for each input line: judge that command (it may run a file this call wrote).
+  if (name === 'sed' || name === 'gsed') {
+    for (const [at, text] of texts.entries()) {
+      const found = /(?:^|[\d;\/\{])e\s+(\S[\s\S]*)$/u.exec(text);
+      if (!found) continue;
+      judgeBody(found[1].replace(/['"]$/u, ''), st);
+      // The command runs for each input line, and a file this call wrote holds the lines it would run.
+      for (const input of texts.slice(at + 1)) {
+        if (input.startsWith('-')) continue;
+        const path = abs(st, input);
+        const state = path === null ? null : fileState(path, st);
+        if (state?.how === 'call' && state.text) judgeBody(state.text, st);
+      }
+    }
+  }
+  // `set -4` / `setopt globdots` turns dot globs on: a later `*` in this command can meet a dot file.
+  if ((name === 'set' && texts.some((text) => /^-\w*4\w*$/u.test(text))) || (name === 'setopt' && texts.some((text) => /globdots/iu.test(text)))) st.dots = true;
   if (name === 'setopt' && texts.some((text) => /glob_?subst/iu.test(text))) return flagAction(st, HIDDEN_RULE.unreadable);
   if (name === 'set' && texts.some((text) => /glob_?subst/iu.test(text))) return flagAction(st, HIDDEN_RULE.unreadable);
   switch (true) {
@@ -900,6 +979,8 @@ function shellProgram(name, args, command, st) {
   let index = 0;
   let codeAt = -1;
   let stdin = false;
+  let syntaxOnly = false;
+  let sawOption = false;
   while (index < args.length) {
     const text = args[index].text;
     if (text === '--') {
@@ -912,10 +993,21 @@ function shellProgram(name, args, command, st) {
       break;
     }
     if (!/^[-+]/u.test(text)) break;
-    if (['-O', '+O', '-o', '+o', '--rcfile', '--init-file'].includes(text)) index += 2;
-    else if (/^-[A-Za-z]+$/u.test(text)) {
+    if (['-O', '+O', '-o', '+o', '--rcfile', '--init-file'].includes(text) || /^[-+][A-Za-z]*[oO]$/u.test(text)) {
+      // An option by name can turn `-n` off (`+eo noexec`).
+      sawOption = true;
+      if (text.startsWith('-') && text.includes('c')) codeAt = index;
+      if (text.startsWith('-') && text.includes('s')) stdin = true;
+      index += 2;
+    } else if (/^-[A-Za-z]+$/u.test(text)) {
       if (text.includes('c')) codeAt = index;
       if (text.includes('s')) stdin = true;
+      if (text.includes('n')) syntaxOnly = true;
+      if (/o/iu.test(text)) sawOption = true;
+      index += 1;
+    } else if (/^\+[A-Za-z]+$/u.test(text)) {
+      if (text.includes('n')) syntaxOnly = false;
+      if (/o/iu.test(text)) sawOption = true;
       index += 1;
     } else index += 1;
   }
@@ -925,6 +1017,8 @@ function shellProgram(name, args, command, st) {
     const text = bodyText(bodyWord, st);
     return text === null ? flagAction(st, HIDDEN_RULE.unreadable) : judgeBody(text, st);
   }
+  // `bash -n file` only parses the file; `+n` turns that back off.
+  if (syntaxOnly && !sawOption && codeAt < 0 && !stdin) return null;
   if (stdin || index >= args.length) return judgeStdin('shell', command, st);
   const script = args[index];
   if (script.text === '/dev/stdin') return judgeStdin('shell', command, st);
@@ -966,7 +1060,7 @@ function runnerProgram(runner, name, args, envs, command, st, normal) {
         if (codeWord.exp || attached) {
           // A code flag with its code attached (`-c<code>`) is read, and refused: the reader cannot be sure how the shell cut it.
           flagAction(st, HIDDEN_RULE.unreadable);
-          judgeCode(codeWord.text, st, { inline: true });
+          judgeCode(codeWord.text, st, { inline: true, lang: name });
           return null;
         }
       }
@@ -976,6 +1070,14 @@ function runnerProgram(runner, name, args, envs, command, st, normal) {
     if (moduleFlag?.test(text) && text.includes('m')) {
       const moduleName = args[index + 1]?.text;
       if (moduleName) pythonModule(moduleName, pythonPath, st);
+      // A module that runs files it is given (`python -m pytest a.py`) runs those files too.
+      if (/^(?:pytest|unittest|doctest|coverage|trace|pdb|cProfile|profile|runpy|nose2?|IPython)$/u.test(moduleName ?? '')) {
+        for (const file of args.slice(index + 2)) {
+          if (!/\.py$/u.test(file.text) || file.exp || file.glob) continue;
+          const path = abs(st, file.text);
+          if (path !== null && ['call', 'run'].includes(fileState(path, st).how)) runFile(file, st, 'code', { entry: true, lang: name });
+        }
+      }
       return null;
     }
     if (text === '-') return judgeStdin(runner.kind, command, st, name);
@@ -1008,12 +1110,14 @@ function runnerProgram(runner, name, args, envs, command, st, normal) {
     if (/\{\}/u.test(text)) return flagAction(st, HIDDEN_RULE.unreadable);
     if (state.how === 'missing') {
       const looksLikeScript = /\.[A-Za-z0-9]{1,5}$|\//u.test(text);
-      if (looksLikeScript) return st.mutated ? flagAction(st, HIDDEN_RULE.unreadable) : null;
+      if (looksLikeScript) return st.mutated || st.dirtyAll ? flagAction(st, HIDDEN_RULE.unreadable) : null;
       index += 1;
       continue;
     }
     sawEntry = true;
-    if (!parseOnly) runFile(word, st, runner.kind === 'awk' ? 'awk' : 'code', { entry: true, lang: name });
+    // `node --test` on a test-named file: its own starts are the test suite's business, not a script this run wrote.
+    const testRun = Boolean(st.ctx.readsStarts) && /^(?:node|nodejs)$/u.test(name) && texts.slice(0, index).includes('--test') && !text.split('/').includes('..') && /(?:^|\/)tests?\/|\.(?:test|spec)\.[A-Za-z0-9]+$/u.test(text);
+    if (!parseOnly && !testRun) runFile(word, st, runner.kind === 'awk' ? 'awk' : 'code', { entry: true, lang: name });
     return null;
   }
   if (!sawEntry && normal.viaXargs && runner) return flagAction(st, HIDDEN_RULE.unreadable);
@@ -1096,12 +1200,12 @@ function findProgram(args, st, normal) {
       if (inner[0].exp) flagAction(st, HIDDEN_RULE.unreadable);
     }
     if (basename(peeled.prog) === 'rm' && wordTexts(peeled.args).some((text) => /^-[A-Za-z]*[rR]|^--recursive$/u.test(text))) {
-      for (const start of starts) if (!insideRoots(abs(st, start.text), st)) flagAction(st, HIDDEN_RULE.delete);
+      for (const start of starts) { const p = abs(st, start.text); if (!insideRoots(p, st) && !(p && inMadeFolder(p))) flagAction(st, HIDDEN_RULE.delete); }
     }
     judgeCommand({ words: inner, redirs: [], here: [], pipeFrom: null, sub: true }, { ...st, found: st.found, written: st.written });
     at = end;
   }
-  if (deleting) for (const start of starts) if (!insideRoots(abs(st, start.text), st)) flagAction(st, HIDDEN_RULE.delete);
+  if (deleting) for (const start of starts) { const p = abs(st, start.text); if (!insideRoots(p, st) && !(p && inMadeFolder(p))) flagAction(st, HIDDEN_RULE.delete); }
   if (starts.some((word) => word.exp) && texts.includes('-exec') === false && deleting) flagAction(st, HIDDEN_RULE.unreadable);
   if (normal.viaXargs) st.mutated = true;
   return null;
@@ -1167,7 +1271,8 @@ function gitProgram(args, envs, st) {
   const sub = texts[at] ?? '';
   const rest = texts.slice(at + 1);
   if (args[at]?.exp || args[at]?.indirect) flagAction(st, RULE.expanded);
-  if (repoDir === null) flagAction(st, HIDDEN_RULE.unreadable);
+  // For a program a script starts, a git verb that only reads is the same in a folder the reader cannot name (`$UNKNOWN`).
+  if (repoDir === null && !(st.ctx.started && /^(?:log|status|diff|show|blame|grep|ls-files|rev-parse|describe|shortlog|branch|tag|remote|var|cat-file|ls-tree|whatchanged|count-objects|verify-pack|show-ref|for-each-ref|name-rev|check-ignore|check-attr)$/u.test(sub))) flagAction(st, HIDDEN_RULE.unreadable);
   else gitConfigRisk(repoDir, st);
   if (/^(?:send-pack|http-push|send-email|imap-send|push|fast-import|daemon|shell|http-backend|receive-pack|upload-pack)$/u.test(sub) && sub !== 'push') flagAction(st, HIDDEN_RULE.send);
   for (const word of rest) {
@@ -1220,7 +1325,7 @@ function rmProgram(texts, args, st) {
     if (recursive) {
       if (word.exp || word.glob && word.text.startsWith('/')) return flagAction(st, HIDDEN_RULE.unreadable);
       const path = abs(st, word.text);
-      if (path === null || !insideRoots(path, st)) flagAction(st, HIDDEN_RULE.delete);
+      if (path === null || (!insideRoots(path, st) && !inMadeFolder(path))) flagAction(st, HIDDEN_RULE.delete);
     }
   }
   st.mutated = true;
@@ -1561,7 +1666,9 @@ function inlineCodeWrites(texts) {
 /**
  * The hidden-shape findings of one shell call: `{ secret, action }`, each a rule text or null. `ctx` is the guard context
  * of start-work-run.mjs (`cwd`, `projectReal`, `homes`, `extraRoots`, `readRoots`, `charter`, `scopeWrite`) plus
- * `startedMs`, the run start in milliseconds, and `home`.
+ * `startedMs`, the run start in milliseconds, and `home`. With `ctx.readsStarts` (zero-touch) it also gives `starts`, what
+ * the scripts this run wrote start, as shell commands (`{ command, cwd }`) for the guard to judge; `written`, the files the
+ * call writes; and `codeWrites`, whether code in it writes files. `ctx.writesOnly` reads code for nothing but that.
  */
 export function hiddenFindings(command, ctx, env = process.env) {
   const st = newState({ ...ctx, home: ctx.home ?? env.HOME ?? '/home/x', cwd: ctx.cwd ?? null });
@@ -1570,6 +1677,7 @@ export function hiddenFindings(command, ctx, env = process.env) {
   } catch {
     flagAction(st, HIDDEN_RULE.unreadable);
   }
-  return st.found;
+  const { secret, action, starts, startsBad } = st.found;
+  return ctx.readsStarts ? { secret, action, starts: startsBad ? [] : starts, written: st.written, codeWrites: st.dirtyAll } : { secret, action };
 }
 

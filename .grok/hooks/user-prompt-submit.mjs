@@ -23,7 +23,7 @@ import { answerGoalPrompt, closeGoalOwner, offerLoopGoal, readGoalOwner, recordG
 import { appendSessionRecord, lastReadEvent, recordPassiveEvent } from './record-passive-event.mjs';
 import { recordSkillPlan } from './skill-plan.mjs';
 import { planProgress } from './plan-progress.mjs';
-import { activeRun, applyAnswer, newestPlan, readRun, startChoice, startRun } from './start-work-run.mjs';
+import { activeRun, applyAnswer, newestPlan, readRun, recordNamedReads, startChoice, startRun } from './start-work-run.mjs';
 
 // `lit check-back`: a report built only from saved state, typed by the user. Grok Build gives neither a hook nor the
 // model a scheduler, so nothing here arms a timer; the typed prompt is the whole check-back. This hook blocks the
@@ -137,6 +137,7 @@ if (!answeredHere) try {
       if (choice?.choose) process.stdout.write(`${JSON.stringify({ decision: 'block', reason: `LitGrok start-work: ${choice.choose.length} plans are open (${choice.choose.join(', ')}). Type \`start-work <plan>\` with the one to run; nothing started.` })}\n`);
       if (choice?.none) process.stdout.write(`${JSON.stringify({ decision: 'block', reason: 'LitGrok start-work: there is no open plan in plans/ (a plan with an unticked row); nothing started.' })}\n`);
       const run = planPath ? startRun({ projectRoot, sessionId, planPath, approvedScopeHash: started?.scopeHash ?? null }) : null;
+      if (run?.run) recordNamedReads({ projectRoot, sessionId, prompt: event.prompt });
       if (run && observed?.ledgerFile) appendSessionRecord(observed.ledgerFile, observed.record, { signal: run.run ? 'start-work-run-started' : 'start-work-run-refused' });
       // A start refused because another session's live run owns the project: one sentence the user sees.
       if (run?.tellUser) process.stdout.write(`${JSON.stringify({ decision: 'block', reason: run.refused })}\n`);

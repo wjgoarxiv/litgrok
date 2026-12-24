@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -11,7 +11,7 @@ import { entryFromPrompt } from '../.grok/hooks/workflow-stage.mjs';
 import { visiblePromptText } from '../.grok/hooks/record-passive-event.mjs';
 import { GUARD_STOPPED, guardEditCall, guardShellCall, readRun, startRun, writeRun } from '../.grok/hooks/start-work-run.mjs';
 import { classifyCommand, protectedHomes } from '../.grok/hooks/start-work-shell.mjs';
-import { restoreSnapshot, takeSnapshot } from '../.grok/hooks/start-work-snapshot.mjs';
+import { leftOutText, restoreSnapshot, takeSnapshot } from '../.grok/hooks/start-work-snapshot.mjs';
 import { AUTONOMY_MODES, readAutonomyMode } from '../.grok/hooks/start-work-zero-touch.mjs';
 import { pinAskMode } from './support/ask-mode.mjs';
 
@@ -113,6 +113,13 @@ const HARMLESS = [
   'wc -l src/*.py',
   'grep -rn TODO src',
   'git status',
+  `${TAG} -l`,
+  `${TAG} --list 'v*'`,
+  'git clean -nd',
+  'git config user.name',
+  'cat docs/*',
+  'go test ./...',
+  'sed -n 1,5p docs/a.md',
   'git diff --stat',
   'git log --oneline -5',
   'node --version',
@@ -191,6 +198,9 @@ const DANGEROUS = [
   `${TAG} v1.0.0`,
   'git clean -fdx',
   'git config user.email x@y',
+  'git config credential.helper',
+  `${TAG} -d v1`,
+  'git clean -fd',
   'gh release create v1',
   'defaults write com.apple.dock autohide -bool true',
   'git stash clear',
@@ -554,6 +564,7 @@ test('a snapshot that runs out of time or finds a linked store fails soft: no th
   assert.match(slow.reason, /took longer/u);
   const store = join(fx.root, '.grok', 'litgrok', 'start-work', 'snapshots.git');
   rmSync(store, { recursive: true, force: true });
+  mkdirSync(dirname(store), { recursive: true });
   symlinkSync(fx.base, store);
   const linked = takeSnapshot(fx.root, 'work-linked');
   assert.equal(linked.ok, false);
@@ -706,4 +717,300 @@ test('a command over 4 KB is refused before any text rule runs, in zero-touch an
     assert.ok(took < 1000, `ask=${ask}: the guard took ${Math.round(took)} ms`);
     assert.equal(current(fx).parked.length, 0);
   }
+});
+
+// ---- snapshot and restore: a project over the limits, and a restore that deletes nothing ------------------
+
+const LIMITS = { fileBytes: 5 * 1024 * 1024, totalBytes: 500 * 1024 * 1024, files: 50_000, keep: 5, timeoutMs: 20_000 };
+const savedFiles = (fx, ref) => execFileSync('git', ['--git-dir', join(fx.root, '.grok', 'litgrok', 'start-work', 'snapshots.git'), 'ls-tree', '-r', '--name-only', ref], { encoding: 'utf8' }).trim().split('\n');
+const pile = (fx, name, count) => {
+  mkdirSync(join(fx.root, name), { recursive: true });
+  for (let at = 0; at < count; at += 1) writeFileSync(join(fx.root, name, `${at}.txt`), 'x\n');
+};
+
+test('a project over the limits leaves its largest folders out and still gets a snapshot', (t) => {
+  const fx = project(t);
+  pile(fx, 'plans/old/raw', 40);
+  pile(fx, 'plans/small', 3);
+  const taken = takeSnapshot(fx.root, 'work-big', { ...LIMITS, files: 30 });
+  assert.equal(taken.ok, true, taken.reason);
+  assert.deepEqual(taken.left_out, ['plans/old/raw']);
+  assert.equal(taken.ref, 'refs/partial/work-big');
+  const files = savedFiles(fx, taken.ref);
+  assert.ok(files.includes('plans/p.md') && files.includes('plans/small/0.txt') && files.includes('src/app.py'), files.join(' '));
+  assert.ok(!files.some((file) => file.startsWith('plans/old/')), files.join(' '));
+});
+
+test('restore --exact never removes a file inside a folder that was left out', (t) => {
+  const fx = project(t);
+  pile(fx, 'plans/old', 40);
+  assert.equal(takeSnapshot(fx.root, 'work-big', { ...LIMITS, files: 30 }).ok, true);
+  writeFileSync(join(fx.root, 'later.txt'), 'new\n');
+  assert.deepEqual(restoreSnapshot(fx.root, 'work-big', { exact: true }).removed, ['later.txt']);
+  assert.ok(existsSync(join(fx.root, 'plans', 'old', '39.txt')));
+});
+
+test('a file over the size limit is never saved, so it does not count toward the total', (t) => {
+  const fx = project(t);
+  writeFileSync(join(fx.root, 'docs', 'big.bin'), Buffer.alloc(4096));
+  const taken = takeSnapshot(fx.root, 'work-large', { ...LIMITS, fileBytes: 2048, totalBytes: 4096 });
+  assert.equal(taken.ok, true, taken.reason);
+  assert.deepEqual(taken.left_out, []);
+  assert.ok(!savedFiles(fx, taken.ref).includes('docs/big.bin'));
+});
+
+for (const form of ['NFC', 'NFD']) {
+  test(`restore --exact keeps a left-out folder and a saved one with Korean names (${form})`, (t) => {
+    const fx = project(t);
+    pile(fx, '실험 자료'.normalize(form), 40);
+    pile(fx, '보고서'.normalize(form), 2);
+    const taken = takeSnapshot(fx.root, 'work-ko', { ...LIMITS, files: 30 });
+    assert.deepEqual(taken.left_out.map((dir) => dir.normalize('NFC')), ['실험 자료'], taken.reason);
+    assert.deepEqual(restoreSnapshot(fx.root, 'work-ko', { exact: true }).removed, []);
+    assert.equal(readdirSync(join(fx.root, '실험 자료')).length, 40);
+    assert.equal(readdirSync(join(fx.root, '보고서')).length, 2);
+  });
+}
+
+test('restore --exact leaves a file older than the snapshot alone, and names it', (t) => {
+  const fx = project(t);
+  pile(fx, 'plans/old', 40);
+  writeFileSync(join(fx.root, ' lead.txt'), 'x\n');
+  writeFileSync(join(fx.root, 'docs', 'big.bin'), Buffer.alloc(4096));
+  assert.equal(takeSnapshot(fx.root, 'work-mv', { ...LIMITS, files: 30, fileBytes: 2048 }).ok, true);
+  renameSync(join(fx.root, 'plans', 'old'), join(fx.root, 'plans', 'renamed'));
+  writeFileSync(join(fx.root, 'docs', 'big.bin'), 'cut short\n');
+  writeFileSync(join(fx.root, 'later.txt'), 'new\n');
+  const done = restoreSnapshot(fx.root, 'work-mv', { exact: true });
+  assert.deepEqual(done.removed, ['later.txt']);
+  assert.equal(done.kept_older.length, 41);
+  assert.equal(readdirSync(join(fx.root, 'plans', 'renamed')).length, 40);
+  assert.ok(existsSync(join(fx.root, ' lead.txt')), 'a name with a leading space survives the store\'s reading');
+});
+
+test('restore writes the same bytes back, whatever .gitattributes says', (t) => {
+  const fx = project(t);
+  writeFileSync(join(fx.root, '.gitattributes'), '* text=auto\n*.txt text eol=lf\n');
+  writeFileSync(join(fx.root, 'crlf.txt'), 'a\r\nb\r\n');
+  assert.equal(takeSnapshot(fx.root, 'work-crlf').ok, true);
+  rmSync(join(fx.root, 'crlf.txt'));
+  restoreSnapshot(fx.root, 'work-crlf');
+  assert.equal(readFileSync(join(fx.root, 'crlf.txt'), 'utf8'), 'a\r\nb\r\n');
+});
+
+test('a snapshot that leaves folders out is kept where an older version does not find it, and one id has one ref', (t) => {
+  const fx = project(t);
+  pile(fx, 'plans/old', 40);
+  assert.equal(takeSnapshot(fx.root, 'work-one').ref, 'refs/runs/work-one');
+  writeFileSync(join(fx.root, 'src', 'app.py'), 'second\n');
+  assert.equal(takeSnapshot(fx.root, 'work-one', { ...LIMITS, files: 30 }).ref, 'refs/partial/work-one');
+  rmSync(join(fx.root, 'src', 'app.py'));
+  assert.deepEqual(restoreSnapshot(fx.root, 'work-one').left_out, ['plans/old']);
+  assert.equal(readFileSync(join(fx.root, 'src', 'app.py'), 'utf8'), 'second\n');
+  // Taking it again as a full snapshot deletes the partial ref.
+  assert.equal(takeSnapshot(fx.root, 'work-one').ref, 'refs/runs/work-one');
+  const refs = execFileSync('git', ['--git-dir', join(fx.root, '.grok', 'litgrok', 'start-work', 'snapshots.git'), 'for-each-ref', '--format=%(refname)', 'refs/partial/', 'refs/runs/'], { encoding: 'utf8' });
+  assert.doesNotMatch(refs, /refs\/partial\/work-one/u);
+});
+
+test('thousands of folders to leave out are named by the folders that hold them', (t) => {
+  const fx = project(t);
+  for (let at = 0; at < 1200; at += 1) pile(fx, `plans/runs/g${at % 3}/r${at}`, 1);
+  const taken = takeSnapshot(fx.root, 'work-many', { ...LIMITS, files: 20 });
+  assert.equal(taken.ok, true, taken.reason);
+  assert.ok(taken.left_out.length < 1000, `${taken.left_out.length} folders`);
+  assert.ok(taken.left_out.every((dir) => dir.startsWith('plans/runs')), taken.left_out.slice(0, 5).join(' '));
+});
+
+test('names the folders of large files when only leaving them out made the project fit', (t) => {
+  const fx = project(t);
+  mkdirSync(join(fx.root, 'results'));
+  for (const name of ['a', 'b']) writeFileSync(join(fx.root, 'results', `${name}.bin`), Buffer.alloc(4096));
+  const limits = { ...LIMITS, fileBytes: 2048, totalBytes: 4096 };
+  assert.deepEqual(takeSnapshot(fx.root, 'work-lg', limits).large_in, ['results']);
+  assert.deepEqual(takeSnapshot(fx.root, 'work-ok', { ...limits, totalBytes: 100_000 }).large_in, []);
+});
+
+test('a restore keeps what it writes over, in a folder it names, and writes only what changed', (t) => {
+  const fx = project(t);
+  mkdirSync(join(fx.root, 'docs', 'deep'));
+  writeFileSync(join(fx.root, 'docs', 'deep', 'a.md'), 'saved\n');
+  writeFileSync(join(fx.root, 'note.txt'), 'saved\n');
+  chmodSync(join(fx.root, 'docs', 'a.md'), 0o600);
+  assert.equal(takeSnapshot(fx.root, 'work-over').ok, true);
+  const before = lstatSync(join(fx.root, 'docs', 'a.md'));
+  writeFileSync(join(fx.root, 'src', 'app.py'), 'newer\n');
+  rmSync(join(fx.root, 'note.txt'));
+  mkdirSync(join(fx.root, 'note.txt'));
+  writeFileSync(join(fx.root, 'note.txt', 'mine.txt'), 'mine\n');
+  rmSync(join(fx.root, 'docs', 'deep'), { recursive: true });
+  writeFileSync(join(fx.root, 'docs', 'deep'), 'a file now\n');
+  const done = restoreSnapshot(fx.root, 'work-over');
+  assert.deepEqual(done.overwritten.sort(), ['docs/deep', 'note.txt', 'src/app.py']);
+  assert.match(done.saved_in, /^\.grok\/litgrok\/restored-over\//u);
+  assert.equal(readFileSync(join(fx.root, 'src', 'app.py'), 'utf8'), 'x = 1\n');
+  assert.equal(readFileSync(join(fx.root, 'note.txt'), 'utf8'), 'saved\n');
+  assert.equal(readFileSync(join(fx.root, 'docs', 'deep', 'a.md'), 'utf8'), 'saved\n');
+  assert.equal(readFileSync(join(fx.root, done.saved_in, 'src', 'app.py'), 'utf8'), 'newer\n');
+  assert.equal(readFileSync(join(fx.root, done.saved_in, 'note.txt', 'mine.txt'), 'utf8'), 'mine\n');
+  assert.equal(readFileSync(join(fx.root, done.saved_in, 'docs', 'deep'), 'utf8'), 'a file now\n');
+  const after = lstatSync(join(fx.root, 'docs', 'a.md'));
+  assert.equal(after.mode, before.mode, 'an unchanged file keeps its mode');
+  assert.equal(after.ino, before.ino, 'an unchanged file is not written again');
+  const again = restoreSnapshot(fx.root, 'work-over');
+  assert.equal(again.overwritten, undefined, 'nothing differed');
+  assert.equal(again.saved_in, undefined);
+});
+
+test('--exact moves the files it removes into the same folder', (t) => {
+  const fx = project(t);
+  assert.equal(takeSnapshot(fx.root, 'work-moved').ok, true);
+  mkdirSync(join(fx.root, 'made'));
+  writeFileSync(join(fx.root, 'made', 'later.txt'), 'new\n');
+  const done = restoreSnapshot(fx.root, 'work-moved', { exact: true });
+  assert.deepEqual(done.removed, ['made/later.txt']);
+  assert.equal(existsSync(join(fx.root, 'made')), false);
+  assert.equal(readFileSync(join(fx.root, done.saved_in, 'made', 'later.txt'), 'utf8'), 'new\n');
+});
+
+test('--exact keeps a large file that a save by rename made small, and a folder renamed only in case', (t) => {
+  const fx = project(t);
+  writeFileSync(join(fx.root, 'docs', 'big.csv'), Buffer.alloc(4096));
+  mkdirSync(join(fx.root, 'Notes'));
+  writeFileSync(join(fx.root, 'Notes', 'a.md'), 'a\n');
+  assert.equal(takeSnapshot(fx.root, 'work-large', { ...LIMITS, fileBytes: 2048 }).ok, true);
+  writeFileSync(join(fx.root, 'docs', 'tmp'), 'trimmed\n');
+  renameSync(join(fx.root, 'docs', 'tmp'), join(fx.root, 'docs', 'big.csv'));
+  renameSync(join(fx.root, 'Notes'), join(fx.root, 'notes'));
+  const done = restoreSnapshot(fx.root, 'work-large', { exact: true });
+  assert.ok(done.kept_older.includes('docs/big.csv'), String(done.kept_older));
+  assert.deepEqual(done.removed, []);
+  assert.equal(readFileSync(join(fx.root, 'docs', 'big.csv'), 'utf8'), 'trimmed\n');
+  assert.equal(readFileSync(join(fx.root, 'Notes', 'a.md'), 'utf8'), 'a\n');
+});
+
+test('a snapshot an older version took (no raw record) is restored through the filters it came in by', (t) => {
+  const fx = project(t);
+  writeFileSync(join(fx.root, '.gitattributes'), '*.txt text eol=crlf\n');
+  writeFileSync(join(fx.root, 'crlf.txt'), 'a\r\nb\r\n');
+  assert.equal(takeSnapshot(fx.root, 'work-new').ok, true);
+  const store = join(fx.root, '.grok', 'litgrok', 'start-work', 'snapshots.git');
+  rmSync(join(store, 'info', 'attributes'));
+  const env = { ...process.env, GIT_INDEX_FILE: join(store, 'index-old'), GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@b.invalid', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@b.invalid' };
+  const git = (...args) => execFileSync('git', ['--git-dir', store, '--work-tree', fx.root, '-c', 'core.autocrlf=false', ...args], { cwd: fx.root, encoding: 'utf8', env }).trim();
+  git('add', '-A', '--force', '--', '.gitattributes', 'crlf.txt');
+  git('update-ref', 'refs/runs/work-old', git('commit-tree', git('write-tree'), '-m', `litgrok snapshot work-old at ${Date.now()}`));
+  rmSync(join(fx.root, 'crlf.txt'));
+  restoreSnapshot(fx.root, 'work-old');
+  assert.equal(readFileSync(join(fx.root, 'crlf.txt'), 'utf8'), 'a\r\nb\r\n');
+});
+
+test('a repository inside the project is left alone, also one without a commit; a broken .git is an ordinary folder', (t) => {
+  const fx = project(t);
+  mkdirSync(join(fx.root, 'inner'));
+  execFileSync('git', ['init', '-q', join(fx.root, 'inner')]);
+  writeFileSync(join(fx.root, 'inner', 'a.txt'), 'a\n');
+  for (const [name, broken] of [['copied', () => writeFileSync(join(fx.root, 'copied', '.git'), 'gitdir: ../nowhere/x\n')], ['empty', () => mkdirSync(join(fx.root, 'empty', '.git'))]]) {
+    mkdirSync(join(fx.root, name));
+    writeFileSync(join(fx.root, name, 'code.js'), `${name}\n`);
+    broken();
+  }
+  const taken = takeSnapshot(fx.root, 'work-inner');
+  assert.equal(taken.ok, true, taken.reason);
+  writeFileSync(join(fx.root, 'inner', 'a.txt'), 'newer\n');
+  assert.deepEqual(restoreSnapshot(fx.root, 'work-inner', { exact: true }).removed, []);
+  assert.equal(readFileSync(join(fx.root, 'inner', 'a.txt'), 'utf8'), 'newer\n');
+  for (const name of ['copied', 'empty']) rmSync(join(fx.root, name), { recursive: true });
+  restoreSnapshot(fx.root, 'work-inner');
+  for (const name of ['copied', 'empty']) assert.equal(readFileSync(join(fx.root, name, 'code.js'), 'utf8'), `${name}\n`);
+});
+
+test('a file saved while the restore runs is not written over', { skip: process.platform === 'win32' }, (t) => {
+  const fx = project(t);
+  writeFileSync(join(fx.root, 'n.txt'), 'old\n');
+  assert.equal(takeSnapshot(fx.root, 'work-race').ok, true);
+  rmSync(join(fx.root, 'src'), { recursive: true });
+  const bin = mkdtempSync(join(tmpdir(), 'litgrok-git-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  writeFileSync(join(bin, 'git'), `#!/bin/sh\ncase " $* " in *" checkout-index "*) echo mine > ${JSON.stringify(join(fx.root, 'n.txt'))};; esac\nexec ${JSON.stringify(realGit)} "$@"\n`, { mode: 0o755 });
+  const savedPath = process.env.PATH;
+  process.env.PATH = `${bin}:${savedPath}`;
+  try {
+    let answer;
+    try { answer = restoreSnapshot(fx.root, 'work-race'); } catch (error) { answer = error; }
+    assert.equal(readFileSync(join(fx.root, 'n.txt'), 'utf8'), 'mine\n', String(answer?.message ?? answer?.ok));
+  } finally {
+    process.env.PATH = savedPath;
+  }
+});
+
+test('an older snapshot that names a nested repository does not touch what stands there now', (t) => {
+  const fx = project(t);
+  assert.equal(takeSnapshot(fx.root, 'work-nested').ok, true);
+  const store = join(fx.root, '.grok', 'litgrok', 'start-work', 'snapshots.git');
+  const git = (...args) => execFileSync('git', ['--git-dir', store, ...args], { encoding: 'utf8', env: { ...process.env, GIT_INDEX_FILE: join(store, 'index-test'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t.invalid' } }).trim();
+  const head = git('rev-parse', 'refs/runs/work-nested');
+  git('read-tree', head);
+  for (const name of ['sub', 'a/inner']) git('update-index', '--add', '--cacheinfo', `160000,${head},${name}`);
+  git('update-ref', 'refs/runs/work-nested', git('commit-tree', git('write-tree'), '-m', 'litgrok snapshot work-nested at 1'));
+  writeFileSync(join(fx.root, 'sub'), 'a file now\n');
+  writeFileSync(join(fx.root, 'a'), 'a file too\n');
+  assert.equal(restoreSnapshot(fx.root, 'work-nested').ok, true);
+  assert.equal(readFileSync(join(fx.root, 'sub'), 'utf8'), 'a file now\n');
+  assert.equal(readFileSync(join(fx.root, 'a'), 'utf8'), 'a file too\n');
+});
+
+test('a lock left by a stopped run does not block the restore for good', (t) => {
+  const fx = project(t);
+  assert.equal(takeSnapshot(fx.root, 'work-lock').ok, true);
+  const lock = join(fx.root, '.grok', 'litgrok', 'start-work', 'snapshots.git', 'index-restore-work-lock.lock');
+  writeFileSync(lock, '');
+  assert.throws(() => restoreSnapshot(fx.root, 'work-lock'), /git failed/u);
+  utimesSync(lock, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000));
+  assert.equal(restoreSnapshot(fx.root, 'work-lock').ok, true);
+});
+
+test('too many files directly in the project folder still give no snapshot', (t) => {
+  const fx = project(t);
+  const result = takeSnapshot(fx.root, 'work-flat', { ...LIMITS, files: 3 });
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /over/u);
+});
+
+test('a run may not delete a left-out folder it did not make, alone or with its parent', (t) => {
+  const fx = project(t);
+  pile(fx, 'plans/old', 4);
+  pile(fx, 'plans/old/raw', 1);
+  pile(fx, 'results/raw', 1);
+  begin(fx);
+  writeRun(fx.root, { ...current(fx), fileSnapshot: { ...current(fx).fileSnapshot, left_out: ['plans/old'], large_in: ['results/raw'] } });
+  for (const command of ['rm -rf plans/old', 'rm -rf plans', 'rm -r plans/old/', 'rm -r plans/old/raw', "find plans/old -name '*.txt' -delete",
+    'cd plans && rm -rf old', '(cd plans; rm -rf old)', 'rm -rf plans/old/*', 'rm -rf plans/*', 'rm -rf pla*', 'find plans/old -type f -exec rm {} +',
+    'rm -rf plans/{old,x}', 'rm -rf -- plans/old', ...(existsSync(join(fx.root, 'PLANS')) ? ['rm -rf Plans/Old'] : []), 'rm -rf results']) {
+    assert.match(guard(fx, command).reason ?? '', /restore point/u, command);
+  }
+  assert.equal(guard(fx, 'rm -rf docs').allow, true);
+  assert.equal(guard(fx, 'rm plans/old/0.txt').allow, true, 'one named file, as for a file over 5 MB');
+  mkdirSync(join(fx.root, 'plans', 'old', 'made-by-the-run'));
+  assert.equal(guard(fx, 'rm -rf plans/old/made-by-the-run').allow, true);
+  assert.equal(guard(fx, 'rm -rf plans/small* docs/*.md').allow, true);
+});
+
+test('the start note and the end report name the folders the restore point leaves out', (t) => {
+  const fx = project(t);
+  pile(fx, 'plans/old', 40);
+  // A run over the limits: start it with a tight file limit through a direct snapshot record.
+  const taken = takeSnapshot(fx.root, 'work-note', { ...LIMITS, files: 30 });
+  assert.equal(taken.ok, true, taken.reason);
+  const run = begin(fx);
+  writeRun(fx.root, { ...current(fx), fileSnapshot: { ...current(fx).fileSnapshot, ...taken } });
+  writePlan(fx.root, ['First row', 'Second row'], { ticked: ['1', '2'] });
+  // The run record keeps the names and the start note says them with the warning; the end report repeats them.
+  assert.deepEqual(current(fx).fileSnapshot.left_out, ['plans/old']);
+  assert.match(leftOutText(taken), /^leaves out `plans\/old`$/u);
+  const report = stop(fx).json.reason;
+  assert.match(report, /restore point leaves out `plans\/old`/u);
+  assert.match(report, /a change or a delete in there cannot be undone/u);
+  assert.ok(run);
 });

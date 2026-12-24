@@ -150,7 +150,7 @@ export function protectedHomes(env = process.env) {
 const HOME_SECRETS = ['.ssh', '.aws', '.gnupg', '.npmrc', '.netrc', '.pypirc', '.docker', '.kube', '.config', '.local/share/keyrings',
   'Library/Keychains', '.zshrc', '.zshenv', '.zprofile', '.zlogin', '.bashrc', '.bash_profile', '.bash_login', '.profile', '.claude',
   '.claude.json', '.grok', '.hermes', '.gemini', '.cursor', '.agents', '.git-credentials', '.gitconfig'];
-const SECRET_NAME = /^(?:\.env(?:\..+)?|\.envrc|\.mcp\.json|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|.*\.(?:pem|key|p12|pfx))$/iu;
+const SECRET_NAME = /^(?:\.env(?:\..+)?|\.envrc|\.mcp\.json|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|.*\.(?:pem|key|p12|pfx|keystore|jks|kdbx|ovpn|gpg|asc))$/iu;
 const SAFE_ENV_NAME = /^\.env\.(?:example|sample|template)$/iu;
 
 const inside = (child, parent) => {
@@ -495,7 +495,9 @@ function holdsProtected(abs, ctx) {
 }
 
 function readerAllowed(abs, ctx) {
-  return ctx.readRoots.some((root) => inside(realish(abs) ?? abs, root));
+  const real = realish(abs) ?? abs;
+  // A file the user named by its full path in a typed prompt (start-work-run.mjs): that exact file only, never its folder.
+  return ctx.readRoots.some((root) => inside(real, root)) || (ctx.namedReads ?? []).some((file) => (realish(file) ?? file) === real);
 }
 
 // open() follows a link before `..` where resolve() drops `link/..`, so the file a reader really opens is checked too.

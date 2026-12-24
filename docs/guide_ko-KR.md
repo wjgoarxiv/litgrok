@@ -242,10 +242,10 @@ go
 
 계획 실행은 `lit-plan`의 승인 질문에 `yes`, `yes goal`, `go`라고 답하거나 `start-work`를 입력하면 시작됩니다. 실행 상태는 `.grok/litgrok/start-work/run.json`에 있습니다. 기본 실행은 아무것도 묻지 않습니다.
 
-- **되돌릴 지점.** 첫 단계 전에 LitGrok이 프로젝트를 비공개 저장소 `.grok/litgrok/start-work/snapshots.git`에 기록합니다. 사용자의 Git은 건드리지 않습니다. `.env`와 키 파일, `node_modules`, 5MB가 넘는 파일, 자기 git 저장소를 가진 폴더는 빼고, 500MB 또는 파일 5만 개를 넘는 프로젝트는 건너뛰며, 최근 다섯 번의 실행을 남깁니다. `litgrok start-work restore <run id>`는 파일을 그때 모습으로 되돌리고, `--exact`는 그 뒤에 생긴 파일도 지웁니다. 마지막 보고가 실행 id가 든 그 줄을 출력합니다.
-- **실행하는 것과 거절하는 것.** 로컬 호출은 모두 실행합니다. 보류하지 않고 거절하는 것은 push, 태그, 배포, 버전 올리기, 릴리스, 계획의 `Run charter:` 줄에 없는 커밋, git 기록을 지우는 호출, 비밀과 설정과 실제 홈 폴더, `.git`이나 실행 상태나 프로젝트 밖에 쓰기(계획의 `Scope roots:` 줄은 이름을 댄 동작에 한해 폴더 하나를 엽니다), 내려받은 것을 바로 셸로 넘기기, `sudo`입니다. 자격 증명을 출력하는 명령은 두 모드 모두에서 거절합니다. 거절한 일은 `run.json`(`skippedSteps`)과 마지막 보고 한 번에 적힙니다.
+- **되돌릴 지점.** 첫 단계 전에 LitGrok이 프로젝트를 비공개 저장소 `.grok/litgrok/start-work/snapshots.git`에 기록합니다. 사용자의 Git은 건드리지 않습니다. `.env`와 키 파일, `node_modules`, 5MB가 넘는 파일, 자기 git 저장소를 가진 폴더는 뺍니다. 500MB 또는 파일 5만 개를 넘는 프로젝트에서는 나머지가 한도에 들어갈 때까지 가장 큰 폴더를 빼고(시작 안내와 마지막 보고에 이름을 적으며, 그 안의 변경이나 삭제는 되돌릴 수 없고 실행이 통째로 지우는 것도 거절합니다), 최근 다섯 번의 실행을 남깁니다. `litgrok start-work restore <run id>`는 파일을 그때 모습으로 되돌리되 아무것도 지우지 않으며, 덮어쓰거나 거두는 것은 먼저 `.grok/litgrok/restored-over/<run id>-<time>/`로 같은 이름으로 옮깁니다. `--exact`는 그 뒤에 생긴 파일도 그 폴더로 옮깁니다. 마지막 보고가 실행 id가 든 그 줄을 출력합니다.
+- **실행하는 것과 거절하는 것.** 로컬 호출은 모두 실행합니다. 보류하지 않고 거절하는 것은 push, 태그, 배포, 버전 올리기, 릴리스, 계획의 `Run charter:` 줄에 없는 커밋, git 기록을 지우는 호출, 비밀과 설정과 실제 홈 폴더, `.git`이나 실행 상태나 프로젝트 밖에 쓰기(계획의 `Scope roots:` 줄은 이름을 댄 동작에 한해 폴더 하나를 엽니다), 내려받은 것을 바로 셸로 넘기기, `sudo`입니다. 자격 증명을 출력하는 명령은 두 모드 모두에서 거절합니다. 거절한 일은 `run.json`(`skippedSteps`)과 마지막 보고 한 번에 적힙니다. 이름을 댄 값들로 도는 루프나 작은 Python/sed/awk 편집은 데이터와 주석을 빼고 평범하게 읽은 뒤 판단합니다(루프 값마다 한 형태씩, 모든 형태가 통과해야 합니다). 읽기 전용 편집은 그 파일들을 읽는 형태로 판단합니다. 이번 실행이 쓴 스크립트는 그 스크립트가 시작하는 프로그램들로 판단합니다. 시작 하나하나를 셸 명령으로 읽어 직접 입력한 것처럼 판단하고, 정해진 한도 안에서 스크립트가 시작하는 스크립트까지 따라갑니다. 읽을 수 없는 시작은 그대로 거절합니다. ask 모드에서는 그런 스크립트도 여전히 `[X]`로 보류됩니다.
 - **끝나는 방식.** 모든 행에 체크가 들어가고 계획의 `## Done when` 확인이 통과하면 실행이 스스로 닫히고 Grok이 한 줄로 알립니다. 사용자가 풀 수 있는 행에는 들여쓴 `BLOCKED:` 줄을, 아무도 할 수 없는 행에는 `IMPOSSIBLE:`을 답니다. LitGrok이 돌릴 수 없는 확인 명령은 모델에게 한 번 넘기고, 그다음에는 돌리지 않았다고 밝히며 실행을 닫습니다.
-- **묻는 실행.** `litgrok start-work autonomy ask`(또는 `litgrok config autonomy ask`)는 그 단계들을 보류하고 턴이 끝날 때 목록 하나를 보여 줍니다. `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]`, `lit pause`, `lit resume`을 입력해 답합니다. `zero-touch`로 바꾸면 기본으로 돌아갑니다. Git이 없는 폴더, 스냅샷을 만들기에 너무 큰 프로젝트, 스냅샷 실패도 ask 모드로 실행되며 한 번 알려 줍니다. `litgrok start-work autonomy`만 쓰면 현재 모드를 출력합니다.
+- **묻는 실행.** `litgrok start-work autonomy ask`(또는 `litgrok config autonomy ask`)는 그 단계들을 보류하고 턴이 끝날 때 목록 하나를 보여 줍니다. `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]`, `lit pause`, `lit resume`을 입력해 답합니다. `zero-touch`로 바꾸면 기본으로 돌아갑니다. Git이 없는 폴더나 스냅샷을 만들 수 없는 경우도 ask 모드로 실행되며 한 번 알려 줍니다. `litgrok start-work autonomy`만 쓰면 현재 모드를 출력합니다.
 - **멈추기, 취소하기, 지켜보기.** 프롬프트 전체가 `pause`, `stop here`, `잠깐`, `멈춰`이면 두 모드 모두에서 실행이 멈추고, `lit resume`이나 `start-work` 입력으로 이어 갑니다. `lit cancel`은 어느 세션에서든 프로젝트의 실행을 끝냅니다. 다른 세션은 실행 중인 실행을 읽을 수만 있고 바꿀 수는 없습니다. `lit check-back`은 모델 턴을 시작하지 않고 실행이 어디쯤인지 알려 줍니다.
 - **압축 뒤.** Grok Build 훅은 `/compact`를 시작하거나 프롬프트를 대신 입력할 수 없습니다. 자동 핸드오프가 켜져 있으면 모델이 핸드오프와 현재 행을 저장하고, 압축 뒤 첫 턴 끝에서 실행이 이어집니다. idle 세션에서 `/compact`를 직접 실행했다면 `continue`를 입력하세요.
 
@@ -367,16 +367,17 @@ LitGrok만으로는 슬라이드, 보고서, 그림을 만들지 않습니다. L
 `.grok/litgrok/` 아래 비공개 폴더에 저장합니다. 그다음에는 로컬 호출이 모두 실행됩니다. 거절하는 것은 몇 가지뿐입니다.
 푸시, 태그, 배포, 버전 올리기, 계획에 이름이 없는 커밋, git 기록을 지우는 호출, 비밀과 설정, `.git`이나 프로젝트 밖에 쓰기,
 내려받은 것을 바로 셸로 넘기기, `sudo`입니다. 거절한 일은 마지막 보고 한 번에 적히고, 실행을 되돌리는 줄도 함께 나옵니다.
-`litgrok start-work restore <run id>`는 실행이 시작될 때의 모습으로 파일을 되돌리고, `--exact`를 붙이면 그 뒤에 생긴 파일도
-지웁니다. 스냅샷에서는 `.env`와 키 파일, `node_modules`, 5MB가 넘는 파일, 자기 git 저장소를 가진 폴더가 빠지고, 최근 다섯 번의 실행을
-남깁니다. 모든 행에 체크가 들어가고 계획의 자체 확인이 통과하면 실행이 스스로 닫힙니다.
+`litgrok start-work restore <run id>`는 실행이 시작될 때의 모습으로 파일을 되돌리고 아무것도 지우지 않으며, 덮어쓰거나
+거두는 것은 먼저 `.grok/litgrok/restored-over/<run id>-<time>/`로 옮깁니다. `--exact`를 붙이면 그 뒤에 생긴 파일도 그 폴더로
+옮깁니다. 스냅샷에서는 `.env`와 키 파일, `node_modules`, 5MB가 넘는 파일, 자기 git 저장소를 가진 폴더가 빠지고, 한도를 넘는
+프로젝트에서는 스냅샷을 건너뛰는 대신 가장 큰 폴더를 빼며 시작 안내와 마지막 보고에 그 이름을 적습니다. 최근 다섯 번의 실행을 남깁니다. 모든 행에 체크가 들어가고 계획의 자체 확인이 통과하면 실행이 스스로 닫힙니다.
 
 <table>
 <tr><td colspan="2" valign="top"><img src="./assets/showcase/end-report.webp" width="820" alt="start-work 실행의 마지막 보고. plans/p.md가 스스로 끝났고 답을 기다리는 것은 없다. 네 줄 가운데 셋이 끝남: 실패하는 테스트 쓰기, 따옴표 필드 읽기 고치기, 전체 테스트 돌리기. 막힌 줄: 새 버전 배포는 사용자가 해야 한다. 건너뛴 명령: git push origin main, npm publish --access public. 마지막 줄은 프로젝트를 되돌리는 litgrok start-work restore 명령이고, --exact를 붙이면 그 뒤에 생긴 파일도 지운다." /><br /><b>start-work</b> · 묻지 않고 끝낸 실행의 보고</td></tr>
 </table>
 
 대신 묻는 실행을 쓰려면 `litgrok start-work autonomy ask`(또는 `litgrok config autonomy ask`)를 실행하세요. `zero-touch`로 바꾸면 기본으로
-돌아갑니다. Git이 없는 폴더나 500MB 또는 파일 5만 개를 넘는 프로젝트는 ask 모드로 실행되고, 그렇다고 한 번 알려 줍니다. ask 모드에서는
+돌아갑니다. Git이 없는 폴더나 스냅샷을 만들 수 없는 경우도 ask 모드로 실행되고, 그렇다고 한 번 알려 줍니다. ask 모드에서는
 이런 단계를 보류했다가, 단계를 하나씩 풀어 쓴 목록과 정리하는 데 필요한 몇 가지 답을 아래처럼 한 번에 보여 줍니다.
 
 <table>

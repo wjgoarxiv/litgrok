@@ -23,13 +23,21 @@ A start-work run keeps `start-work/run.json` and `start-work/answer.md` there: `
 `start-work` or the approval `yes`) and applies the typed `lit pause|resume` and, in ask mode, `lit approve|deny|skip-row` answers, `PreToolUse`
 stops the shell calls it will not run, and `Stop` drives and closes the run (`start-work-run.mjs`, `start-work-shell.mjs`).
 A run is zero-touch by default (`start-work-zero-touch.mjs`, `start-work-snapshot.mjs`): `UserPromptSubmit` first records the
-project in a private bare Git store, `start-work/snapshots.git` (ref `refs/runs/<run id>`, the project's own Git untouched),
+project in a private bare Git store, `start-work/snapshots.git` (ref `refs/runs/<run id>`; a project over 500 MB or
+50,000 files leaves its largest folders out until the rest fits and is kept under `refs/partial/<run id>` instead,
+with their names in the run record, the project's own Git untouched),
 and `PreToolUse` then runs every local call and refuses only forbidden actions and history-destroying git, secrets and
 settings, writes into `.git`, the run state or outside the project and temp folders, and a download piped into a shell or
 `sudo`, after reading the call through quotes, shell bodies, wrappers and the scripts the run wrote itself
-(`start-work-lex.mjs`, `start-work-hidden.mjs`; an unreadable shape is refused, never allowed). A refusal is never parked: `run.json` lists it in `skippedSteps`, and a run with nothing left to do ends itself
+(`start-work-lex.mjs`, `start-work-hidden.mjs`; an unreadable shape is refused, never allowed). A zero-touch call is
+judged in its plain forms (`start-work-plain-forms.mjs`: loops over named values one form per value, comments and
+data strings out, a read-only Python/sed/awk edit as reads of the files it names; every form must pass), and a
+script the run wrote is judged by the programs it starts, each start read as a shell command and judged as if
+typed, breadth-first into nested script starts under caps (80 starts, 4 seconds, 4 KB a start;
+`start-work-started-commands.mjs`, `RULE.written` past them; a start that cannot be read stays refused). A refusal is never parked: `run.json` lists it in `skippedSteps`, and a run with nothing left to do ends itself
 (`status: ended`) with one report through `Stop` that asks for no answer word. `litgrok start-work restore <run id>
-[--exact]` puts the snapshot back. The one user setting is `~/.grok/litgrok-autonomy.json` (`{"autonomy":"ask"}` keeps the
+[--exact]` puts the snapshot back and deletes nothing: what it writes over or takes away is first moved into
+`restored-over/<run id>-<time>/`. The one user setting is `~/.grok/litgrok-autonomy.json` (`{"autonomy":"ask"}` keeps the
 parking guard above; `litgrok start-work autonomy [ask|zero-touch]` reads or writes it). With no Git, or no snapshot, a run
 falls back to `ask` and says so once. Tests of the parking guard pin `ask` in their private HOME (`test/support/ask-mode.mjs`);
 product code has no test-runner switch.

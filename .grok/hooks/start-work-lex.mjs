@@ -101,7 +101,8 @@ export function lex(src, scope, depth = 0) {
     const done = current;
     current = newCommand(pipeTo ? done : null);
     if (done.words.length === 0 && done.redirs.length === 0 && done.here.length === 0) {
-      if (pipeTo) current.pipeFrom = done.pipeFrom;
+      // A newline after `|` (its here-doc bodies stand between) does not end the pipeline.
+      if (pipeTo || done.pipeFrom) current.pipeFrom = done.pipeFrom;
       return;
     }
     result.commands.push(done);
@@ -334,7 +335,7 @@ export function lex(src, scope, depth = 0) {
         i = end;
       } else if (isBreak(ch)) {
         // A zsh glob qualifier, `*(e:..:)`, is read as one word, so the code in it is seen.
-        if (ch === '(' && /[*?\]]$/u.test(w.bare) && !w.quoted) {
+        if (ch === '(' && w.glob && !w.quoted) {
           const end = matching(s, i + 1, '(', ')');
           if (end > 0) {
             w.qual = s.slice(i + 1, end - 1);

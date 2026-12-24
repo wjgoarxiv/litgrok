@@ -245,10 +245,10 @@ go
 
 A plan run starts when you answer a `lit-plan` approval question with `yes`, `yes goal` or `go`, or type `start-work`. The run lives in `.grok/litgrok/start-work/run.json`. By default it asks nothing.
 
-- **The restore point.** Before the first step LitGrok records your project in a private store, `.grok/litgrok/start-work/snapshots.git`, without touching your own Git. It leaves out `.env` and key files, `node_modules`, files over 5 MB and folders with their own git repository, skips a project over 500 MB or past fifty thousand files, and keeps the last five runs. `litgrok start-work restore <run id>` puts the files back as they were; `--exact` also removes the files made since. The end report prints that line with the run id.
-- **What runs and what is refused.** Every local call runs. Refused, never parked: a push, tag, publish, version bump or release; a commit the plan's `Run charter:` line did not name; git calls that destroy history; secrets, settings and real host homes; writes into `.git`, the run state or outside the project (a `Scope roots:` line in the plan opens a folder for the actions it names); a download piped into a shell; and `sudo`. A command that prints a credential is refused in both modes. Each refusal is listed in `run.json` (`skippedSteps`) and in one end report.
+- **The restore point.** Before the first step LitGrok records your project in a private store, `.grok/litgrok/start-work/snapshots.git`, without touching your own Git. It leaves out `.env` and key files, `node_modules`, files over 5 MB and folders with their own git repository. In a project over 500 MB or past fifty thousand files it leaves out the largest folders until the rest fits (the start note and the end report name them; a change or a delete in there cannot be undone, and the run refuses to delete those folders whole), and keeps the last five runs. `litgrok start-work restore <run id>` puts the files back as they were and deletes nothing: what it replaces or removes is first moved into `.grok/litgrok/restored-over/<run id>-<time>/` under the same names. `--exact` also takes away the files made since, into that same folder. The end report prints that line with the run id.
+- **What runs and what is refused.** Every local call runs. Refused, never parked: a push, tag, publish, version bump or release; a commit the plan's `Run charter:` line did not name; git calls that destroy history; secrets, settings and real host homes; writes into `.git`, the run state or outside the project (a `Scope roots:` line in the plan opens a folder for the actions it names); a download piped into a shell; and `sudo`. A command that prints a credential is refused in both modes. Each refusal is listed in `run.json` (`skippedSteps`) and in one end report. An ordinary edit written as a loop over named values, or a small Python/sed/awk edit, is judged after the guard reads it plainly (data and comments taken out, one form per loop value); every plain form must pass, and a read-only edit is judged as reading the files it names. A script this run wrote is judged by the programs it starts, each start read as a shell command and judged as if typed, following scripts into the scripts they start within set caps; a start that cannot be read stays refused. In ask mode such a script still parks as `[X]`.
 - **How it ends.** When every row is ticked and the plan's `## Done when` check passes, the run closes itself and Grok says so in one line. A row you can unblock carries an indented `BLOCKED:` line; one nobody can do carries `IMPOSSIBLE:`. A check LitGrok cannot run is handed to the model once, and the run then closes saying it was not run.
-- **The asking run.** `litgrok start-work autonomy ask` (or `litgrok config autonomy ask`) parks those steps instead and shows one list at the end of the turn, answered by typing `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]`, `lit pause` or `lit resume`. `zero-touch` brings the default back. A folder without Git, a project too large to snapshot, or a failed snapshot also runs in ask mode and says so once. `litgrok start-work autonomy` alone prints the current mode.
+- **The asking run.** `litgrok start-work autonomy ask` (or `litgrok config autonomy ask`) parks those steps instead and shows one list at the end of the turn, answered by typing `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]`, `lit pause` or `lit resume`. `zero-touch` brings the default back. A folder without Git, or a snapshot that cannot be taken, also runs in ask mode and says so once. `litgrok start-work autonomy` alone prints the current mode.
 - **Pausing, cancelling, watching.** `pause`, `stop here`, `잠깐` or `멈춰` as the whole prompt stops the run in both modes, and `lit resume` or a typed `start-work` goes on. `lit cancel` ends the project's run from any session. Another session may read a live run but not change it. `lit check-back` reports where it stands without starting a model turn.
 - **After a compaction.** A Grok Build hook cannot start `/compact` or type a prompt. With automatic handoff on, the model saves the handoff and the current row, and the first turn end after the compaction resumes the run. After a `/compact` you ran on an idle session, type `continue`.
 
@@ -373,9 +373,11 @@ saves a snapshot of the project in a private folder under `.grok/litgrok/`. Then
 are refused: a push, a tag, a publish or a version bump, a commit the plan never named, git calls that destroy history,
 secrets and settings, writes into `.git` or outside the project, a download piped into a shell, and `sudo`. Each
 refusal is listed in one report at the end, together with the line that undoes the run:
-`litgrok start-work restore <run id>` puts the files back as they were when the run began, and `--exact` also removes
-the files made since. The snapshot leaves out `.env` and key files, `node_modules`, files over 5 MB and folders with
-their own git repository, and it keeps the last five runs. When every row is ticked and the plan's own check passes,
+`litgrok start-work restore <run id>` puts the files back as they were when the run began and deletes nothing:
+what it replaces or removes is first moved into `.grok/litgrok/restored-over/<run id>-<time>/`. `--exact` also takes
+away the files made since, into that same folder. The snapshot leaves out `.env` and key files, `node_modules`, files
+over 5 MB and folders with their own git repository; in a project over the limits it leaves out the largest folders
+instead of skipping the snapshot, and names them in the start note and the end report. It keeps the last five runs. When every row is ticked and the plan's own check passes,
 the run closes itself.
 
 <table>
@@ -383,7 +385,7 @@ the run closes itself.
 </table>
 
 To be asked instead, run `litgrok start-work autonomy ask` (or `litgrok config autonomy ask`); `zero-touch` brings the
-default back. A folder without Git, or a project over 500 MB or past fifty thousand files, runs in ask mode and says so once. In
+default back. A folder without Git, or a snapshot that cannot be taken, runs in ask mode and says so once. In
 ask mode those steps are parked, and you get one list with each step in full and the few answers that settle it, as
 shown here.
 

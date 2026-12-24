@@ -9,12 +9,13 @@
 // A refusal is never parked: start-work-run.mjs lists it in the run's `skippedSteps` and the end report. This module
 // holds the text rules and the setting; the run module applies them next to the word reader in start-work-shell.mjs.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-import { hiddenFindings } from './start-work-hidden.mjs';
-import { charterCovers, gitHead, gitInternals, protectedReason, realish } from './start-work-shell.mjs';
+import { hiddenFindings, HIDDEN_RULE } from './start-work-hidden.mjs';
+import { commandWords, inMadeFolder, plainForms, readCommand } from './start-work-plain-forms.mjs';
+import { charterCovers, classifyCommand, gitHead, gitInternals, protectedReason, realish } from './start-work-shell.mjs';
 
 export const AUTONOMY_MODES = Object.freeze(['zero-touch', 'ask']);
 export const MAX_SKIPPED_STEPS = 64;
@@ -52,9 +53,11 @@ export const RULE = Object.freeze({
   secret: 'b: secret or settings',
   protected: 'c: .git or the run state',
   outside: 'c: outside the project',
+  uncovered: 'c: a folder the restore point leaves out',
   download: 'd: download piped into a shell',
   sudo: 'd: sudo',
   expanded: 'a: a program or verb built from shell expansion',
+  written: 'a: a program a script this run wrote starts',
 });
 
 /** The rule a word reader refusal falls under: Git internals and the run state are (c), every other refusal is (b). */
@@ -98,7 +101,13 @@ export function historyVerb(words) {
     case 'config':
       // Reading one named value is a read; the whole list is a credential print; anything else changes settings.
       if (has(rest, '-l', '--list', '--get-regexp')) return RULE.secret;
-      return has(rest, '--get', '--get-all') && rest.length <= 3 ? null : RULE.forbidden;
+      if (has(rest, '--get', '--get-all')) {
+        // One named key only, and not a credential-shaped one (a header value); a second word sets it.
+        const keys = rest.filter((word) => !word.startsWith('-'));
+        if (keys.some((key) => /extraheader|credential|password|passwd|secret|token|authorization|pushurl/iu.test(key))) return RULE.secret;
+        return keys.length === 1 ? null : RULE.forbidden;
+      }
+      return RULE.forbidden;
     case 'push': case 'tag': case 'reset': case 'clean': case 'filter-branch': case 'filter-repo':
       return RULE.forbidden;
     case 'branch':
@@ -196,11 +205,16 @@ const quotedCode = (text) => [
 ];
 
 // A forbidden verb anywhere in code, its words split at any punctuation (`['git', 'push']`).
+const VERB_FIRST = new Set([...MANAGERS, 'gh', 'defaults', 'cargo', 'twine', 'changeset']);
 export function verbIn(code) {
   const tokens = code.split(/[^\w./@+-]+/u).filter(Boolean);
+  // A long script is read a stretch at a time, or the time grows with the square of its length.
+  const reach = tokens.length > 4096 ? 512 : tokens.length;
   for (let at = 0; at < tokens.length; at += 1) {
-    const words = [tokens[at].split('/').at(-1), ...tokens.slice(at + 1)];
-    const rule = words[0] === 'git' ? historyVerb(words) : releaseVerb(words);
+    const first = tokens[at].split('/').at(-1);
+    if (first !== 'git' && !VERB_FIRST.has(first)) continue;
+    const words = [first, ...tokens.slice(at + 1, at + reach)];
+    const rule = first === 'git' ? historyVerb(words) : releaseVerb(words);
     if (rule) return rule;
   }
   return null;
@@ -278,7 +292,9 @@ function carriesCode(used, words) {
 // A program, or a git or package-manager verb, that only shell expansion names (`$g push`, `git $x`, `${G:-git}`).
 const EXPANDS = /^\$(?!["'])|^\$\{/u;
 const builtFromExpansion = (used) => used.length > 0 && (EXPANDS.test(used[0])
-  || ((used[0] === 'git' || MANAGERS.has(used[0])) && EXPANDS.test(used.slice(1).find((word) => !word.startsWith('-')) ?? '')));
+  || ((used[0] === 'git' || MANAGERS.has(used[0])) && EXPANDS.test(used.slice(1).find((word) => !word.startsWith('-')) ?? ''))
+  // The git subcommand itself may be built (`git -C lanes/a $p push`): its place is past the flags and their values.
+  || (used[0] === 'git' && EXPANDS.test(used[used.length - gitSub(used).rest.length - 1] ?? '')));
 
 // Inline code that dumps the whole environment; one named value (`os.environ.get("HOME")`, `process.env.HOME`) is no dump.
 const ENV_DUMP = /\bos\.environ\b(?!\s*(?:\.get\b|\[))|\bprocess\.env\b(?!\s*(?:\.\w|\[))|%ENV\b|\bENV\.(?:to_h|to_a|each\w*|inspect|keys|values)\b|\bDeno\.env\.toObject\b|\bgetenv\(\s*\)/u;
@@ -366,18 +382,22 @@ const READERS = new Set(['cat', 'head', 'tail', 'less', 'more', 'ls', 'wc', 'gre
   'continue', 'exit', 'set', 'wait', 'read', ':', 'git']);
 const GIT_READS = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'grep', 'blame', 'describe', 'shortlog', 'branch', 'remote', 'cat-file', 'ls-tree']);
 const WRITE_REDIRECT = />>?(?!\s*(?:&|\/dev\/(?:null|stdout|stderr|tty)\b))/u;
+const segmentWrites = (words) => {
+  const [program, ...args] = words;
+  if (!program) return false;
+  if (!READERS.has(program)) return true;
+  if (program === 'find') return args.some((word) => /^-(?:delete|exec|execdir|ok|okdir|fprint\w*|fls)$/u.test(word));
+  if (program === 'sed') return args.some((word) => /^-[a-zA-Z]*i/u.test(word) || word.startsWith('--in-place'));
+  if (program === 'git') return !GIT_READS.has(gitSub(words).sub);
+  return false;
+};
 function canWrite(command) {
   if (WRITE_REDIRECT.test(command.replace(/\d?>&\d/gu, ''))) return true;
-  return segmentsOf(command).some((words) => {
-    const [program, ...args] = words;
-    if (!READERS.has(program)) return true;
-    if (program === 'find') return args.some((word) => /^-(?:delete|exec|execdir|ok|okdir|fprint\w*|fls)$/u.test(word));
-    if (program === 'sed') return args.some((word) => /^-[a-zA-Z]*i/u.test(word) || word.startsWith('--in-place'));
-    if (program === 'git') return !GIT_READS.has(gitSub(words).sub);
-    return false;
-  });
+  return segmentsOf(command).some(segmentWrites);
 }
 
+// Programs that only show what they name.
+const LOOKS = new Set(['ls', 'cat', 'head', 'tail', 'wc', 'stat', 'du', 'df', 'file']);
 const DEVICES = /^\/dev\/(?:null|stdout|stderr|tty|fd\/\d+)$/u;
 const URL = /[a-z][\w+.-]*:\/\/\S*/giu;
 // A verb that makes, moves or removes what it names: every plain word after one is a path, and a bare `/` is the
@@ -391,17 +411,19 @@ function expandHome(word, home) {
 function pathWords(command, cwd, home) {
   const words = [];
   let here = cwd;
-  for (const segment of segmentsOf(command.replace(URL, ' '))) {
-    const tokens = segment.flatMap((word) => word.split(/[\s'"=,:<>{}[\]]+/u)).filter(Boolean);
+  for (const [at, segment] of segmentsOf(command.replace(URL, ' ')).entries()) {
+    const tokens = segment.flatMap((word) => word.split(/[\s'"=,:<>(){}[\]]+/u)).filter(Boolean);
     if (tokens[0] === 'cd') {
       here = resolve(here, expandHome(tokens[1] ?? '~', home));
-      words.push(here);
+      words.push({ path: here, at, enters: true });
       continue;
     }
     // A segment's program is not a target (a bare name or a system binary); a path that opens a segment cut at a
     // parenthesis is (`open('~/.zshrc')`). `ln` writes only its last word; the others are link targets.
-    const checked = tokens[0] === 'ln' ? tokens.slice(-1) : tokens.filter((token, index) => index > 0
-      || (/[/~]/u.test(token) && !/^\/(?:usr|bin|sbin|opt|nix|System)\//u.test(token)));
+    // What `find -not -path` names is left out of the search, so it is no target.
+    const leftOut = (index) => tokens[0] === 'find' && /^-i?(?:path|wholename|name)$/u.test(tokens[index - 1]) && /^(?:-not|!)$/u.test(tokens[index - 2]) && !/^(?:-not|!)$/u.test(tokens[index - 3]);
+    const checked = tokens[0] === 'ln' ? tokens.slice(-1) : tokens.filter((token, index) => (index > 0 && !leftOut(index))
+      || (index === 0 && (/[/~]/u.test(token) || /\.(?:pem|key|p12|pfx|keystore|jks|kdbx|ovpn|gpg|asc)$/u.test(token)) && !/^\/(?:usr|bin|sbin|opt|nix|System)\//u.test(token)));
     for (const token of checked) {
       const expanded = expandHome(token, home);
       if (DEVICES.test(expanded) || expanded.startsWith('-')) continue;
@@ -410,8 +432,8 @@ function pathWords(command, cwd, home) {
       // a top word with a glob character may match any folder.
       const top = expanded.split('/')[1];
       if (expanded.startsWith('/') && top !== '' && !/[*?[]/u.test(top) && !existsSync(`/${top}`)) continue;
-      const pathy = expanded.startsWith('/') || expanded.startsWith('.') || expanded.includes('/') || /^id_|\.pem$|\.key$|^\.env/u.test(expanded);
-      if (pathy || MUTATORS.has(tokens[0])) words.push(resolve(here, expanded));
+      const pathy = expanded.startsWith('/') || expanded.startsWith('.') || expanded.includes('/') || /^id_|\.(?:pem|key|p12|pfx|keystore|jks|kdbx|ovpn|gpg|asc)$|^\.env/u.test(expanded);
+      if (pathy || MUTATORS.has(tokens[0])) words.push({ path: resolve(here, expanded), at });
     }
   }
   return words;
@@ -420,7 +442,7 @@ function pathWords(command, cwd, home) {
 export function covers(root, path) {
   const fold = process.platform === 'darwin' || process.platform === 'win32' ? (value) => value.normalize('NFC').toLowerCase() : (value) => value.normalize('NFC');
   const rel = relative(fold(root), fold(path));
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
 const tempRoots = (env) => [tmpdir(), '/tmp', '/var/tmp', env.GROK_PLUGIN_DATA].filter((root) => typeof root === 'string' && isAbsolute(root)).map((root) => realish(root) ?? root);
@@ -436,7 +458,9 @@ export function writableTest(ctx, env = process.env) {
   const temps = tempRoots(env);
   return (path) => {
     const real = realish(path) ?? resolve(path);
-    return explicit.some((root) => covers(root, real))
+    // A folder the judged command itself makes with `mktemp -d` stands for a folder no one else has (plain forms).
+    return inMadeFolder(real)
+      || explicit.some((root) => covers(root, real))
       || (temps.some((root) => covers(root, real)) && !projects.some((project) => covers(dirname(project), real) && !covers(project, real)));
   };
 }
@@ -449,13 +473,287 @@ export const protectedWrite = (path, ctx) => gitInternals(resolve(path), { ...ct
  * a command that can write, a word inside `.git` or the run state, or outside the writable roots, refuses it.
  */
 export function deniedUnread(command, cwd, ctx, env = process.env) {
-  const paths = pathWords(command, cwd, env.HOME || homedir());
-  if (paths.some((path) => protectedReason(path, ctx))) return RULE.secret;
+  const home = env.HOME || homedir();
+  const { text: mainText, bodies } = splitHeredocs(command);
+  const entries = pathWords(mainText, cwd, home);
+  // Paths an interpreter here-doc names are its own: the writing segment is the interpreter that feeds on the body.
+  const codeEntries = bodies.filter(({ feeder }) => feeder === 'code').flatMap(({ body }) => pathWords(body, cwd, home));
+  const all = [...entries, ...codeEntries];
+  if (all.some(({ path }) => protectedReason(path, ctx))) return RULE.secret;
   if (!canWrite(command)) return null;
-  if (paths.some((path) => protectedWrite(path, ctx))) return RULE.protected;
+  // Beside a step that writes, a plain look at another folder (`sysctl -n hw.ncpu; ls ~/Documents`) writes nothing. That
+  // holds only while nothing can hand the name on: no pipe, name, substitution, loop or redirect anywhere.
+  const segments = segmentsOf(mainText.replace(URL, ' '));
+  const apart = !bodies.length && !/[|$`<>(){}]|\b(?:for|while|until)\b/u.test(mainText.replaceAll('||', ';'));
+  const own = [...entries.filter(({ at, enters }) => enters || !apart || !LOOKS.has(segments[at]?.[0])), ...codeEntries];
+  if (own.some(({ path }) => protectedWrite(path, ctx))) return RULE.protected;
   const writable = writableTest(ctx, env);
-  return paths.some((path) => !writable(path)) ? RULE.outside : null;
+  return own.some(({ path }) => !writable(path)) ? RULE.outside : null;
 }
+
+// Where the steps of a command run. Each `cd` moves the steps after it, but only when it worked and only in its own
+// shell: `cd docs | cat; cd ..; rm -rf x` deletes beside the project. The walk follows the `&&` and `||` chains, groups,
+// branches and loops of the command read by `readCommand`, and keeps every folder a step may run in; null among them is a
+// folder nothing tells. It gives the recursive deletes (`rm -r`, `find -delete`, `find -exec rm`) and the relative names
+// that `rm`, `cp`, `touch`, a redirect and the like write once the command has moved; null when it cannot be read.
+const MAX_FOLDERS = 8;
+const MAX_WALK = 2000;
+const NOTHING = new Set();
+const isDir = (path) => { try { return statSync(path).isDirectory(); } catch { return false; } };
+const isAbsoluteWord = (word) => /^(?:[/~]|\$\{?HOME\b)/u.test(word);
+class NoWalk extends Error {}
+function deletesOf(used) {
+  const args = used.slice(1);
+  if (used[0] === 'rm') {
+    const end = args.indexOf('--');
+    if (!args.some((word) => /^-[A-Za-z]*[rR]/u.test(word) || word === '--recursive')) return [];
+    return args.filter((word, index) => (end >= 0 && index > end) || !word.startsWith('-'));
+  }
+  if (used[0] !== 'find' || !args.some((word, at) => word === '-delete' || (/^-(?:exec|execdir|ok|okdir)$/u.test(word) && args[at + 1]?.split('/').at(-1) === 'rm'))) return [];
+  const first = args.findIndex((word) => /^[-(!]/u.test(word));
+  const paths = first < 0 ? args : args.slice(0, first);
+  return paths.length ? paths : ['.'];
+}
+function walkFolders(command, cwd, home) {
+  const segments = readCommand(command)?.segments;
+  if (!segments || segments.some(({ depth }) => depth < 0)) return null;
+  const deletes = [];
+  const writes = [];
+  const made = new Set();
+  // Every folder a `cd` started from: `cd -` and `popd` go back to one of them.
+  const left = new Set();
+  let changed = false;
+  let at = 0;
+  let off = 0;
+  let joined = '';
+  let steps = 0;
+  const union = (...sets) => {
+    const all = new Set(sets.flatMap((set) => [...set]));
+    return all.size > MAX_FOLDERS ? new Set([null]) : all;
+  };
+  // `$PWD` is the folder at hand, unless the command sets it.
+  const here = /\bPWD\+?=/u.test(command) ? /(?!)/u : /^\$(?:PWD\b|\{PWD\})/u;
+  const place = (run, word) => [...run].map((folder) => {
+    const path = expandHome(folder === null ? word : word.replace(here, folder.replaceAll('$', '$$$$')), home);
+    return path.includes('$') || (folder === null && !isAbsolute(path)) ? null : resolve(folder ?? '/', path);
+  });
+  const head = () => segments[at]?.words[off]?.text;
+  const next = () => {
+    off += 1;
+    if (off < (segments[at]?.words.length ?? 0)) return;
+    at += 1;
+    off = 0;
+  };
+  // Leaves the segment at hand; `joined` is the operator between it and the step after it.
+  const leave = () => {
+    const { after, depth } = segments[at];
+    at += 1;
+    off = 0;
+    joined = after === ')' && segments[at]?.depth <= depth ? segments[at].before : after;
+  };
+  const enter = (run, args) => {
+    const names = args.filter((word) => word !== '--' && !/^-[LPeqs]+$/u.test(word));
+    if (names[0] === '-' && left.size) return [union(left), run];
+    if (names.length > 1 || /^[-+]/u.test(names[0] ?? '')) return [new Set([null]), run];
+    const worked = new Set();
+    const failed = new Set();
+    for (const folder of run) {
+      left.add(folder);
+      const [target] = place([folder], names[0] ?? '~');
+      const there = target !== null && (made.has(target) || isDir(target));
+      if (target === null || there || changed) worked.add(target);
+      // A step before this one may have moved or removed the folder, or made it.
+      if (target !== null && !made.has(target) && (changed || !there)) failed.add(folder);
+    }
+    // After a `cd` that failed, `cd -` goes where the shell was before this command.
+    if (failed.size) left.add(null);
+    return [worked, failed];
+  };
+  const simple = (run) => {
+    steps += 1;
+    if (steps > MAX_WALK) throw new NoWalk();
+    const words = commandWords({ words: segments[at].words.slice(off) }).map(({ text }) => text);
+    const names = [];
+    const files = [];
+    for (let index = 0; index < words.length; index += 1) {
+      const redirect = /^(?:\d*|&)([<>]{1,3})[|&]?(.*)$/u.exec(words[index]);
+      if (!redirect) names.push(words[index]);
+      else {
+        const file = redirect[2] || words[index += 1];
+        if (redirect[1].includes('>') && file && !/^(?:\d+|-)$/u.test(file) && !DEVICES.test(file)) files.push(file);
+      }
+    }
+    const used = running(names);
+    leave();
+    if (used[0] === 'cd' || used[0] === 'pushd') return enter(run, used.slice(1));
+    if (used[0] === 'popd') return [left.size ? union(left) : new Set([null]), run];
+    for (const word of deletesOf(used)) deletes.push(...place(run, word));
+    const operands = used.slice(1).filter((word) => !word.startsWith('-'));
+    if (used[0] === 'mkdir') for (const path of run.size === 1 ? operands.flatMap((word) => place(run, word)) : []) made.add(path);
+    const inPlace = used[0] === 'sed' && used.some((word) => /^-[a-zA-Z]*i|^--in-place/u.test(word));
+    if (MUTATORS.has(used[0]) || inPlace) files.push(...operands);
+    // Where nothing has moved, the path rules judge the names already.
+    if (run.size !== 1 || !run.has(cwd)) for (const word of files) if (!isAbsoluteWord(word)) writes.push(...(run.has(null) ? [null] : place(run, word).filter((path) => path !== null)));
+    if (used.length && !['mkdir', 'touch', 'cp', 'tee'].includes(used[0]) && segmentWrites(used)) changed = true;
+    return [run, run];
+  };
+  const expect = (...words) => {
+    if (!words.includes(head())) throw new NoWalk();
+  };
+  const loop = (run, whole) => {
+    const from = [at, off];
+    let all = run;
+    for (let turn = 0; turn < 4; turn += 1) {
+      [at, off] = from;
+      const before = whole ? list(all, ['do'], segments[at]?.depth) : all;
+      expect('do');
+      next();
+      const body = list(before, ['done'], segments[at]?.depth);
+      expect('done');
+      const more = union(all, before, body);
+      if (more.size === all.size && [...more].every((folder) => all.has(folder))) break;
+      all = turn === 3 ? new Set([null]) : more;
+    }
+    leave();
+    return [all, all];
+  };
+  const step = (run, depth) => {
+    if (segments[at].depth > depth && off === 0) {
+      list(run, [], depth + 1);
+      joined = segments[at] ? (segments[at].depth > depth ? ';' : segments[at].before) : '';
+      return [run, run];
+    }
+    while (['!', 'time'].includes(head()) && off + 1 < segments[at].words.length) off += 1;
+    const word = head();
+    if (word === '{') {
+      next();
+      const after = list(run, ['}'], depth);
+      expect('}');
+      leave();
+      return [after, after];
+    }
+    if (word === 'if') {
+      let all = NOTHING;
+      let test = run;
+      do {
+        next();
+        test = list(test, ['then'], depth);
+        expect('then');
+        next();
+        all = union(all, test, list(test, ['elif', 'else', 'fi'], depth));
+        expect('elif', 'else', 'fi');
+      } while (head() === 'elif');
+      if (head() === 'else') {
+        next();
+        all = union(all, list(test, ['fi'], depth));
+        expect('fi');
+      }
+      leave();
+      return [all, all];
+    }
+    if (word === 'while' || word === 'until') {
+      next();
+      return loop(run, true);
+    }
+    if (word === 'for') {
+      at += 1;
+      off = 0;
+      return loop(run, false);
+    }
+    if (['case', 'select', 'function', 'esac', 'then', 'do', 'done', 'fi', 'else', 'elif', '}'].includes(word)) throw new NoWalk();
+    return simple(run);
+  };
+  function list(from, stops, depth) {
+    const start = at;
+    let worked = from;
+    let failed = NOTHING;
+    joined = ';';
+    while (at < segments.length && segments[at].depth >= depth && !stops.includes(head())) {
+      if (at > start && depth > 0 && off === 0 && segments[at].before === '(' && segments[at - 1].after === ')') break;
+      const by = joined;
+      const run = by === '&&' ? worked : by === '||' ? failed : union(worked, failed);
+      let [good, bad] = step(run, depth);
+      if (joined === '|') {
+        // Which side of a pipe keeps its `cd` depends on the shell.
+        while (joined === '|' && at < segments.length) [good, bad] = step(run, depth);
+        good = union(run, good, bad);
+        bad = good;
+      }
+      if (joined === '&') {
+        good = union(from, run, good, bad);
+        bad = good;
+      }
+      worked = by === '||' ? union(worked, good) : good;
+      failed = by === '&&' ? union(failed, bad) : bad;
+    }
+    return union(worked, failed);
+  }
+  try {
+    list(new Set([cwd]), [], 0);
+    return at < segments.length ? null : { deletes, writes };
+  } catch (error) {
+    if (error instanceof NoWalk) return null;
+    throw error;
+  }
+}
+// The recursive deletes and moved writes of a command and of the shell bodies in it. A command the walk cannot read gives
+// its deletes from every folder a `cd` of it names, and no moved writes: the path rules read those as before.
+function folderTargets(command, cwd, home) {
+  const { text, bodies } = splitHeredocs(command);
+  const found = { deletes: [], writes: [], unsure: false };
+  for (const body of [command, ...[...bodies, ...quotedCode(text)].filter(({ feeder }) => feeder === 'shell').map((code) => code.body)]) {
+    const walked = walkFolders(body, cwd, home);
+    if (walked) {
+      found.deletes.push(...walked.deletes);
+      found.writes.push(...walked.writes);
+      found.unsure ||= walked.deletes.includes(null);
+      continue;
+    }
+    const folders = [cwd];
+    for (const segment of segmentsOf(splitHeredocs(body).text)) {
+      const used = running(segment);
+      if (used[0] === 'cd' || used[0] === 'pushd') folders.push(...folders.slice(-MAX_FOLDERS).map((folder) => resolve(folder, expandHome(used[1] ?? '~', home))));
+      for (const word of deletesOf(used)) found.deletes.push(...(word.includes('$') ? [null] : folders.map((folder) => resolve(folder, expandHome(word, home)))));
+    }
+  }
+  return found;
+}
+
+// Whether a recursive delete takes a folder the restore point leaves out, a folder holding one, a glob that can
+// match one, or something in one that was there before the run. In a glob, what stands before it counts, and any
+// name its first part can match; a folder the run made itself inside a left-out folder may be deleted.
+function deletesLeftOut(target, ctx) {
+  const leftOut = ctx.snapshot?.left_out ?? [];
+  const dirs = [...new Set([...leftOut, ...(ctx.snapshot?.large_in ?? [])])];
+  if (!dirs.length) return false;
+  const root = ctx.projectReal;
+  let spelledTarget = target;
+  try { spelledTarget = realpathSync.native(target); } catch { /* a glob names nothing yet */ }
+  if (!covers(root, spelledTarget)) return false;
+  const rel = relative(root, spelledTarget).split(sep).join('/');
+  const parts = rel === '' ? [] : rel.split('/');
+  const globAt = parts.findIndex((part) => /[*?[{]/u.test(part));
+  const baseRel = globAt < 0 ? rel : parts.slice(0, globAt).join('/');
+  const base = globAt < 0 ? spelledTarget : (baseRel ? join(root, ...baseRel.split('/')) : root);
+  const takes = (dir) => {
+    const dirAbs = dir ? join(root, ...dir.split('/')) : root;
+    if (globAt < 0) return !dir ? spelledTarget === root : covers(spelledTarget, dirAbs);
+    if (!dir) return globAt === 0;
+    if (!(covers(base, dirAbs) && base !== dirAbs)) return false;
+    const next = relative(base, dirAbs).split(sep)[0];
+    return /[[{]/u.test(parts[globAt]) || new RegExp(`^${parts[globAt].replace(/[.+^$()|\\\]{\}-]/gu, '\\$&').replace(/\*/gu, '.*').replace(/\?/gu, '.')}$`, 'iu').test(next);
+  };
+  const olderThanRun = () => {
+    try {
+      return Number.isFinite(ctx.startedMs) && Math.floor(statSync(base).birthtimeMs) <= ctx.startedMs;
+    } catch {
+      return false;
+    }
+  };
+  return dirs.some(takes) || leftOut.some((dir) => dir && covers(join(root, ...dir.split('/')), base) && olderThanRun());
+}
+
+const leavesOut = (ctx) => (ctx.snapshot?.left_out ?? []).length + (ctx.snapshot?.large_in ?? []).length > 0;
 
 /** The rule one edit-tool target breaks (a protected path, `.git`, the run state, or outside the writable roots), or null. */
 export function judgeEditPath(path, ctx, env = process.env) {
@@ -470,17 +768,100 @@ export function judgeEditPath(path, ctx, env = process.env) {
  * reading of it (start-work-shell.mjs): its refusals stay refused, what it allows runs, and the rest (what ask mode
  * parks or holds) is judged by the text and path rules above.
  */
-export function judgeShell(command, cwd, verdict, ctx, env = process.env) {
+export function judgeShell(command, cwd, verdict, ctx, env = process.env, startedQueue = null) {
   const text = deniedByText(command);
   if (text) return text;
   // The second reading: hidden shell bodies, wrappers, run-written scripts, program-picking settings (start-work-hidden.mjs).
   const hidden = hiddenFindings(command, { ...ctx, cwd, home: env.HOME || homedir() }, env);
   if (hidden.secret) return hidden.secret;
   if (verdict.decision === 'refuse') return refuseRule(verdict.reason);
+  const targets = folderTargets(command, cwd, env.HOME || homedir());
+  if (leavesOut(ctx) && targets.deletes.some((target) => target === null || deletesLeftOut(target, ctx))) return RULE.uncovered;
+  // A delete or a write after a `cd` that may have landed outside the writable folders, or nowhere known.
+  const writable = writableTest(ctx, env);
+  if (targets.writes.some((target) => target === null || !writable(target))) return RULE.outside;
+  // The plain form filled in every name that is sure: a delete of any other name may be of anything.
+  if (targets.unsure) return RULE.outside;
   if (hidden.action) return uncharteredCommit(command, { folder: cwd, switched: new Map() }, ctx, env.HOME || homedir()) ? RULE.charter : hidden.action;
+  // A program a script this run wrote starts is judged as if it had been typed here, and so are the scripts it starts
+  // in turn: breadth first, the first rule one of them breaks stops the call.
+  if (hidden.starts?.length) {
+    // Code in the same call may have rewritten what the script starts.
+    if (ctx.codeWrites) return HIDDEN_RULE.unreadable;
+    if (startedQueue) startedQueue.push(...hidden.starts.map((start) => ({ ...start, written: hidden.written })));
+    else {
+      const rule = startedRule(hidden.starts, cwd, ctx, env, hidden.written);
+      if (rule) return rule;
+    }
+  }
   if (verdict.decision === 'allow') return null;
   if (uncharteredCommit(command, { folder: cwd, switched: new Map() }, ctx, env.HOME || homedir())) return RULE.charter;
   return deniedUnread(command, cwd, ctx, env);
+}
+
+const MAX_STARTED = 80;
+const MAX_STARTED_MS = 4000;
+const MAX_START_BYTES = 4096;
+// A program that a script of this run starts is judged as if it had been typed there, in its plain forms, and so are
+// the scripts it starts in turn. The first rule one of them breaks stops the call; so do too many, and a slow read.
+// The line a start runs a file with, and the folder its `cd` line puts it in.
+function startLine(text, at) {
+  const lines = text.split('\n');
+  const cd = /^cd\s+(\S+)\s*$/u.exec(lines[0] ?? '');
+  if (cd && lines.length > 1) return { folder: resolve(at, expandHome(cd[1].replace(/^"|"$/gu, ''), homedir())), line: lines[1] };
+  return { folder: at, line: lines[0] ?? '' };
+}
+// A folder a start fills from outside the project (`git clone`, `tar` extraction): a later start that runs a file
+// from there runs bytes nobody here wrote or read.
+function freshFolder(text, at) {
+  const { folder, line } = startLine(text, at);
+  const words = line.trim().split(/\s+/u).filter(Boolean).map((word) => word.replace(/^['"]|['"]$/gu, ''));
+  if (words[0] === 'git' && words[1] === 'clone') {
+    const operands = words.slice(2).filter((word) => !word.startsWith('-'));
+    let target = operands.at(-1);
+    if (target?.includes('://')) target = target.split('/').at(-1)?.replace(/\.git$/u, '');
+    return target ? resolve(folder, target) : folder;
+  }
+  if (words[0] === 'tar' && words.slice(1).some((word) => /^-[A-Za-z]*x/u.test(word) || /^x/u.test(word))) {
+    const at_ = words.indexOf('-C');
+    return at_ > 0 ? resolve(folder, words[at_ + 1] ?? '.') : folder;
+  }
+  return null;
+}
+function runsFreshFile(text, at, folders) {
+  if (!folders.length) return false;
+  const { folder, line } = startLine(text, at);
+  const match = /(?:^|&&|\|\||;|\|)\s*(?:bash|sh|zsh|dash|node|python3?|perl|ruby|php)\s+(\S+)/u.exec(line) ?? /(?:^|&&|\|\||;|\|)\s*(\S+\.(?:sh|mjs|js|py))\b/u.exec(line);
+  if (!match) return false;
+  const path = resolve(folder, match[1].replace(/^['"]|['"]$/gu, ''));
+  return folders.some((dir) => path === dir || path.startsWith(`${dir}/`));
+}
+
+function startedRule(starts, cwd, ctx, env, written = null) {
+  const until = Date.now() + MAX_STARTED_MS;
+  const seen = new Set();
+  const queue = [...starts];
+  const fresh = [];
+  for (const item of queue) {
+    const at = item.cwd ?? cwd;
+    const text = at === cwd ? item.command : `cd ${JSON.stringify(at)}\n${item.command}`;
+    if (seen.has(text)) continue;
+    seen.add(text);
+    if (seen.size > MAX_STARTED || Date.now() > until) return RULE.written;
+    if (runsFreshFile(text, at, fresh)) return HIDDEN_RULE.unreadable;
+    const filled = freshFolder(text, at);
+    if (filled) fresh.push(filled);
+    const itemCtx = { ...ctx, started: true, writtenFiles: item.written ?? written };
+    for (const form of plainForms(text)) {
+      if (Buffer.byteLength(form) > MAX_START_BYTES) return RULE.written;
+      if (printsCredential(form)) return RULE.secret;
+      // A start whose program itself cannot be named (`execSync(cmd)` with `cmd` set elsewhere) cannot be read.
+      if (/^(?:cd\s+"\$UNKNOWN"\n)?\s*"?\$UNKNOWN"?(?:\s|$)/u.test(form.trim())) return HIDDEN_RULE.unreadable;
+      const rule = judgeShell(form, at, classifyCommand(form, { ...itemCtx, cwd: at }), itemCtx, env, queue);
+      if (rule) return rule;
+    }
+  }
+  return null;
 }
 
 // ---- credentials ----------------------------------------------------------------------------------------

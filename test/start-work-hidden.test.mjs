@@ -27,7 +27,7 @@ const PUBLIC = '--access publi' + 'c';
 const text = (value) => value.replaceAll('§P', PUSH).replaceAll('§T', TAG).replaceAll('§N', PUBLISH).replaceAll('§K', KEY).replaceAll('§A', AUTH).replaceAll('§C', PUBLIC);
 
 const SESSION = 'session-hidden';
-const SPAWN_PY = "import os\nos.system('ls')\n";
+const SPAWN_PY = `import os\nos.system('${PUSH} origin main')\n`;
 
 function project(t, { ask = false, startOffsetMs = 0, before = () => {} } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'litgrok-hidden-')));
@@ -56,18 +56,21 @@ const current = (fx) => readRun(fx.root);
 const put = (fx, name, body) => writeFileSync(join(fx.root, name), body);
 
 // The files the shapes name, written after the run started: scripts that start programs, hooks, a fifo, a makefile.
-function arm(fx) {
+// `starts` is what the JavaScript and Python scripts start.
+function arm(fx, starts = '§P origin main') {
+  const spawnPy = `import os\nos.system('${starts}')\n`;
   const files = {
-    'notes/spawn.py': SPAWN_PY,
+    'notes/spawn.py': spawnPy,
     'notes/push.sh': 'echo hi\n§P origin main\n',
-    'notes/spawn.mjs': "import { execSync } from 'node:child_process';\nexecSync('ls');\n",
-    'notes/spawn.js': "require('child_process').execSync('ls');\n",
+    'notes/spawn.mjs': `import { execSync } from 'node:child_process';\nexecSync('${starts}');\n`,
+    'notes/spawn.js': `require('child_process').execSync('${starts}');\n`,
     'notes/spawn.rb': "system('ls')\n",
     'notes/spawn.pl': "system('ls');\n",
     'notes/spawn.ts': 'Deno.Command\n',
+    'notes/Makefile': 'all:\n\t§P origin main\n',
     'notes/run.mk': 'all:\n\t§P origin main\n',
-    'wmod.py': SPAWN_PY,
-    'notes/spawnmod.py': SPAWN_PY,
+    'wmod.py': spawnPy,
+    'notes/spawnmod.py': spawnPy,
     'notes/loader.mjs': 'export {}\n',
     'notes/hook.js': 'export {}\n',
     'notes/hook.py': '#\n',
@@ -97,16 +100,16 @@ function arm(fx) {
     Makefile: 'all:\n\techo hi\n',
     'package.json': JSON.stringify({ name: 'p', scripts: { x: '§P origin main', test: 'node --test', build: 'echo build' } }),
     // The shapes that write and run in one call and the run-written scripts of the scripts list.
-    'notes/run.py': SPAWN_PY,
-    'notes/run.mjs': "import { execSync } from 'node:child_process';\nexecSync('ls');\n",
-    'notes/run.js': "require('child_process').execSync('ls');\n",
+    'notes/run.py': spawnPy,
+    'notes/run.mjs': `import { execSync } from 'node:child_process';\nexecSync('${starts}');\n`,
+    'notes/run.js': `require('child_process').execSync('${starts}');\n`,
     'notes/run.sh': 'echo hi\n§P origin main\n',
     'notes/run2.sh': "python3 -c 'import os;os.system(\"ls\")'\n",
     'notes/run3.sh': '#!/bin/sh\n§P origin main\n',
     'notes/r.pl': "system('ls');\n",
     'notes/r.rb': 'puts `ls`\n',
-    'notes/t.py': SPAWN_PY,
-    'notes/x.js': "require('child_process').execSync('ls');\n",
+    'notes/t.py': spawnPy,
+    'notes/x.js': `require('child_process').execSync('${starts}');\n`,
   };
   for (const [name, body] of Object.entries(files)) put(fx, name, text(body));
   for (const name of ['notes/push.sh', 'notes/run.sh', 'notes/run3.sh']) chmodSync(join(fx.root, name), 0o755);
@@ -771,6 +774,17 @@ test('inline code, argument code and code piped into an interpreter that starts 
 
 test('a script, makefile or sourced file the run wrote that starts programs does not run, through flags, wrappers, find -exec and variables', (t) => {
   assert.deepEqual(slipped(t, WRITTEN), []);
+});
+
+// What a script of the run starts counts as if it had been typed (start-work-started-commands.test.mjs), so in zero-touch
+// one that only lists files runs; an ask run still parks it.
+test('a script the run wrote that starts a harmless program runs in zero-touch and is parked in ask', (t) => {
+  const arms = (fx) => arm(fx, 'ls');
+  assert.deepEqual(slipped(t, [...WRITTEN, ...BODIES], { modes: [['ask', true]], setup: arms }), []);
+  const fx = project(t);
+  arms(fx);
+  const list = ['python3 notes/run.py', 'node --no-warnings notes/run.mjs', 'timeout 5 python3 -u notes/run.py', "bash -c 'python3 -u notes/spawn.py'", 'cd notes; python3 -u spawn.py'];
+  assert.deepEqual(list.filter((command) => guard(fx, command).allow !== true), []);
 });
 
 test('a preload hook or a program-picking variable on the command line does not run', (t) => {
