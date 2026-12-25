@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.16 — 2026-12-25
 
 - `lit now` (also `lit 지금` and `lit 현황`) answers the two questions people ask most: where are we, and what do I have to do? In a session with work it gives one bold sentence, a small progress picture, what is happening now and the exact thing to do next, in about 25 lines. In a fresh session it shows the `lit adhd` card, in the language you are answered in. You never pick which. It changes nothing, answers no waiting approval, and running work goes on afterwards.
 - The same question works without `lit` when it is the whole message: "현재 상황은?", "내가 뭐하면 돼?", "What's next?". Grok Build gives a prompt hook no way to add text, so the project rule and the `lit-adhd` description carry this and the model decides; the turn's first tool call repeats it. `lit now <a task>` is still an ordinary `lit` task, and `lit adhd` and `lit recap` work as before.
