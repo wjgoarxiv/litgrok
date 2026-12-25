@@ -37,6 +37,7 @@ function turnStart(records, promptId) {
     since: start ? Date.parse(start.recordedAt) : null,
     litPlanTurn: start?.discipline === 'lit-plan',
     crucibleTurn: start?.discipline === 'lit-crucible',
+    statusTurn: start?.statusAsk === true,
   };
 }
 
@@ -70,10 +71,11 @@ export function evaluatePlanGate({ event, workspaceRoot, sessionId, ledgerFile }
   if (event.subagentType !== undefined) return { block: false };
 
   const records = readLedgerRecords(ledgerFile, sessionId);
-  const { since, litPlanTurn, crucibleTurn } = turnStart(records, event.promptId);
+  const { since, litPlanTurn, crucibleTurn, statusTurn } = turnStart(records, event.promptId);
   // A premortem or mid-run turn judges a plan that exists; it asks for no plan file, in any permission mode.
   if (crucibleTurn) return { block: false };
-  const planMode = event.permissionMode === 'plan' || litPlanTurn;
+  // A turn that answers `lit now` or a plain status question owes no plan either; a plan it does write is still checked.
+  const planMode = !statusTurn && (event.permissionMode === 'plan' || litPlanTurn);
   const written = plansWrittenSince(workspaceRoot, since);
   const newest = written[0];
 

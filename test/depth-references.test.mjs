@@ -218,6 +218,7 @@ const REFERENCE_SETS = new Map([
   ]],
   ['lit-adhd', [
     'card-examples.md',
+    'now.md',
     'status-taxonomy.md',
   ]],
   ['lit-handoff', [

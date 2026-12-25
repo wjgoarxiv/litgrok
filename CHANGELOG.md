@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `lit now` (also `lit 지금` and `lit 현황`) answers the two questions people ask most: where are we, and what do I have to do? In a session with work it gives one bold sentence, a small progress picture, what is happening now and the exact thing to do next, in about 25 lines. In a fresh session it shows the `lit adhd` card, in the language you are answered in. You never pick which. It changes nothing, answers no waiting approval, and running work goes on afterwards.
+- The same question works without `lit` when it is the whole message: "현재 상황은?", "내가 뭐하면 돼?", "What's next?". Grok Build gives a prompt hook no way to add text, so the project rule and the `lit-adhd` description carry this and the model decides; the turn's first tool call repeats it. `lit now <a task>` is still an ordinary `lit` task, and `lit adhd` and `lit recap` work as before.
+- A question like this no longer drops the goal question of a `lit` run that waits for your `yes`, and it is never held at the end of the turn to ask for a plan file.
+
 ## 1.1.15 — 2026-12-25
 
 - A run without questions is stopped less often by mistake. Writing or editing text that mentions `git push` is no push, a name set to a plain value is read as that value, and a Node or Python script the run wrote is judged by the programs it starts. What was refused for a reason stays refused, and several ways around the guard that used to work are now refused too.

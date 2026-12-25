@@ -43,8 +43,8 @@
 </tr>
 <tr>
 <td><img src="./assets/skills/lit-adhd.webp" width="240" alt="최근 세션 전체를 여섯 줄 판정 카드로 알려 줍니다. 무엇이 바뀌었는지, 지금 할 일 하나와 입력할 말." /></td>
-<td><code>lit-adhd</code><br /><sub><code>lit adhd</code> · <code>lit rewind</code></sub></td>
-<td>"어디까지 했지"에 여섯 줄 카드로 답합니다. 지난번에 본 뒤 바뀐 것, 지금 할 일 하나와 정확히 입력할 말, 이유, 다음에 기다리는 일까지 담습니다. <code>lit adhd 자세히</code>는 보드를, <code>lit adhd recap</code>은 끝난 계획, 지금 돌아가는 것, 나를 기다리는 것, 북극성까지의 거리를 한 장의 여정 지도로 보여 줍니다. 읽기 전용.</td>
+<td><code>lit-adhd</code><br /><sub><code>lit now</code> · <code>lit adhd</code> · <code>lit rewind</code></sub></td>
+<td><code>lit now</code>는 이 세션이 어디까지 왔고 내가 무엇을 하면 되는지 알려 줍니다. <code>lit adhd</code>는 "어디까지 했지"에 여섯 줄 카드로 답합니다. 지난번에 본 뒤 바뀐 것, 지금 할 일 하나와 정확히 입력할 말, 이유, 다음에 기다리는 일까지 담습니다. <code>lit adhd 자세히</code>는 보드를, <code>lit adhd recap</code>은 끝난 계획, 지금 돌아가는 것, 나를 기다리는 것, 북극성까지의 거리를 한 장의 여정 지도로 보여 줍니다. 읽기 전용.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/deep-interview.webp" width="240" alt="정해진 순서로 한 번에 한 질문씩 물어, 계획을 세울 수 있을 만큼 요청을 분명히 합니다." /></td>

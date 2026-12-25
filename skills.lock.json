@@ -55,7 +55,7 @@
       "maxSkillBytes": 29000,
       "minFiles": 14,
       "maxFiles": 21,
-      "maxBytes": 240000
+      "maxBytes": 245000
     },
     "lit-brainstorm": {
       "minSkillBytes": 10800,
@@ -369,12 +369,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 25923,
-        "sha256": "97684237e5199b419e9c956ad13d3bac5e0274ffe79d48276a9f706e7ffce44f"
+        "bytes": 26314,
+        "sha256": "a848ccbfe6779018eb948c808f603d38a6f632ac4235180d34903e95d6137b9c"
       },
-      "files": 16,
-      "bytes": 239495,
-      "sha256": "6ae81839d4a08f536839fdf1e928fb1fa32faacda4f2b6bc34cbe2671b2e0ffc"
+      "files": 17,
+      "bytes": 243742,
+      "sha256": "c796fb6f4667622bd39669d89fa25af46b2b729add35c6f824df2aed708b8fca"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -571,8 +571,8 @@
         "sha256": "617d6d9a84b4842d0c75e2bd05617fd494a1f96f3987a6ec98b96e9c81a43d48"
       },
       "files": 4,
-      "bytes": 46112,
-      "sha256": "45d6081c72bf87dc8a41e4d75310957fc00c3f2a6d77ef871d189abcc67cc4a1"
+      "bytes": 46968,
+      "sha256": "c0a3c663a50b98e2a65d60a42559d1d80cc2def5adc5dc0e1f9a3693e6fa9a9a"
     },
     "litresearch": {
       "skillMd": {
@@ -723,6 +723,7 @@
     ".grok/hooks/lit-synthwave.mjs",
     ".grok/hooks/litgrok-hud-state.mjs",
     ".grok/hooks/notice-record.mjs",
+    ".grok/hooks/now-question.mjs",
     ".grok/hooks/plan-gate.mjs",
     ".grok/hooks/plan-progress.mjs",
     ".grok/hooks/post-compact.json",
@@ -856,6 +857,7 @@
     ".grok/skills/frontend-ui-ux/SKILL.md",
     ".grok/skills/lit-adhd/SKILL.md",
     ".grok/skills/lit-adhd/references/card-examples.md",
+    ".grok/skills/lit-adhd/references/now.md",
     ".grok/skills/lit-adhd/references/status-taxonomy.md",
     ".grok/skills/lit-adhd/scripts/lib/board.mjs",
     ".grok/skills/lit-adhd/scripts/lib/brief.mjs",

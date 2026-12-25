@@ -27,6 +27,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { GOAL_DIR, GOAL_STATUS, conditionHash, consentAnswer, consentIsLive, consentKey, goalGuide, planRows } from '../skills/lit-plan/scripts/goal-condition.mjs';
 import { LOOP_STATUS, detectCheck, loopConsentIsLive, proposeLoopGoal } from './lit-loop-goal.mjs';
+import { isStatusAsk } from './now-question.mjs';
 import { readRun, runOwner } from './start-work-run.mjs';
 import { LEAD_END, WORD_END, updateWorkflowState } from './workflow-stage.mjs';
 
@@ -230,6 +231,8 @@ export function answerGoalPrompt({ workspaceRoot, sessionId, prompt, eventCwd = 
   // A typed cancel also drops a waiting plan question, so a later `yes` starts nothing. A question whose start was refused
   // (another session's run was open) stays: the cancel that ends that run is what lets it start.
   if (directory !== null && CANCEL_PROMPT.test(String(prompt ?? '')) && readRecord(join(directory, 'consent.json'))?.refused !== true) removeRecord(directory, 'consent.json');
+  // `lit now` and a plain status question answer nothing: whatever waits for a yes keeps waiting.
+  if (isStatusAsk(prompt)) return { did: 'none' };
   let reply = consentAnswer(prompt);
   const go = reply === null && isGoPrompt(prompt);
   const found = findConsent(workspaceRoot, eventCwd, now);

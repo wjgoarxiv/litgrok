@@ -17,6 +17,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { isNowRoute, isStatusAsk, isStatusQuestion } from './now-question.mjs';
 import { visiblePromptText } from './record-passive-event.mjs';
 import { LEAD_END, WORD_END } from './workflow-stage.mjs';
 
@@ -184,7 +185,7 @@ const CRUCIBLE_FIRST = new RegExp(String.raw`^\+?crucible(?![\w/-])${WORD_END}`,
 
 /** The plan the rule describes for a prompt, or null when it keeps one skill (or is no `lit` prompt). */
 export function planSkills(prompt) {
-  if (typeof prompt !== 'string') return null;
+  if (typeof prompt !== 'string' || isNowRoute(prompt)) return null;
   const match = /^\s*\/?lit(?=\s|$)([\s\S]*)$/iu.exec(visibleText(prompt));
   if (!match) return null;
   const rest = match[1].trim();
@@ -439,6 +440,9 @@ export function explainRoute(prompt) {
   const text = visibleText(prompt);
   const shown = [...text.replace(/[\u0000-\u001f\u007f-\u009f]/gu, ' ')].slice(0, 80).join('');
   const match = /^\s*\/?lit(?=\s|$)([\s\S]*)$/iu.exec(text);
+  if (isStatusAsk(prompt)) {
+    return { shown, workflow: 'lit-adhd', rule: isNowRoute(prompt) ? 'lit now: the lit-adhd view of this session' : 'status question without lit: the same view as lit now', runnerUp: 'none', rung: 'single', plan: [], cuts: [] };
+  }
   const plan = planSkills(prompt);
   if (!match) {
     const offered = suggestSkills(prompt).map(({ id }) => id);
@@ -741,6 +745,11 @@ const noPlan = (sessionId, loaded) => ({ schema: SCHEMA, sessionId, skills: [], 
  */
 export function recordSkillPlan({ ledgerFile, sessionId, prompt, runActive, continues = false }) {
   const loaded = readPlan(ledgerFile, sessionId)?.loaded ?? [];
+  // Also during a start-work run: the question is answered and the run goes on.
+  if (isStatusAsk(prompt)) {
+    writePlan(ledgerFile, { ...noPlan(sessionId, loaded), now: isStatusQuestion(prompt) ? 'plain' : 'typed', told: false });
+    return null;
+  }
   const rename = runActive ? null : renamedSkill(prompt);
   if (rename) {
     writePlan(ledgerFile, { ...noPlan(sessionId, loaded), rename, told: false });
@@ -766,6 +775,15 @@ export function recordSkillPlan({ ledgerFile, sessionId, prompt, runActive, cont
   return plan;
 }
 
+// `lit now` and the plain status questions. The rule and the skill description carry the route on every turn; this
+// repeats it for a model that starts to look things up on its own. The model picks the range, since it alone sees the conversation.
+function nowNote(kind) {
+  const folder = join(SKILLS_DIRECTORY, 'lit-adhd');
+  return `LitGrok lit now: the user asks where this session stands or what they have to do. Read \`${join(folder, 'references', 'now.md')}\` and answer from it, without the long SKILL.md: `
+    + 'this session\'s state if it has done or been asked real work, the cross-session card if this question is all there is. '
+    + `${kind === 'typed' ? 'Open with the line `✺ **LIT IGNITED · lit-now** ✺`.' : 'Print no banner.'} Read-only; it approves and stops nothing, so go on with running work after the answer.`;
+}
+
 function planLine(plan) {
   return `Skill plan: ${plan.skills.map(({ id, mode }, index) => `${index + 1} ${id}${mode ? ` (mode: ${MODE_WORDS[mode] ?? mode})` : ''}${index === 0 ? ' (lead)' : ''}`).join(' → ')}`;
 }
@@ -783,6 +801,10 @@ export function takeSkillPlanLine({ ledgerFile, sessionId }) {
     writePlan(ledgerFile, { ...plan, told: true });
     const { from, to, note } = plan.rename;
     return `LitGrok: \`${from}\` is an old skill name. Load \`${to}\` (.grok/skills/${to}/SKILL.md) with the user's request and scope, and print this line once in the reply: ${note}`;
+  }
+  if (plan.now) {
+    writePlan(ledgerFile, { ...plan, told: true });
+    return nowNote(plan.now);
   }
   const route = routeLine(plan.route);
   if (plan.skills.length === 0 && route === null) return null;

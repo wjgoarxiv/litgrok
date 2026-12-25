@@ -1,6 +1,6 @@
 ---
 name: lit-adhd
-description: Where was I, as a verdict card across recent sessions, the next step and what to type; "detail" adds the roadmap board, "recap" draws the journey map. 어디까지, 브리핑.
+description: Where was I across sessions, as a card with the next step; "detail" roadmap board, "recap" map. For lit now, 현재 상황은? or 내가 뭐하면 돼? open only references/now.md. 어디까지, 브리핑.
 user-invocable: true
 argument-hint: "[detail | recap [session]] [--en]"
 goal: never
@@ -22,6 +22,7 @@ The line is advisory prompt guidance. It does not prove that Grok Build selected
 | --- | --- | --- |
 | "Where was I? Brief every recent session on one screen." | `lit-adhd` | Drawn KPI board: do this now, at a glance, milestones, done lately, still to do, don't forget. Session cards on request. |
 | "Recap where things stand, or one session." | `lit-adhd` (`lit adhd recap [session]`) | The recap draws a journey map: finished plans on one route, what runs, what waits on you, the north star and one next step. With a session id it draws that session's cards. It replaced the separate lit-recap skill; `lit recap` and `litrecap` still open it. |
+| "Where are we now, what do I have to do?" (`lit now`, `lit 지금`, `lit 현황`, 현재 상황은?) | `lit-adhd` (`lit now`) | A view that picks its range: this session's state once it has work, the verdict card when it is fresh. Load `references/now.md` when the prompt is `lit now` or such a question, and answer from that file alone; stop reading here. |
 | "Save where this session stands for the next one." | `lit-handoff` | A handoff file the next session reads; `lit-adhd` reads handoffs as one source among several. |
 | "Keep this session on track toward its goal." | `litgoal` | Goals live in their session; the brief shows open plans, not goal ledgers. |
 | "Is this port correct and safe to merge?" | `review-work` | Work review reads the diff. |

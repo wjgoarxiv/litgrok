@@ -11,6 +11,8 @@
 import { randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 
+import { isNowRoute } from './now-question.mjs';
+
 export const WORKFLOW_SCHEMA = 'litgrok.workflow/v1';
 export const STAGES = Object.freeze(['interview', 'plan', 'work', 'review', 'done']);
 // The end of a route word: no word character or hyphen runs on, a `.` joins a name only when an ASCII letter, digit,
@@ -111,12 +113,13 @@ const TRAILING_RUN_PATTERN = /(?:^|\s)\/?(lit-loop|litwork|lit)[\s.!?。]*$/iu;
  * The stage a prompt names and how it enters it: 'switch' for a named skill (`discipline` is 'lit-plan' for the
  * spaced `lit plan`, null for the spaced `lit review`), 'continue' or 'restart' for lit. A brainstorm prompt
  * carries the discipline 'lit-brainstorm' and no stage; a catch-up prompt carries 'lit-adhd' and no stage; so does
- * `lit crucible` with 'lit-crucible'.
+ * `lit crucible` with 'lit-crucible'. `lit now` is the lit-adhd view that also leaves the running discipline selected.
  */
 export function entryFromPrompt(visibleText) {
   if (typeof visibleText !== 'string') return null;
   if (BRAINSTORM_PATTERN.test(visibleText)) return { stage: null, entry: 'switch', discipline: 'lit-brainstorm' };
   if (ADHD_PATTERN.test(visibleText)) return { stage: null, entry: 'switch', discipline: 'lit-adhd' };
+  if (isNowRoute(visibleText)) return { stage: null, entry: 'switch', discipline: 'lit-adhd', view: 'now' };
   if (CRUCIBLE_PATTERN.test(visibleText)) return { stage: null, entry: 'switch', discipline: 'lit-crucible' };
   if (LEADING_LOOP_PATTERN.test(visibleText)) return { stage: STAGE_OF.litwork, entry: 'switch' };
   const match = STAGE_PATTERN.exec(visibleText);

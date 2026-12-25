@@ -19,6 +19,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { writeHudRecords } from './litgrok-hud-state.mjs';
+import { isStatusAsk } from './now-question.mjs';
 import { writeLiveness } from './session-liveness.mjs';
 import { entryFromPrompt, planPathFromPrompt, readWorkflowState, testVerdict, updateWorkflowState, workflowStatePath } from './workflow-stage.mjs';
 
@@ -473,8 +474,8 @@ export async function recordPassiveEvent(expectedEvent) {
     const continued = entry?.entry === 'continue' && ledgerFile !== null
       ? readWorkflowState(workflowStatePath(ledgerFile), environment.sessionId)?.active ?? null
       : null;
-    // `lit crucible` selects nothing: a running lit-plan discipline stays selected beneath it.
-    const selected = entry === null || entry.entry === 'continue' || entry.discipline === 'lit-crucible' ? undefined
+    // `lit crucible` and `lit now` select nothing: a running lit-plan discipline stays selected beneath them.
+    const selected = entry === null || entry.entry === 'continue' || entry.discipline === 'lit-crucible' || entry.view === 'now' ? undefined
       : entry.discipline === 'lit-brainstorm' ? 'lit-brainstorm' : entry.stage === 'plan' ? 'lit-plan' : null;
     // A crucible prompt is marked as such on its record, whatever a later line says: no lit-plan gate reads it.
     const discipline = entry?.discipline === 'lit-crucible' ? 'lit-crucible'
@@ -496,6 +497,8 @@ export async function recordPassiveEvent(expectedEvent) {
       }
     }
     if (discipline !== null) record.discipline = discipline;
+    // Only the mark is kept: the plan gate asks no plan file of a turn that answers where things stand.
+    if (expectedEvent === 'UserPromptSubmit' && isStatusAsk(event.prompt)) record.statusAsk = true;
     if (entry?.stage && continued !== 'lit-brainstorm') record.stage = entry.stage;
     // Only the verdict and one count of a test run are kept, never the command or its output.
     const test = TOOL_EVENTS.has(expectedEvent) ? testVerdict(event, expectedEvent === 'PostToolUseFailure') : null;

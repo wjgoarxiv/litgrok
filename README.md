@@ -139,6 +139,7 @@ Most days `lit <task>` is all you need. For a bigger job, go step by step; each 
 | `/review-work` | A read-only review of a plan or a change, problems first |
 | `/litresearch` | An answer to your question with a source for every claim |
 | `handoff` | What was done and the next step, saved to a file |
+| `lit now` | Where this session stands and what you have to do. "What's next?" or "현재 상황은?" as the whole message works too |
 | `lit adhd`, `lit adhd recap` | The one thing to do now, or the whole road so far. Korean by default; add `--en` for English |
 
 It ships 43 skills. [See them all, with pictures](./docs/skills.md), read [how each route

@@ -162,6 +162,7 @@ the routes below.
 | `/litresearch` | Runs bounded research that ties every claim to a source. |
 | `lit hijack <source> into <skill>` | Brings a technique you read about into your own skill, without copying the text. |
 | `/lit-humanizer <file>` | Rewrites stiff English or Korean prose and keeps the facts. |
+| `lit now` | Tells you where this session stands and what you have to do; in a fresh session it shows the `lit adhd` card. |
 | `lit adhd` | Tells you in six lines what changed, the one thing to do now and what to type; `go` takes it. |
 | `lit team <goal>` | Turns this session into the orchestrator of a team it splits, launches, watches and re-checks. |
 
@@ -177,6 +178,7 @@ Paste one into Grok Build to try a route:
 /litresearch Which SQLite settings matter most for write speed in a small web app? Cite your sources.
 lit hijack https://example.com/post and docs/paper.pdf into .grok/skills/lit-humanizer
 /lit-humanizer docs/intro.md
+lit now
 lit adhd
 go
 ```
@@ -208,6 +210,13 @@ go
   where each source came from, checks what its licence allows, writes a spec in its own words, has the change built
   through `lit-plan` and `start-work`, and proves it on the real surface against a baseline that cannot see the new
   work. The report says what was taken, what was left and why.
+- **`lit now`** (or `lit 지금`, `lit 현황`) is the one word to remember when you look back at the screen. If this session has
+  work, it answers in about 25 lines: one sentence on where it stands, a line per stage with a bar for what was counted,
+  what is happening now, and the exact words to type or "nothing, you can wait". A time appears only if it was measured.
+  In a fresh session it shows the `lit adhd` card below. It changes nothing, answers no question that waits for your
+  `yes`, and running work goes on after the answer. The plain question works too when it is the whole message ("What's
+  next?", "Current status?", "현재 상황은?"). Grok Build lets no prompt hook add text for the model, so LitGrok's rule file and the
+  skill's description carry that, and Grok decides; if it misses one, type `lit now`. A task after `lit now` is an ordinary task.
 - **`lit adhd`** (or `lit rewind`) is for after a day of several sessions and interruptions. It reads every recent agent
   session of this repository and answers in about six lines: what finished and what started waiting since you last
   looked, the one thing to do now with the exact text to type, why and what happens if you leave it, what waits after
@@ -396,6 +405,8 @@ shown here.
 </table>
 
 ### Come back after a break
+
+`lit now` is the short way in: in a fresh session it shows this same card, in the language Grok answers you in.
 
 `lit adhd` reads your sessions, plans and Git and answers in a few lines: what changed since you last looked, the one
 thing to do now, what to type, and why. It answers in Korean by default; add `--en` or write `in English` for the English card.

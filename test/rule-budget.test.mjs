@@ -43,8 +43,10 @@ import { run } from '../bin/litgrok.mjs';
 // 9,884 is row 9b, short always-on and details on demand: the reply, enforcement and safe-handling sections and the
 // skill-plan, route and old-name sections keep a short form and move whole into two references files the rule names
 // (test/thin-shell-always-on-budget.test.mjs), and a Lit work section adds the small-task contract (−13,174 bytes).
-// 9,982 adds lit-xlsx to the short Office section, merged from the 1.0.56 release (98 bytes).
-const RULE_BUDGET_BYTES = 9_982;
+// 9,982 adds lit-xlsx to the short Office section, merged from the 1.0.56 release (98 bytes);
+// 10,214 adds `lit now` and the plain status questions to the brief section: a prompt hook cannot add context here, so
+// the rule has to carry them (305 bytes; the answer's instructions stay in lit-adhd's references/now.md).
+const RULE_BUDGET_BYTES = 10_214;
 const ROUTES = {
   'lit, English': 'lit fix the failing date parser',
   'lit, Korean': 'lit 날짜 파서 버그 고쳐줘',
@@ -54,6 +56,8 @@ const ROUTES = {
   'lit-schematic': 'lit draw a P&ID of the reactor loop',
   'lit-hijack': 'lit hijack the review-lane technique from this post into my skill',
   'lit-adhd': 'lit adhd brief me on every recent session',
+  'lit now': 'lit now',
+  'plain status question': '현재 상황은?',
   'plain, English': 'what does this function return?',
   'plain, Korean': '이 함수는 무엇을 반환하나요?',
   'slash': '/lit-plan plan the cache rewrite',
