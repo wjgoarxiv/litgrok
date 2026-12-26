@@ -578,7 +578,9 @@ function judgeCommand(command, st) {
 
 // ---- peeling -------------------------------------------------------------------------------------------
 
+// `__proto__: null`: a program may be called `constructor` or `toString`, names every ordinary object already has.
 const WRAP = {
+  __proto__: null,
   nice: { value: ['-n', '--adjustment'], num: true },
   nohup: {},
   time: { bool: ['-p', '-l', '-v', '-h'], value: ['-f', '-o', '--format', '--output'] },

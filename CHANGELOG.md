@@ -5,6 +5,7 @@
 - On Windows, a start-work run now also reads a script it wrote when `PATH` leads to it, when it has the name of a known program (`own/npm test`), and when its path is written the way Git Bash does (`/c/work/ship`). A push or publish inside such a script used to run there. `cat /proc/self/environ` is refused there too.
 - The script that makes the plan file for `lit plan` runs on Windows. It stopped at once with `ENOENT … 'C:\C:'`.
 - In a project folder whose name holds a space, a `~` or a letter outside A-Z, a run no longer refuses harmless commands such as `own/make all` as outside the project.
+- A start-work run now also reads a script the run wrote when its name is one that every JavaScript object has, such as `constructor` or `toString`. Before, a push or publish inside `own/constructor` could pass.
 
 ## 1.1.17 — 2026-12-26
 

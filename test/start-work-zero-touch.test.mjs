@@ -1299,3 +1299,16 @@ test('the start note and the end report name the folders the restore point leave
   assert.match(report, /a change or a delete in there cannot be undone/u);
   assert.ok(run);
 });
+
+test('a script with a name every JavaScript object has is read like any other script', (t) => {
+  const fx = project(t);
+  begin(fx);
+  mkdirSync(join(fx.root, 'own'));
+  mkdirSync(join(fx.root, 'calm'));
+  for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+    writeFileSync(join(fx.root, 'own', name), `#!/bin/sh\n${PUSH} origin main\n`, { mode: 0o755 });
+    writeFileSync(join(fx.root, 'calm', name), '#!/bin/sh\necho hi\n', { mode: 0o755 });
+    for (const command of [`own/${name}`, `own/${name} echo hi`, `own/${name} -x`, `env own/${name} echo hi`]) assert.equal(guard(fx, command).allow, false, command);
+    for (const command of [`calm/${name}`, `calm/${name} -x`, `${name} -x a`]) assert.equal(guard(fx, command).allow, true, command);
+  }
+});
