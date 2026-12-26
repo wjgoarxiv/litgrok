@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.17 — 2026-12-26
 
 - A plan now says what a new command could overwrite or delete of yours, the program's own data file included, and its check tries that case. A plan review asks for it too.
 - A work review keeps lost data at its highest level even when you, the author or the plan already knew about it. It stays listed as `known` until the code prevents it or you say to leave it.
