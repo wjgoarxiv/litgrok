@@ -16,9 +16,9 @@ import { isNowRoute } from './now-question.mjs';
 export const WORKFLOW_SCHEMA = 'litgrok.workflow/v1';
 export const STAGES = Object.freeze(['interview', 'plan', 'work', 'review', 'done']);
 // The end of a route word: no word character or hyphen runs on, a `.` joins a name only when an ASCII letter, digit,
-// `_` or `-` follows it (a file extension is ASCII, so `review.고쳐줘`, `plan...` and `recap.` keep their route), and no
-// `/` or `\` runs into a letter or digit. A route word inside a name (`review-notes.md`, `plan.md`, `docs/recap/x`,
-// `recap-oc2`) picks no route; one before a space, punctuation or Korean text is still a word (`recap.`, `recap해줘`).
+// `_` or `-` follows it (a file extension is ASCII, so `review.고쳐줘`, `plan...` and `team.` keep their route), and no
+// `/` or `\` runs into a letter or digit. A route word inside a name (`review-notes.md`, `plan.md`, `docs/review/x`,
+// `review-oc2`) picks no route; one before a space, punctuation or Korean text is still a word (`review.`, `review해줘`).
 export const WORD_END = String.raw`(?![\w-]|\.[A-Za-z0-9_-]|\\[\p{L}\p{N}_]|/[\p{L}\p{N}_])`;
 // The same for the token right after `lit`: `plan/review` and `review/fix` are alternatives, so the first word's route
 // stands. It does not when the token has an extension, a backslash, a `://` or an empty part (`review/notes.md`).
@@ -99,8 +99,6 @@ const SPACED_REVIEW_PATTERN = new RegExp(String.raw`^\s*\/?lit\s+review${LEAD_EN
 const SPACED_PLAN_REVIEW_PATTERN = new RegExp(String.raw`^\s*\/?lit\s+(?:plan\s+review${LEAD_END}|계획\s*리뷰(?=$|[\s.,:;!?。]))`, 'iu');
 // Open brainstorming is no workflow stage: it names its own discipline and leaves the row where it was.
 const BRAINSTORM_PATTERN = new RegExp(String.raw`^\s*\/?(?:lit-brainstorm${WORD_END}|lit\s+(?:brainstorm|brainstorming|ideation|ideate|idea|ideas)${LEAD_END})`, 'iu');
-// Catch-up is no workflow stage either: it names its own discipline and leaves the row where it was.
-const ADHD_PATTERN = new RegExp(String.raw`^\s*\/?(?:(?:lit-adhd|lit-rewind)${WORD_END}|lit\s+(?:adhd|rewind)${LEAD_END})`, 'iu');
 // `lit crucible` judges a plan or a run that exists (or makes the pre-planning packet): it names its own discipline and
 // leaves the row, and a running lit-plan discipline, where they were, so it is never read as a lit-plan turn.
 const CRUCIBLE_PATTERN = new RegExp(String.raw`^\s*\/?(?:lit-crucible|lit\s+\+?crucible)(?![\w/-])${WORD_END}`, 'iu');
@@ -112,13 +110,13 @@ const TRAILING_RUN_PATTERN = /(?:^|\s)\/?(lit-loop|litwork|lit)[\s.!?。]*$/iu;
 /**
  * The stage a prompt names and how it enters it: 'switch' for a named skill (`discipline` is 'lit-plan' for the
  * spaced `lit plan`, null for the spaced `lit review`), 'continue' or 'restart' for lit. A brainstorm prompt
- * carries the discipline 'lit-brainstorm' and no stage; a catch-up prompt carries 'lit-adhd' and no stage; so does
- * `lit crucible` with 'lit-crucible'. `lit now` is the lit-adhd view that also leaves the running discipline selected.
+ * carries the discipline 'lit-brainstorm' and no stage; so does
+ * `lit crucible` with 'lit-crucible'. A status word (`lit now`, `lit adhd`) carries 'lit-adhd', no stage and the view 'now',
+ * and leaves the running discipline selected.
  */
 export function entryFromPrompt(visibleText) {
   if (typeof visibleText !== 'string') return null;
   if (BRAINSTORM_PATTERN.test(visibleText)) return { stage: null, entry: 'switch', discipline: 'lit-brainstorm' };
-  if (ADHD_PATTERN.test(visibleText)) return { stage: null, entry: 'switch', discipline: 'lit-adhd' };
   if (isNowRoute(visibleText)) return { stage: null, entry: 'switch', discipline: 'lit-adhd', view: 'now' };
   if (CRUCIBLE_PATTERN.test(visibleText)) return { stage: null, entry: 'switch', discipline: 'lit-crucible' };
   if (LEADING_LOOP_PATTERN.test(visibleText)) return { stage: STAGE_OF.litwork, entry: 'switch' };

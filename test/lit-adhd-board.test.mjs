@@ -95,6 +95,26 @@ const section = (text, heading) => {
 const EN = ["🎯 Do this now", "📊 At a glance", "🏁 Milestones", "✅ Done lately", "⬜ Still to do", "🔔 Don't forget"];
 const KO = ["🎯 지금 할 일", "📊 한눈에 보기", "🏁 마일스톤", "✅ 최근 끝낸 일", "⬜ 남은 일", "🔔 잊지 말 것"];
 
+describe("dropped plans", () => {
+  it("a plan whose Status line says dropped is not open work: no roadmap rows, no stale reminder, nothing on the card or board", () => {
+    const { proj, store } = fixture();
+    const path = join(proj, "plans", "2026-11-12-zeta.md");
+    const has = (data) => [...data.roadmap.plans, ...data.roadmap.stalePlans].some((item) => item.plan === "plans/2026-11-12-zeta.md");
+    const body = "\n- [x] 1. First zeta step\n- [ ] 2. Second zeta step\n";
+    writeFileSync(path, `# Zeta gold mode\n${body}`);
+    assert.equal(has(collect(proj, store)), true, "an open plan is listed");
+    for (const status of ["dropped", "abandoned", "superseded"]) {
+      writeFileSync(path, `# Zeta gold mode\n\nStatus: ${status}\n${body}`);
+      for (const days of [0, 40]) {
+        age(path, days);
+        const data = collect(proj, store);
+        assert.equal(has(data), false, `${status}, ${days} days old`);
+        assert.doesNotMatch(renderBoard(data, { lang: "en", now: NOW }), /zeta/iu);
+      }
+    }
+  });
+});
+
 describe("lit-adhd board", () => {
   it("draws the six sections in the fixed order, in both languages", () => {
     for (const [lang, headings] of [["en", EN], ["ko", KO]]) {
@@ -288,7 +308,7 @@ describe("lit-adhd board", () => {
     const body = readFileSync(join(skillRoot, "SKILL.md"), "utf8");
     for (const heading of EN) assert.ok(body.includes(heading.slice(heading.indexOf(" ") + 1)), heading);
     assert.match(body, /--detail/u, "detail route documented");
-    assert.match(body, /lit adhd detail/u);
+    assert.match(body, /A status word with `detail`/u);
     assert.match(body, /자세히/u);
     assert.match(body, /as given|exactly as drawn/u);
     const rule = ruleWithDetails(join(root, ".grok"));

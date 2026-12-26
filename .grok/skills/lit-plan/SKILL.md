@@ -80,7 +80,7 @@ From then on the `Stop` hook runs the same check at the end of a turn, as advice
 3. Separate authorized scope, explicit exclusions, constraints, and nearby tempting work.
 4. Resolve cheap read-only unknowns; preserve only decisions that can change scope or method.
 5. Find the existing code path and local test style before proposing new machinery.
-6. Define ordered steps with owned paths, dependencies, verification, and rollback.
+6. Define ordered steps with owned paths, dependencies, verification, rollback, and the user data a new write, replace, or delete could destroy.
 7. Require RED evidence for new behavior when the product has a test surface.
 8. Include focused checks, full product gates, and the real host surface users touch.
 9. Mark release, trust, credential, destructive, or host-config actions as separately authorized boundaries.

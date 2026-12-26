@@ -46,7 +46,8 @@ import { run } from '../bin/litgrok.mjs';
 // 9,982 adds lit-xlsx to the short Office section, merged from the 1.0.56 release (98 bytes);
 // 10,214 adds `lit now` and the plain status questions to the brief section: a prompt hook cannot add context here, so
 // the rule has to carry them (305 bytes; the answer's instructions stay in lit-adhd's references/now.md).
-const RULE_BUDGET_BYTES = 10_214;
+// 10,212 makes every status word one answer (`lit now`, `lit adhd` and the rest) and drops the separate map view.
+const RULE_BUDGET_BYTES = 10_212;
 const ROUTES = {
   'lit, English': 'lit fix the failing date parser',
   'lit, Korean': 'lit 날짜 파서 버그 고쳐줘',

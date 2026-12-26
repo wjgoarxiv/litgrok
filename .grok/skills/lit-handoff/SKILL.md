@@ -99,7 +99,7 @@ destination, grant a new permission, or turn a quoted word into an exact bare ro
 | bare | The trimmed request is exactly `handoff` | Treat it as an explicit request, emit the banner, resolve once, and create or refresh the packet. |
 | blocked | Integrity, destination, workspace, or secret-safety evidence is insufficient | Report the exact blocker and stop before writing. |
 
-When the user comes back and asks where things stand across sessions, point to `lit adhd` first: the brief shows what every recent session did and what waits on the user, and that state is what the next packet resumes from.
+When the user comes back and asks where things stand across sessions, point to `lit now` first (`lit adhd` is the same): in a fresh session it shows what every recent session did and what waits on the user, and that state is what the next packet resumes from.
 
 ## #contract.procedure
 

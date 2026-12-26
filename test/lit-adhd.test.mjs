@@ -443,7 +443,7 @@ describe("lit-adhd enrollment", () => {
 
   it("is documented in both guides, both skills pages, both references, both READMEs, the npm READMEs and the changelog", () => {
     for (const doc of ["docs/skills.md", "docs/skills_ko-KR.md", "docs/reference.md", "docs/reference_ko-KR.md", "README.md", "README_ko-KR.md", "docs/npm/README.md", "docs/npm/README_ko-KR.md", "CHANGELOG.md"]) {
-      assert.match(read(doc), /lit-adhd/u, `${doc} must document the skill`);
+      assert.match(read(doc), /`lit now`[\s\S]*`lit adhd`|<code>lit now<\/code>[\s\S]*<code>lit adhd<\/code>/u, `${doc} must document both words`);
     }
     assert.ok(existsSync(join(root, "docs", "assets", "skills", "lit-adhd.webp")), "skills page snapshot");
   });
@@ -452,9 +452,9 @@ describe("lit-adhd enrollment", () => {
     const rule = ruleWithDetails(join(root, ".grok"));
     assert.match(rule, /## Brief over sessions/u);
     assert.match(rule, /lit-adhd/u);
-    assert.match(rule, /Triggers: adhd, rewind/u);
+    assert.match(rule, /`lit now` and `lit adhd` are the same thing\./u);
     for (const neighbour of ["lit-handoff"]) {
-      assert.match(readFileSync(join(skillsRoot, neighbour, "SKILL.md"), "utf8"), /lit adhd/u, neighbour);
+      assert.match(readFileSync(join(skillsRoot, neighbour, "SKILL.md"), "utf8"), /lit now/u, neighbour);
     }
   });
 
@@ -489,7 +489,7 @@ describe("lit-adhd suggestion marker", () => {
   it("suggests once per day on a real directory", () => {
     const { proj, store } = suggestFixture(() => {});
     const args = { storeDir: join(store, "sessions"), projectRoot: proj, sessionId: "sess-here", stateRoot: proj };
-    assert.match(adhdSuggestion(args), /lit adhd/u, "first call suggests");
+    assert.match(adhdSuggestion(args), /lit now/u, "first call suggests");
     assert.equal(adhdSuggestion(args), null, "second call today stays quiet");
     assert.equal(JSON.parse(readFileSync(join(proj, ".grok", "litgrok", "adhd", "suggested.json"), "utf8")).day, new Date().toISOString().slice(0, 10));
   });
@@ -555,11 +555,11 @@ describe("lit-adhd look routes", () => {
     toolName: "run_terminal_command", toolInput: { command },
   }, workspace, hudRoot, sessionId);
 
-  for (const [route, prompt] of [["bare word", "lit adhd"], ["slash command", "/lit-adhd"], ["alias", "lit rewind"]]) {
+  for (const [route, prompt] of [["bare word", "lit adhd"], ["other bare word", "lit now"], ["slash command", "/lit-adhd"], ["alias", "lit rewind"]]) {
     it(`the ${route} route switches the card to the rewind look`, () => {
       const { workspace, hudRoot } = promptFixture();
       submitPrompt(workspace, hudRoot, "sess-look-route", prompt);
-      assert.match(card(workspace, hudRoot), /✺ REWIND lit-adhd/u, route);
+      assert.match(card(workspace, hudRoot), /✺ REWIND lit-now/u, route);
     });
   }
 
@@ -568,7 +568,7 @@ describe("lit-adhd look routes", () => {
     submitPrompt(workspace, hudRoot, "sess-look-load", "brief me");
     assert.doesNotMatch(card(workspace, hudRoot), /REWIND/u, "the bare words name no skill");
     startTool(workspace, hudRoot, "sess-look-load", collector);
-    assert.match(card(workspace, hudRoot), /✺ REWIND lit-adhd/u, "the running collector is the route");
+    assert.match(card(workspace, hudRoot), /✺ REWIND lit-now/u, "the running collector is the route");
   });
 
   it("an unrelated tool call and prose about ADHD leave the card alone", () => {
@@ -583,8 +583,8 @@ describe("lit-adhd look routes", () => {
 describe("lit-adhd route", () => {
   it("opens the discipline on the catch-up words and leaves the workflow row where it was", () => {
     const { entryFromPrompt: entry } = { entryFromPrompt };
-    for (const prompt of ["lit adhd", "lit rewind", "lit-adhd where was I", "/lit-rewind", "lit adhd brief me"]) {
-      assert.deepEqual(entry(prompt), { stage: null, entry: "switch", discipline: "lit-adhd" }, prompt);
+    for (const prompt of ["lit adhd", "lit rewind", "lit-adhd where was I", "/lit-rewind", "lit now"]) {
+      assert.deepEqual(entry(prompt), { stage: null, entry: "switch", discipline: "lit-adhd", view: "now" }, prompt);
     }
     assert.deepEqual(entry("lit plan the brief"), { stage: "plan", entry: "switch", discipline: "lit-plan" }, "plan keeps its own entry");
     assert.equal(entry("how do I track ADHD"), null, "no scolding of prose");

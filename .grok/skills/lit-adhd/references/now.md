@@ -1,18 +1,24 @@
-# `lit now`: where this session stands and what the user has to do
+# `lit now` (`lit adhd` is the same): where things stand and what the user has to do
 
 The user looked away and wants to know within ten seconds where things are and whether anything waits for them. This
 file is all the answer needs; leave the long `SKILL.md` closed.
 
 ## Pick the range yourself, never ask which
 
+- **A detail word** (`detail`, `자세히`, `상세`, `세션별`) after `lit now`, `lit adhd` or another status word: run
+  `node <SKILL_ROOT>/scripts/rewind.mjs --brief --detail --lang <ko|en>` once, in any session, and print it as drawn.
+- **`--here`, `--since 7d` or `--max 5`** after the word: the card below with those options, in any session.
 - **This session has done, or been asked, real work**, also before a compaction or a resume: answer about this session
   in the five parts below.
 - **The question is all there is** (at most with other status questions): run
   `node <SKILL_ROOT>/scripts/rewind.mjs --verdict --lang <ko|en>` once and print the card exactly as drawn. `SKILL_ROOT`
-  is the folder above this `references/`. Take the language you answer this user in; anything but Korean gets `en`. A
-  bare `go` afterwards takes the step the card offers. If the script fails, say `BLOCKED:` and why.
+  is the folder above this `references/`. A bare `go` afterwards takes the step the card offers. If the script fails,
+  say `BLOCKED:` and why.
 
-`lit now` opens with the line `✺ **LIT IGNITED · lit-now** ✺`. A plain question gets no banner.
+Language: the one the prompt names (`--en`, 영어로) or is written in; a bare `lit now` or `lit adhd` names none, so take
+the one you answer this user in. Anything but Korean gets `en`.
+
+Any typed status word opens with the line `✺ **LIT IGNITED · lit-now** ✺`. A plain question gets no banner.
 
 ## Rules
 

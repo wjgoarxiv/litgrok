@@ -1,4 +1,4 @@
-// `lit now`, and the same question without `lit` ("현재 상황은?", "내가 뭐하면 돼?", "What's next?"): does the whole prompt ask
+// `lit now` or another status word, and the same question without `lit` ("현재 상황은?", "내가 뭐하면 돼?", "What's next?"): does the whole prompt ask
 // only where this session stands or what the user has to do? Every sentence must be covered from end to end by the
 // question parts and the language or form parts below. One word they do not cover ("현재 상황 표를 README에 넣어줘") makes it a
 // task. The raw prompt is read, so a quote mark, a backtick or a host tag is an uncovered character as well.
@@ -93,11 +93,39 @@ export function isStatusQuestion(prompt) {
     && all.some(({ words }) => !covered(words, forms));
 }
 
-/** `lit now`, `lit 지금` or `lit 현황` as the whole prompt, with nothing after it but such a question or words about language or form. */
-export function isNowRoute(prompt) {
-  if (typeof prompt !== 'string' || prompt.length > MAX_CHARACTERS) return false;
-  const rest = /^\s*\/?lit\s+(?:now|지금|현황)(?:은|는)?(?![a-z0-9_-])([\s\S]*)$/iu.exec(prompt)?.[1];
-  return rest !== undefined && sentences(rest).every(({ words }) => covered(words, allQuestions));
+// The status words. All of them are one route: `lit now` and `lit adhd` are the same thing. Spaced after `lit`, a word counts
+// only when nothing but a status question, words about language, form or detail, and the card's options follow it, so
+// `lit now fix the login bug` stays a task. A skill name (`/lit-adhd …`) takes any words after it, as other skill names do.
+const SPACED = /^\s*\/?lit\s+(?:(?:now|adhd|rewind)(?![a-z0-9_-])|(?:지금|현황)(?:은|는)?|어디까지(?:\s*(?:진행\s*)?(?:했|됐|되었|왔)(?:어요?|나요?|니|지|습니까))?)([\s\S]*)$/iu;
+const NAMED = /^\s*[$/]?lit-(?:now|adhd|rewind)(?![\w-]|\.[a-z0-9_-]|[\\/][\p{L}\p{N}_])([\s\S]*)$/iu;
+const OPTION = /(?<!\S)--(?:here|en|ko|lang\s+(?:ko|en)|since\s+\d{1,4}[dhm]|max\s+\d{1,2})(?!\S)/giu;
+const DETAIL = oneOf('자세(?:히|하게)', '상세(?:히|하게)?', '세션별(?:로)?', '(?:(?:in|with)\\s+)?details?', 'per\\s+session', 'show\\s+every\\s+session');
+const IS_DETAIL = new RegExp(`(?<![a-z0-9_-])${DETAIL}(?![a-z0-9_-])`, 'iu');
+const routeWords = [...allQuestions, ...compile([DETAIL])];
+
+// The language the prompt names or is written in; null for a bare word, which says nothing about it.
+function languageOf(text) {
+  if (/(?<!\S)--(?:lang\s+)?en(?!\S)|\bin english\b|\ben-us\b|영어/iu.test(text)) return 'en';
+  if (/(?<!\S)--(?:lang\s+)?ko(?!\S)|\bko-kr\b|\bkorean\b|\p{Script=Hangul}/iu.test(text)) return 'ko';
+  return /[a-z]{2}/iu.test(text.replace(OPTION, ' ').replace(/^\s*[$/]?lit(?:\s+|-)(?:now|adhd|rewind)|\b(?:eli5|ascii|in|with|details?|per session)\b/giu, ' ')) ? 'en' : null;
 }
 
-export const isStatusAsk = (prompt) => isNowRoute(prompt) || isStatusQuestion(prompt);
+/**
+ * The status answer a prompt asks for, or null: `kind` 'typed' or 'plain' (no `lit`), `view` 'here' (this session, or the
+ * card when it is fresh), 'card' or 'board', `lang` 'ko', 'en' or null, and the card's own `options` as typed.
+ */
+export function statusRoute(prompt) {
+  if (isStatusQuestion(prompt)) return { kind: 'plain', view: 'here', lang: languageOf(prompt), options: '' };
+  if (typeof prompt !== 'string') return null;
+  const named = NAMED.exec(prompt)?.[1];
+  const tail = named ?? (prompt.length > MAX_CHARACTERS ? undefined : SPACED.exec(prompt)?.[1]);
+  if (tail === undefined) return null;
+  if (named === undefined && !sentences(tail.replace(OPTION, ' ')).every(({ words }) => covered(words, routeWords))) return null;
+  const typed = (tail.match(OPTION) ?? []).map((option) => option.toLowerCase().replace(/\s+/gu, ' '));
+  const options = ['--here', '--since', '--max'].flatMap((name) => typed.findLast((option) => option.split(' ')[0] === name) ?? []).join(' ');
+  return { kind: 'typed', view: IS_DETAIL.test(tail) ? 'board' : options ? 'card' : 'here', lang: languageOf(prompt), options };
+}
+
+/** A typed status word (`lit now`, `lit adhd` and the rest). */
+export const isNowRoute = (prompt) => statusRoute(prompt)?.kind === 'typed';
+export const isStatusAsk = (prompt) => statusRoute(prompt) !== null;

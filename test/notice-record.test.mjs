@@ -11,7 +11,7 @@ import test from 'node:test';
 // recorded; a missing, corrupt, oversized or symlinked record behaves as before.
 const PRODUCT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const SESSION_START = join(PRODUCT_ROOT, '.grok', 'hooks', 'session-start.mjs');
-const NUDGE = /lit adhd/u;
+const NUDGE = /lit now/u;
 
 function sandbox(t, otherSessions = 1) {
   const root = mkdtempSync(join(tmpdir(), 'litgrok-notice-record-'));
@@ -70,7 +70,7 @@ test('the record keeps a hash and a time, never the text', (t) => {
   assert.match(lines[0].hash, /^[0-9a-f]{16}$/u);
   assert.ok(Number.isFinite(Date.parse(lines[0].at)));
   assert.equal(lines[0].schema, 'litgrok.notice/v1');
-  assert.doesNotMatch(readFileSync(recordPath(sb), 'utf8'), /lit adhd|recent session/u);
+  assert.doesNotMatch(readFileSync(recordPath(sb), 'utf8'), /lit now|recent session/u);
 });
 
 test('a corrupt record shows the nudge as before and the record recovers', (t) => {

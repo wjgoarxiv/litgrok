@@ -4,20 +4,22 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { explainRoute, planSkills } from '../.grok/hooks/skill-plan.mjs';
-import { isNowRoute, isStatusQuestion } from '../.grok/hooks/now-question.mjs';
+import { isNowRoute, isStatusQuestion, statusRoute } from '../.grok/hooks/now-question.mjs';
 import { entryFromPrompt } from '../.grok/hooks/workflow-stage.mjs';
 import { proposeGoal } from '../.grok/skills/lit-plan/scripts/goal-propose.mjs';
 import { readRun } from '../.grok/hooks/start-work-run.mjs';
 import { PRODUCT_ROOT, begin, hook, project } from './support/run-fixture.mjs';
 
-// `lit now` and the plain questions "현재 상황은?" and "내가 뭐하면 돼?": a read-only view of lit-adhd. Grok Build drops an
+// One status answer for `lit now`, `lit adhd`, `lit 지금`, `lit 현황`, `lit 어디까지`, `lit rewind` and the plain questions
+// "현재 상황은?" and "내가 뭐하면 돼?", drawn by the lit-adhd skill. Grok Build drops an
 // allowing prompt hook's output, so the project rule and the skill description carry the route, and the turn's first
 // tool call repeats it as `additionalContext`. The phrases are the family's shared list.
 const PHRASES = JSON.parse(readFileSync(new URL('./fixtures/now-phrases.json', import.meta.url), 'utf8'));
 const read = (...parts) => readFileSync(join(PRODUCT_ROOT, ...parts), 'utf8');
 const NOTE = /^LitGrok lit now:/mu;
 const silent = [...PHRASES.plain_stays_silent, ...PHRASES.route_does_not_fire];
-const fires = [...PHRASES.plain_fires, ...PHRASES.route_fires];
+const routes = [...PHRASES.route_fires, ...PHRASES.card_fires, ...PHRASES.board_fires];
+const fires = [...PHRASES.plain_fires, ...routes];
 
 let turns = 0;
 /** Sends the prompt and the turn's first tool call through the real hooks; returns the text the call handed the model. */
@@ -45,10 +47,27 @@ const workflow = (fx) => {
 test('the matcher takes every listed question and route, and leaves every task alone', () => {
   for (const prompt of PHRASES.plain_fires) assert.equal(isStatusQuestion(prompt), true, prompt);
   for (const prompt of PHRASES.plain_stays_silent) assert.equal(isStatusQuestion(prompt), false, prompt);
-  for (const prompt of PHRASES.route_fires) assert.equal(isNowRoute(prompt), true, prompt);
+  for (const prompt of routes) assert.equal(isNowRoute(prompt), true, prompt);
   for (const prompt of silent) assert.equal(isNowRoute(prompt), false, prompt);
   assert.equal(isStatusQuestion('알기 쉽게 한글로'), false, 'words about form alone ask nothing');
   for (const prompt of ['> 현재 상황은?', '"현재 상황은?"', '```\n현재 상황은?\n```', '<system-reminder>status</system-reminder>', '', null]) assert.equal(isStatusQuestion(prompt), false, String(prompt));
+});
+
+test('every status word opens the same view; a detail word opens the board and a card option the card', () => {
+  for (const prompt of [...PHRASES.plain_fires, ...PHRASES.route_fires]) assert.equal(statusRoute(prompt)?.view, 'here', prompt);
+  for (const prompt of PHRASES.card_fires) assert.equal(statusRoute(prompt)?.view, 'card', prompt);
+  for (const prompt of PHRASES.board_fires) assert.equal(statusRoute(prompt)?.view, 'board', prompt);
+  for (const prompt of silent) assert.equal(statusRoute(prompt), null, prompt);
+  const words = ['lit now', 'lit adhd', 'lit rewind', '$lit-now', '$lit-adhd', '/lit-adhd', '/lit-rewind'].map((prompt) => statusRoute(prompt));
+  for (const route of words) assert.deepEqual(route, words[0]);
+  assert.equal(statusRoute('현재 상황은? 자세히 알려줘')?.view, 'here', 'a plain question stays about this session');
+});
+
+test('words in the prompt pick the language, and a bare word leaves it to the language the user is answered in', () => {
+  for (const [prompt, lang] of [['lit now', null], ['lit adhd', null], ['lit adhd detail', null], ['lit now eli5', null], ['lit adhd --en', 'en'], ['lit now 영어로', 'en'], ['lit now in English', 'en'],
+    ['What should I do now?', 'en'], ['lit now what should I do?', 'en'], ['Current status? inform me ko-KR', 'ko'], ['lit now --ko', 'ko'], ['lit 지금', 'ko'], ['lit 현황 --en', 'en'],
+    ['lit 어디까지', 'ko'], ['lit now 자세히', 'ko'], ['현재 상황은?', 'ko']]) assert.equal(statusRoute(prompt)?.lang, lang, prompt);
+  assert.deepEqual(statusRoute('lit now --since 7d --max 5 --en --here'), { kind: 'typed', view: 'card', lang: 'en', options: '--here --since 7d --max 5' });
 });
 
 test('a long run of matching words is judged at once', () => {
@@ -73,6 +92,16 @@ test('every phrase through the real hooks: the first tool call carries the note,
   for (const prompt of silent) assert.doesNotMatch(turn(fx, prompt).context, NOTE, prompt);
 });
 
+test('the note writes the collector call out for the card and the board, and names the session answer for the rest', (t) => {
+  const fx = project(t);
+  for (const [prompt, call] of [['lit adhd --here', /rewind\.mjs --verdict --lang <ko if .*, else en> --here`/u], ['lit now --since 7d --max 5 --en', /rewind\.mjs --verdict --lang en --since 7d --max 5`/u],
+    ['lit adhd 자세히', /rewind\.mjs --brief --detail --lang ko`/u], ['lit now 자세히', /rewind\.mjs --brief --detail --lang ko`/u], ['lit now detail', /rewind\.mjs --brief --detail --lang <ko if .*, else en>`/u]]) {
+    assert.match(turn(fx, prompt).context, call, prompt);
+  }
+  const first = turn(fx, 'lit now').context;
+  for (const prompt of ['lit adhd', 'lit rewind', '/lit-adhd', '$lit-now']) assert.equal(turn(fx, prompt).context, first, prompt);
+});
+
 test('the note names the short file and the card, both on disk, and asks for the banner only after lit now', (t) => {
   const fx = project(t);
   const typed = turn(fx, 'lit now').context;
@@ -85,13 +114,17 @@ test('the note names the short file and the card, both on disk, and asks for the
   assert.match(plain, /no banner/iu);
 });
 
-test('lit now is a view of lit-adhd: no stage, no skill plan, and a task after it is ordinary work', () => {
-  for (const prompt of PHRASES.route_fires) {
+test('a status word is no stage of work: no stage, no skill plan, and a task after it is ordinary work', () => {
+  for (const prompt of routes) {
     assert.deepEqual(entryFromPrompt(prompt), { stage: null, entry: 'switch', discipline: 'lit-adhd', view: 'now' }, prompt);
     assert.equal(planSkills(prompt), null, prompt);
-    assert.equal(explainRoute(prompt).workflow, 'lit-adhd', prompt);
+    assert.equal(explainRoute(prompt).workflow, 'lit-now', prompt);
   }
-  assert.deepEqual(entryFromPrompt('lit now add a login page'), { stage: 'work', entry: 'continue' });
+  for (const prompt of ['lit now add a login page', 'lit adhd fix the login bug', 'lit recap', 'lit adhd recap', 'lit now recap', 'lit 리캡']) {
+    assert.deepEqual(entryFromPrompt(prompt), { stage: 'work', entry: 'continue' }, prompt);
+    assert.equal(explainRoute(prompt).workflow, 'litwork', prompt);
+  }
+  assert.equal(planSkills('lit 어디까지 구현할지 정해줘'), null, 'a task that begins with the word plans no status skill');
   assert.match(explainRoute('현재 상황은?').rule, /status question/u);
   assert.equal(planSkills('lit 지금 어디까지 됐어?'), null, 'the lit-adhd trigger word inside the question plans nothing');
 });
@@ -101,7 +134,7 @@ test('the workflow row and the running discipline stay as they were', (t) => {
   turn(fx, 'lit plan the cache');
   const before = workflow(fx);
   assert.equal(before.active, 'lit-plan');
-  for (const prompt of ['lit now', 'lit 현황', '내가 뭐하면 돼?']) {
+  for (const prompt of ['lit now', 'lit adhd', 'lit 현황', '내가 뭐하면 돼?']) {
     const { promptId } = turn(fx, prompt);
     assert.deepEqual(workflow(fx), before, prompt);
     // The planning gate asks for a plan file at the end of a planning turn; a status answer is none, in plan mode too.
@@ -117,7 +150,7 @@ test('a waiting plan approval survives the question, and yes still starts the pl
   proposeGoal({ cwd: fx.root, planArg: 'plans/p.md' });
   const consent = goalFile(fx, 'consent.json');
   assert.ok(consent);
-  for (const prompt of ['lit now', '현재 상황은?', "What's next?"]) {
+  for (const prompt of ['lit now', 'lit adhd', '현재 상황은?', "What's next?"]) {
     turn(fx, prompt);
     assert.equal(goalFile(fx, 'consent.json'), consent, prompt);
     assert.equal(readRun(fx.root), null, prompt);
@@ -159,10 +192,9 @@ test('a running start-work run is untouched, gets the note, and is still driven 
 
 test('the neighbouring words keep their own route', (t) => {
   const fx = project(t);
-  for (const prompt of ['lit adhd', 'lit recap', 'lit-handoff', 'lit status', 'lit go', 'lit continue', 'lit approve', 'continue', 'handoff', '진행']) {
+  for (const prompt of ['lit-handoff', 'lit status', 'lit go', 'lit continue', 'lit approve', 'continue', 'handoff', '진행']) {
     assert.doesNotMatch(turn(fx, prompt).context, NOTE, prompt);
   }
-  assert.deepEqual(entryFromPrompt('lit adhd'), { stage: null, entry: 'switch', discipline: 'lit-adhd' });
   assert.deepEqual(entryFromPrompt('lit status'), { stage: 'work', entry: 'continue' });
 });
 
@@ -170,9 +202,9 @@ test('the rule and the description carry the route, because the prompt hook cann
   const section = /## Brief over sessions\n([\s\S]*?)\n## /u.exec(read('.grok', 'rules', '00-litgrok.md'))[1];
   const description = /^description: (.*)$/mu.exec(read('.grok', 'skills', 'lit-adhd', 'SKILL.md'))[1];
   for (const text of [section, description]) {
-    for (const word of ['lit now', '현재 상황은?', '내가 뭐하면 돼?', 'references/now.md']) assert.ok(text.includes(word), `${word}: ${text}`);
+    for (const word of ['lit now', 'lit adhd', '현재 상황은?', '내가 뭐하면 돼?', 'references/now.md']) assert.ok(text.includes(word), `${word}: ${text}`);
   }
-  for (const word of ['lit 지금', 'lit 현황']) assert.ok(section.includes(word), word);
+  for (const word of ['lit 지금', 'lit 현황', 'lit 어디까지', 'rewind']) assert.ok(section.includes(word), word);
   assert.doesNotMatch(description, /: /u, 'a colon and a space would break the unquoted YAML value');
   assert.ok(Buffer.byteLength(description) <= 210, `${Buffer.byteLength(description)} bytes`);
 });
@@ -193,4 +225,12 @@ test('the docs lead with lit now in both languages', () => {
   for (const doc of ['README.md', 'README_ko-KR.md', 'docs/guide.md', 'docs/guide_ko-KR.md', 'docs/skills.md', 'docs/skills_ko-KR.md', 'docs/reference.md', 'docs/reference_ko-KR.md', 'docs/npm/README.md', 'docs/npm/README_ko-KR.md', 'CHANGELOG.md']) {
     assert.match(read(...doc.split('/')), /lit now/u, doc);
   }
+});
+
+test('nothing but the changelog and other words still says recap', () => {
+  for (const file of ['README.md', 'README_ko-KR.md', 'docs/guide.md', 'docs/guide_ko-KR.md', 'docs/skills.md', 'docs/skills_ko-KR.md', 'docs/reference.md', 'docs/reference_ko-KR.md', 'docs/npm/README.md', 'docs/npm/README_ko-KR.md',
+    '.grok/rules/00-litgrok.md', '.grok/skills/litgrok/references/lit-route.md', '.grok/skills/lit-adhd/SKILL.md', '.grok/skills/lit-adhd/references/now.md', '.grok/hooks/skill-plan.mjs', '.grok/hooks/lit-goal.mjs']) {
+    assert.doesNotMatch(read(...file.split('/')), /recap|리캡|journey map|여정 지도/iu, file);
+  }
+  assert.equal(existsSync(join(PRODUCT_ROOT, '.grok', 'skills', 'lit-adhd', 'scripts', 'lib', 'journey.mjs')), false);
 });

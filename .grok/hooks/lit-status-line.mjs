@@ -561,10 +561,13 @@ function brandSegment(version, glyphs, paint, { round = false, ...options } = {}
   return segment(brandText(version, glyphs), paintBrand, { ...options, shrink: () => brandText('', glyphs) });
 }
 
+// The lit-adhd skill shows under the word its banner uses.
+const shownName = (name) => (name === 'lit-adhd' ? 'lit-now' : name);
+
 // The discipline keeps to 24 cells (32 for the longest skill name) so the line stays far below Grok's
 // 1024-character cut.
 function disciplineName(name, glyphs, cells = Infinity) {
-  return clipCells(name, Math.min(cells, name === 'lit-scientific-visualization' ? 32 : 24), glyphs.ellipsis);
+  return clipCells(shownName(name), Math.min(cells, name === 'lit-scientific-visualization' ? 32 : 24), glyphs.ellipsis);
 }
 
 // The look registry: a discipline maps to one look, and every route that runs a skill goes through
@@ -1115,7 +1118,7 @@ function renderCard(input) {
   if (framed) {
     const live = turn.running ? activity?.live ?? null : null;
     const card = cardLines({
-      glyphs, round, phase, activity, workflow, live, looks, discipline, version, now, maxCells, running: turn.running, motion: hudMotion(),
+      glyphs, round, phase, activity, workflow, live, looks, discipline: shownName(discipline), version, now, maxCells, running: turn.running, motion: hudMotion(),
       warning: warningText(input, activity, handoff), figures: figuresOf(input, glyphs, handoff, quiet),
       others: others.map((row) => ({ ...row, label: plainText(row.label, 'session'), pane: plainText(row.pane, '') })),
       notice: notice ? extensionsSegments(paint) : null,

@@ -119,7 +119,7 @@ test command, Grok may first ask whether "the tests pass and this is done" shoul
 writes a test that fails, fixes the bug, runs the test again, and ends with what it checked and what it could not.
 
 When you stop for the day, type `handoff`. Grok saves what was built, what was checked and what is left, and tells you
-where. Next time, type `lit adhd --en` to see the one thing to do now, or hand Grok the saved file and ask it to carry on.
+where. Next time, type `lit now` to see the one thing to do now, or hand Grok the saved file and ask it to carry on.
 
 A request without `lit` runs as plain Grok Build. [A first task to try, step by
 step](./docs/guide.md#your-first-session)
@@ -139,8 +139,8 @@ Most days `lit <task>` is all you need. For a bigger job, go step by step; each 
 | `/review-work` | A read-only review of a plan or a change, problems first |
 | `/litresearch` | An answer to your question with a source for every claim |
 | `handoff` | What was done and the next step, saved to a file |
-| `lit now` | Where this session stands and what you have to do. "What's next?" or "현재 상황은?" as the whole message works too |
-| `lit adhd`, `lit adhd recap` | The one thing to do now, or the whole road so far. Korean by default; add `--en` for English |
+| `lit now` | Where things stand and what you have to do; `lit adhd` is the same. "What's next?" as the whole message works too |
+| `lit now detail` | Every recent session on one board |
 
 It ships 43 skills. [See them all, with pictures](./docs/skills.md), read [how each route
 works](./docs/guide.md#how-each-route-works), or look up [commands and settings](./docs/guide.md#cli-commands-and-settings).
@@ -165,13 +165,9 @@ that puts your files back.
 <tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/end-report.webp" width="820" alt="The end report of a start-work run: plans/p.md ended by itself and nothing waits for an answer. Done, 3 of 4 rows: write the failing test, fix the quoted-field reader, run the whole suite. Blocked: publish the new version, because publishing needs you. Skipped, not run: git push origin main and npm publish --access public. Last, the litgrok start-work restore line that puts the project back, and --exact to also remove files made since." /><br /><b>start-work</b> · the report of a run that asked nothing</td></tr>
 </table>
 
-**When you come back,** `lit adhd recap` draws a journey map: the plans you finished, what is running, what waits for you, how
-far the goal still is, and one next step. This is the terminal drawing; in the chat Grok shows the same five parts as plain
-tables and lists.
-
-<table>
-<tr><td colspan="2" valign="top"><img src="./docs/assets/showcase/recap-en.webp" width="820" alt="lit adhd recap for a made-up csv-tools project: a one-line summary, a route with three finished plans and the next one before the north star, nothing running, one question waiting for you, two gauges (2 of 3 bars with a pass, 4 of 7 roadmap rows) and one next step, start Get ready for 1.0 with go." /><br /><b>lit-adhd</b> · the journey map</td></tr>
-</table>
+**When you come back,** type `lit now`. If you were in the middle of something, it says how far that is, what is happening and
+what you have to do. In a new session it reads your recent sessions and gives you the one next step; `go` takes it. [See the
+card](./docs/guide.md#come-back-after-a-break)
 
 [More screens: the installer, the goal question, the run that asks, the six-line card](./docs/guide.md#more-screens)
 

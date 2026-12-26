@@ -44,7 +44,7 @@ All 43 skills, one row each. The routes are the ones each skill documents, and `
 <tr>
 <td><img src="./assets/skills/lit-adhd.webp" width="240" alt="A six-line verdict on every recent session: what changed, the one thing to do now and what to type." /></td>
 <td><code>lit-adhd</code><br /><sub><code>lit now</code> · <code>lit adhd</code> · <code>lit rewind</code></sub></td>
-<td><code>lit now</code> says where this session stands and what you have to do. <code>lit adhd</code> answers "where was I" across recent sessions with a six-line card: what changed since you last looked, the one thing to do now and exactly what to type, why, and what waits next. <code>lit adhd detail</code> shows the board, <code>lit adhd recap</code> draws a journey map of finished plans, what runs, what waits on you and the north star. Read-only.</td>
+<td><code>lit now</code> says where things stand and what you have to do; <code>lit adhd</code> is the same. In a session with work it answers about that work. In a fresh one it draws a six-line card over your recent sessions: what changed since you last looked, the one thing to do now and exactly what to type, why, and what waits next. <code>lit now detail</code> shows the board. Read-only.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/deep-interview.webp" width="240" alt="One question at a time, in a fixed order, until the request is clear enough to plan." /></td>

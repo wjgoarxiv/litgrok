@@ -1,4 +1,4 @@
-// The lit-adhd KPI board: the default answer to `lit adhd`. In ten seconds a reader learns the one
+// The lit-adhd KPI board: the answer to `lit now detail`. In ten seconds a reader learns the one
 // thing to do now and what to type, what is done, what is left and what not to forget. `buildBoard`
 // turns the collector's records into language-free facts (four buckets, counts, bars, milestones,
 // done and remaining rows, reminders); `renderBoard` lays those facts out as Markdown in English or

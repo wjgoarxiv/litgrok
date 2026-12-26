@@ -240,9 +240,9 @@ test('the rewind look paints each cell of its text through the hue wheel', (t) =
   // Every painted cell is an SGR code plus one character, so the word never appears literally:
   // decode the (character, hue) pairs and find the mark in them.
   const pairs = [...row.matchAll(/\u001b\[38;2;(\d+;\d+;\d+)m(.)/gu)].map((match) => ({ hue: match[1], ch: match[2] }));
-  const at = pairs.map((pair) => pair.ch).join('').indexOf('IGNITED · lit-adhd');
+  const at = pairs.map((pair) => pair.ch).join('').indexOf('IGNITED · lit-now');
   assert.ok(at !== -1, 'the ignition mark renders');
-  const hues = new Set(pairs.slice(at, at + 'IGNITED · lit-adhd'.length).map((pair) => pair.hue));
+  const hues = new Set(pairs.slice(at, at + 'IGNITED · lit-now'.length).map((pair) => pair.hue));
   assert.ok(hues.size >= 8, `each cell rides the wheel (found ${hues.size} hues)`);
 });
 

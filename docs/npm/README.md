@@ -99,8 +99,8 @@ Long sessions can write their own handoff. Turn on automatic handoff with `litgr
 | `/lit-brainstorm` | Opens a question into many options and a short list to pick from. |
 | `/lit-plan` | Writes a plan with concrete checks and edits nothing until you answer `yes`. |
 | `/start-work <approved-plan>` | Runs a plan you approved row by row without asking, then gives one report. |
-| `lit now` | Says where this session stands and what you have to do; in a fresh session, shows the `lit adhd` card. |
-| `lit adhd`, `lit adhd recap` | The `lit-adhd` skill shows the one thing to do now, or draws the whole road so far as a journey map. Korean by default; add `--en` for English. |
+| `lit now` | Says where things stand and what you have to do; in a fresh session, one card over your recent sessions. `lit adhd` is the same (skill `lit-adhd`). |
+| `lit now detail` | Shows every recent session on one board. |
 | `lit crucible` | Before a plan runs, names how it could fail and where it would wait for you; during a run, answers `CONTINUE`, `FIX` or `STOP`. |
 | `/review-work` | Reviews a plan before work or a change after it, with its evidence. |
 | `/litresearch` | Runs bounded, source-traceable research without overstating the evidence. |

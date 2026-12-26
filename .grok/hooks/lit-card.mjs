@@ -278,12 +278,12 @@ export function cardLines(card) {
   if (W < MIN_CARD_CELLS) return null;
   const ellipsis = glyphs.ellipsis;
   const rewind = looks.look === 'rewind';
-  const rainbow = (text) => {
-    // Eight steps round the wheel: one colour a cell would spend Grok's 1024 characters on the name.
+  const rainbow = (text, steps = 8) => {
+    // A few steps round the wheel: one colour a cell would spend Grok's 1024 characters on the name.
     const cells = [...text];
-    const run = Math.max(1, Math.ceil(cells.length / 8));
-    const steps = Array.from({ length: Math.ceil(cells.length / run) }, (_, at) => `${sgr(rewindCellRgb(now, motion, at * run, cells.length), 24)}${cells.slice(at * run, (at + 1) * run).join('')}`);
-    return `\u001b[1m${steps.join('')}${RESET}`;
+    const run = Math.max(1, Math.ceil(cells.length / steps));
+    const parts = Array.from({ length: Math.ceil(cells.length / run) }, (_, at) => `${sgr(rewindCellRgb(now, motion, at * run, cells.length), 24)}${cells.slice(at * run, (at + 1) * run).join('')}`);
+    return `\u001b[1m${parts.join('')}${RESET}`;
   };
   const rainbowAt = (at, steps) => rewindCellRgb(now, motion, at, steps);
   const tone = looks.waiting ? 'turn' : phase.phase === 'complete' ? 'done' : phase.phase === 'running' ? 'work' : activity?.failed ? 'error' : 'idle';
@@ -300,7 +300,7 @@ export function cardLines(card) {
   // manifest has no version and keeps 🔥 LIT; a narrow row, or a line near Grok's 1024-character cut, gives the version
   // up before anything else on the card. The rewind look's rainbow title leaves no room in Grok's 1024 characters for
   // the per-step inks, so there the letters are the dark ink, which reads at 7:1 or better on every stop.
-  const title = [pillSegment(versioned, BRAND_STOPS, round, { inkOf: rewind ? null : toneInk, ...(version ? { clip: VERSION_CLIP, bare: label } : {}) }), segment(name, rewind ? rainbow : (text) => fg(text, bright, true), { clip: 0.5, minCells: 2 })];
+  const title = [pillSegment(versioned, BRAND_STOPS, round, { inkOf: rewind ? null : toneInk, ...(version ? { clip: VERSION_CLIP, bare: label } : {}) }), segment(name, rewind ? (text) => rainbow(text, 6) : (text) => fg(text, bright, true), { clip: 0.5, minCells: 2 })];
   if (phase.timer) title.push(segment(phase.timer, dim, { drop: 4, lead: ' ', leadPainted: ' ' }));
   const status = [];
   if (activity && phase.phase !== 'idle' && activity.tools > 0) status.push(segment(glyphs.tools(activity.tools), dim, { drop: 6 }));

@@ -20,8 +20,10 @@ const SENTENCES_SHA256 = 'e5a2e5e97b38fd89649970320f91684405f993c464515ab41b2765
 // without `lit` that matches no rule gets nothing, and only a matched extra is offered. It also maps the baseline
 // sentence that wrote an install line for a moved skill that is not listed to the one y/N question that replaced it
 // (extensions install from one y/N answer, 2026-12-19); its clauses live in lit-route.md.
-const MAPPED_SHA256 = '7e12357d740f255ebb5ecf38871956612b07b24f77f0560bd71be5f83f4b44b6';
-const MOVED_SHA256 = 'd2d1922b3b6cd2ebde40ca0b136fd0ca02039ddadc7a28254a67475a1d316c3c';
+// The four sentences of the old brief-over-sessions section map to the one status answer of 2026-12-26: `lit now` and
+// `lit adhd` are the same thing, and the separate map view is gone.
+const MAPPED_SHA256 = '9b0837ce226405744e8a1c25887e7a7bdf3933a7d7f6352eff438381094c7aa7';
+const MOVED_SHA256 = '80354a40e67470d5f28e86229f915b58b784eb2fa3816923d1f740f8a343ee78';
 
 const sha256 = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const flat = (text) => text.replace(/\s+/gu, ' ');

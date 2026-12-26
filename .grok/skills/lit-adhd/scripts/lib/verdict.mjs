@@ -1,4 +1,4 @@
-// The lit-adhd verdict: the default answer to `lit adhd`, about six lines drawn from the collected
+// The lit-adhd verdict: the answer to `lit now` in a fresh session, about six lines drawn from the collected
 // records alone. A fixed, versioned ladder picks ONE action; the model prints the card as drawn.
 //
 //   line 1  what changed since the user last looked        `18:02 이후: 2개 끝남, 1개가 너를 기다림`

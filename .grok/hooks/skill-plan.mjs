@@ -17,7 +17,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { isNowRoute, isStatusAsk, isStatusQuestion } from './now-question.mjs';
+import { isNowRoute, statusRoute } from './now-question.mjs';
 import { visiblePromptText } from './record-passive-event.mjs';
 import { LEAD_END, WORD_END } from './workflow-stage.mjs';
 
@@ -83,7 +83,7 @@ export const SKILL_TRIGGERS = Object.freeze([
   { id: 'lit-schematic', section: 'Equipment drawings', patterns: SCHEMATIC },
   { id: 'lit-scientific-visualization', section: 'Equipment drawings', made: true, patterns: words(['그래프', '플롯', '차트', '산점도', '히스토그램', 'plot', 'plots', 'graph', 'graphs', 'chart', 'charts', 'scatter plot', 'histogram']) },
   { id: 'lit-diagram-drawer', section: 'Equipment drawings', patterns: words(['다이어그램', '구성도', '도식', '흐름도', '순서도', '개념도', 'diagram', 'diagrams', 'flowchart']) },
-  { id: 'lit-adhd', section: 'Brief over sessions', patterns: words(['adhd', 'rewind', 'where was i', 'catch up', '어디까지', '브리핑']) },
+  { id: 'lit-adhd', section: 'Brief over sessions', patterns: words(['where was i', 'catch up', '브리핑']) },
   { id: 'lit-hijack', section: 'Mechanism ports', patterns: words(['hijack', 'hijacking', '하이재킹', '하이잭']) },
   { id: 'lit-docx', section: 'Office output selection', office: true, made: true, patterns: words(['report', 'reports', 'doc', 'docx', 'Word', '보고서', '리포트', '기획서', '제안서', '문서', '워드']) },
   { id: 'lit-xlsx', section: 'Office output selection', office: true, made: true, patterns: words(['spreadsheet', 'spreadsheets', 'Excel', 'workbook', '엑셀', '스프레드시트', '예산표', '재무모델']) },
@@ -102,13 +102,12 @@ const LEADS = [
   [new RegExp(String.raw`^(?:start-work|start)${LEAD_END}`, 'iu'), 'start-work'],
   [new RegExp(String.raw`^ultra-brainstorm${LEAD_END}`, 'iu'), 'ultra-brainstorm'],
   [new RegExp(String.raw`^(?:brainstorm|brainstorming|ideation|ideate|idea|ideas)${LEAD_END}`, 'iu'), 'lit-brainstorm'],
-  [new RegExp(String.raw`^(?:adhd|rewind|recap)${LEAD_END}`, 'iu'), 'lit-adhd'],
   [new RegExp(String.raw`^research${LEAD_END}`, 'iu'), 'litresearch'],
   [new RegExp(String.raw`^team${LEAD_END}`, 'iu'), 'lit-team'],
 ];
 // A planning or read-only lead plans alone: the companions belong to the later work, and a planning turn must end
 // on its approval question.
-const ALONE = new Set(['lit-plan', 'start-work', 'lit-adhd', 'review-work', 'litresearch', 'lit-brainstorm', 'ultra-brainstorm']);
+const ALONE = new Set(['lit-plan', 'start-work', 'review-work', 'litresearch', 'lit-brainstorm', 'ultra-brainstorm']);
 // Plain wording that asks for a working method whose core the plan note carries (lit-route.md lists them).
 const METHOD_CUES = [
   ['debugging', /\bdebug(?:ging)?\b|\broot\s+cause\b|\b(?:figure|find)\s+out\s+why\b|\bwhy\s+(?:does\s+|do\s+|is\s+)?(?:the\s+)?\S+\s+(?:keeps?\s+)?(?:hangs?|fails?|crash\w*|breaks?)\b|디버그|디버깅|원인\s?(?:을\s?)?(?:찾|분석|파악)|버그\s?잡/iu],
@@ -440,8 +439,9 @@ export function explainRoute(prompt) {
   const text = visibleText(prompt);
   const shown = [...text.replace(/[\u0000-\u001f\u007f-\u009f]/gu, ' ')].slice(0, 80).join('');
   const match = /^\s*\/?lit(?=\s|$)([\s\S]*)$/iu.exec(text);
-  if (isStatusAsk(prompt)) {
-    return { shown, workflow: 'lit-adhd', rule: isNowRoute(prompt) ? 'lit now: the lit-adhd view of this session' : 'status question without lit: the same view as lit now', runnerUp: 'none', rung: 'single', plan: [], cuts: [] };
+  const status = statusRoute(prompt);
+  if (status !== null) {
+    return { shown, workflow: 'lit-now', rule: status.kind === 'typed' ? 'status word: lit now, lit adhd and the others are one answer, the lit-adhd skill' : 'status question without lit: the same answer as lit now', runnerUp: 'none', rung: 'single', plan: [], cuts: [] };
   }
   const plan = planSkills(prompt);
   if (!match) {
@@ -746,8 +746,9 @@ const noPlan = (sessionId, loaded) => ({ schema: SCHEMA, sessionId, skills: [], 
 export function recordSkillPlan({ ledgerFile, sessionId, prompt, runActive, continues = false }) {
   const loaded = readPlan(ledgerFile, sessionId)?.loaded ?? [];
   // Also during a start-work run: the question is answered and the run goes on.
-  if (isStatusAsk(prompt)) {
-    writePlan(ledgerFile, { ...noPlan(sessionId, loaded), now: isStatusQuestion(prompt) ? 'plain' : 'typed', told: false });
+  const status = statusRoute(prompt);
+  if (status !== null) {
+    writePlan(ledgerFile, { ...noPlan(sessionId, loaded), now: status, told: false });
     return null;
   }
   const rename = runActive ? null : renamedSkill(prompt);
@@ -775,13 +776,19 @@ export function recordSkillPlan({ ledgerFile, sessionId, prompt, runActive, cont
   return plan;
 }
 
-// `lit now` and the plain status questions. The rule and the skill description carry the route on every turn; this
+// `lit now`, `lit adhd` and the other status words, and the plain status questions. The rule and the skill description carry the route on every turn; this
 // repeats it for a model that starts to look things up on its own. The model picks the range, since it alone sees the conversation.
-function nowNote(kind) {
+function nowNote({ kind, view, lang, options }) {
   const folder = join(SKILLS_DIRECTORY, 'lit-adhd');
+  const banner = kind === 'typed' ? 'Open with the line `✺ **LIT IGNITED · lit-now** ✺`.' : 'Print no banner.';
+  const after = 'Read-only; it approves and stops nothing, so go on with running work after the answer.';
+  if (view !== 'here') {
+    const flags = [view === 'board' ? '--brief --detail' : '--verdict', `--lang ${lang ?? '<ko if you answer this user in Korean, else en>'}`, options].filter(Boolean).join(' ');
+    return `LitGrok lit now: the user asks for the ${view === 'board' ? 'full board of every recent session' : 'card over recent sessions'}. Run \`node ${join(folder, 'scripts', 'rewind.mjs')} ${flags}\` once and print what it draws exactly as drawn. ${banner} ${after}`;
+  }
   return `LitGrok lit now: the user asks where this session stands or what they have to do. Read \`${join(folder, 'references', 'now.md')}\` and answer from it, without the long SKILL.md: `
     + 'this session\'s state if it has done or been asked real work, the cross-session card if this question is all there is. '
-    + `${kind === 'typed' ? 'Open with the line `✺ **LIT IGNITED · lit-now** ✺`.' : 'Print no banner.'} Read-only; it approves and stops nothing, so go on with running work after the answer.`;
+    + `${lang ? `Language: ${lang}. ` : ''}${banner} ${after}`;
 }
 
 function planLine(plan) {

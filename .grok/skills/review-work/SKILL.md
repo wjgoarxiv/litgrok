@@ -55,7 +55,7 @@ review-work has two named modes. The first line of the report says which one ran
 
 Use plan review after `lit-plan` and before `start-work`. The question is whether the plan is complete, ordered and verifiable. Do not implement the plan, edit product files, mark its boxes, or pretend that a planned probe already ran. For each task, check scope, trigger, owner, output, dependency, rollback, and a command-verifiable acceptance criterion. Mark the task STARTABLE when a worker can begin from the named inputs; otherwise name the missing trigger or precondition.
 
-For every QA scenario, ask three concrete questions: does it name a real tool, does it give executable steps, and does it specify a binary expected result? A NO answer needs one minimal repair rather than a general complaint. Approve a plan when its remaining uncertainty is intentionally gated and the executor can stop safely. Plan review runs the six audits of the Plan review checklist below in place of the six lanes, and it ends with `PASS` (every task STARTABLE and every audit clean), `ITERATE` (a gap that a plan edit closes, such as a missing orchestration part; name the smallest text that closes each one), `FAIL` (a task is not STARTABLE) or `BLOCKED:`.
+For every QA scenario, ask three concrete questions: does it name a real tool, does it give executable steps, and does it specify a binary expected result? A NO answer needs one minimal repair rather than a general complaint. Approve a plan when its remaining uncertainty is intentionally gated and the executor can stop safely; a task that could destroy user data without saying so is a gap, not such uncertainty. Plan review runs the six audits of the Plan review checklist below in place of the six lanes, and it ends with `PASS` (every task STARTABLE and every audit clean), `ITERATE` (a gap that a plan edit closes, such as a missing orchestration part; name the smallest text that closes each one), `FAIL` (a task is not STARTABLE) or `BLOCKED:`.
 
 ### Work review
 
@@ -247,6 +247,12 @@ Use P0 for data loss, secret exposure, destructive release, or a broken core
 route. Use P1 for a user-visible regression, missing package surface, or
 unverifiable acceptance criterion. Use P2 for bounded maintainability or
 documentation risk. Do not promote a style preference to a blocking finding.
+Data loss means that a realistic use destroys, overwrites, or cuts short a user's
+file or saved data without the user having asked for that loss.
+
+The harm sets the severity, not who knew of it. A finding that the author, the
+plan, or the user already named keeps its level: list it, marked `known`, until
+the code prevents it or the user says to leave it.
 
 A finding is not a limitation. A finding describes a demonstrated defect; a
 limitation describes evidence that could not be obtained. Keep them separate so
@@ -284,9 +290,10 @@ Build a six-row table before the conclusion:
 
 Aggregate with a strict rule: any P0 or P1 finding is FAIL; any required lane
 without evidence is BLOCKED; all applicable lanes with no material findings are
-PASS. A conditional pass is allowed only when the report names the remaining
-item as non-blocking and the evidence set is otherwise complete. Never average
-lane scores.
+PASS. A conditional pass is allowed only when the remaining item is P2, the
+report names it as non-blocking, and the evidence set is otherwise complete. A
+`known` P0 or P1 is still FAIL unless the user said to leave it; then the report
+names it beside the verdict. Never average lane scores.
 
 ## The lane checker
 
@@ -314,8 +321,11 @@ For a plan, run six audits and write one line per task, QA scenario or gap:
    tree did not change, and cleanup names the exact temporary root.
 4. Authority. Commits, pushes, tags, publication, credentials, and host-config
    writes are gated by explicit authority.
-5. Stop safety. An executor can stop after a failed gate without leaving
-   half-applied state.
+5. Stop safety and user data. An executor can stop after a failed gate without
+   leaving half-applied state. A task that adds a way to write, replace, or
+   delete names the user data it can destroy, the program's own data file as the
+   target included (also by another path or a link), says what happens then, and
+   has a check that tries it. A missing answer is a gap.
 6. Orchestration. Who runs each row, and how its result comes back. First run
    `node .grok/skills/lit-plan/scripts/scaffold-plan.mjs --check <plan>`: it is
    the check the plan was written against, and each problem it prints is a gap.

@@ -152,7 +152,7 @@ test('each state names itself on the top edge', (t) => {
   assert.match(word('done'), /DONE ★ ─╮$/u);
   assert.match(word('idle'), /· litwork ─+ ●● 2 agents · IDLE ○ ─╮$/u);
   assert.match(word('error'), /ERROR ✗ ─╮$/u);
-  assert.match(word('rewind'), /· ✺ REWIND lit-adhd .*REWIND ● ─╮$/u);
+  assert.match(word('rewind'), /· ✺ REWIND lit-now .*REWIND ● ─╮$/u);
   assert.match(word('warning'), /⚠ handoff|⚠ ctx 42%→handoff|⚠ ctx 42%→50%/u);
 });
 

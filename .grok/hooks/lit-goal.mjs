@@ -35,7 +35,7 @@ export const GOAL_SIGNAL = 'goal-turn-end-check';
 const CANCEL_PROMPT = /^\s*lit\s+(?:cancel|취소)\s*$/iu;
 export const START_SIGNAL = 'start-work-handoff';
 export const LOOP_SIGNAL = 'goal-loop-notice';
-const LOOP_ROUTE_DENY = new RegExp(String.raw`^(?:cancel|start|go|plan|review|team|goal|handoff|recap|adhd|rewind|humaniz\w*|hijack|brainstorm\w*|ideation|ideate|ideas?|ultra-brainstorm|research|crucible|\+\S+)${LEAD_END}`, 'iu');
+const LOOP_ROUTE_DENY = new RegExp(String.raw`^(?:cancel|start|go|plan|review|team|goal|handoff|humaniz\w*|hijack|brainstorm\w*|ideation|ideate|ideas?|ultra-brainstorm|research|crucible|\+\S+)${LEAD_END}`, 'iu');
 // A request that only reads (explain, summarize, compare, a question) has nothing a test can prove done: no goal question.
 const READ_ONLY_OBJECTIVE = /^(?:explain|describe|summari[sz]e|what|why|how|where|which|who|when|walk me through|tell me|show me|compare|analy[sz]e|audit|inspect|understand)(?=$|[^\w-])|\?\s*$|(?:설명|요약|분석|알려|검토|리뷰|조사|비교)\S*\s*[.!。]*$/iu;
 const MAX_RECORD_BYTES = 16 * 1024;

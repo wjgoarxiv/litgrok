@@ -19,7 +19,6 @@ import { renderBrief } from "./brief.mjs";
 import { readCursor, writeCursor } from "./suggest.mjs";
 import { nextCursor, renderVerdict } from "./verdict.mjs";
 import { aggregateProgress, clipToWidth, displayWidth, progressOf } from "./gauge.mjs";
-import { buildJourney, droppedStatusOf, parseHandoffJourney, parseNorthStar, renderJourney, renderJourneyMarkdown, summaryKoOf } from "./journey.mjs";
 import { chooseNextStep } from "./next-step.mjs";
 import { makeRedactor } from "./redact.mjs";
 import { findSessions, makeBudget, readJsonlHeadTail, sessionRecord } from "./transcripts.mjs";
@@ -98,11 +97,9 @@ const planTitle = (text, fileName, redact, max = TITLE_MAX) => {
   return clipToWidth(redact(heading || fallback || fileName), max);
 };
 
-const redactNorthStar = (star, redact) => ({
-  heading: clipToWidth(redact(star.heading), NAME_MAX),
-  measures: star.measures.map((measure) => ({ ...measure, name: clipToWidth(redact(measure.name), 40), bar: clipToWidth(redact(measure.bar), 40) })),
-  notes: star.notes.map((note) => ({ ...note, text: clipToWidth(redact(note.text), 60) })),
-});
+// The `Status:` line in a plan's first 40 lines, outside code fences, says it was dropped: history, not open work.
+const DROPPED = /^\s*(?:[-*>]\s+)?(?:\*\*)?Status:?(?:\*\*)?:?\s*(?:\*\*)?(?:dropped|abandoned|superseded|cancell?ed)\b/iu;
+export const isDropped = (text) => planLinesOutsideFences(text).some(({ line, index }) => index < 40 && DROPPED.test(line));
 
 // Every plan changed inside the window, open or finished; a finished one has no current item. A plan
 // outside the window stays out of the roadmap, and one the read budget cannot cover is not read
@@ -128,21 +125,12 @@ const plansIn = (root, budget, redact, local, sinceMs, now) => {
     if (!rows.length || isTemplate(rows)) return [];
     const open = rows.filter((row) => !row.checked);
     const done = rows.length - open.length;
-    const summaryKo = summaryKoOf(text);
-    const dropped = droppedStatusOf(text);
-    const northStar = parseNorthStar(text, rows);
+    // A fully ticked plan is finished work, whatever its `Status:` line says.
+    if (open.length && isDropped(text)) return [];
     return [{
       worktree: redact(root),
       plan: `plans/${entry.name}`,
       title: planTitle(text, entry.name, redact),
-      // The journey map's name for the plan: the same heading, long enough to keep a scaffold's ` — Work Plan` whole so it can be dropped.
-      fullTitle: planTitle(text, entry.name, redact, NAME_MAX),
-      summaryKo: summaryKo ? clipToWidth(redact(summaryKo), NAME_MAX) : null,
-      // A plan whose `Status:` line says it was dropped is history, not open work.
-      ...(dropped ? { dropped } : {}),
-      // Only rows marked `IMPOSSIBLE:` left open: nothing the user can answer moves this plan.
-      ...(open.length && open.every((row) => row.impossible) ? { impossibleOnly: true, impossible: clipToWidth(redact(open[0].impossible), NAME_MAX) } : {}),
-      ...(northStar ? { northStar: redactNorthStar(northStar, redact) } : {}),
       local,
       changedMs,
       complete: open.length === 0,
@@ -156,7 +144,7 @@ const plansIn = (root, budget, redact, local, sinceMs, now) => {
     if (budget.used >= budget.limit) return [];
     const text = readSmallFile(path, budget);
     const rows = text === null ? [] : parsePlanTaskRows(text);
-    if (!rows.length || isTemplate(rows) || droppedStatusOf(text)) return [];
+    if (!rows.length || isTemplate(rows) || isDropped(text)) return [];
     const open = rows.filter((row) => !row.checked).length;
     return open ? [{ worktree: redact(root), plan: `plans/${name}`, title: planTitle(text, name, redact), local, changedMs, open }] : [];
   });
@@ -258,9 +246,6 @@ const herdrAgent = (agent, env, redact) => ({
   status: typeof agent?.agent_status === "string" ? agent.agent_status : "unknown",
   pane: typeof agent?.pane_id === "string" ? clipToWidth(redact(agent.pane_id), 40) : "unknown",
   id8: typeof agent?.agent_session?.value === "string" ? agent.agent_session.value.slice(0, 8) : null,
-  // The name and pane title are what the journey map's "running" section shows for an agent it counts.
-  agent: typeof agent?.agent === "string" ? clipToWidth(redact(agent.agent), 40) : null,
-  title: typeof agent?.terminal_title_stripped === "string" ? clipToWidth(redact(agent.terminal_title_stripped), NAME_MAX) : null,
   self: Boolean(env.HERDR_PANE_ID) && agent?.pane_id === env.HERDR_PANE_ID,
 });
 
@@ -303,83 +288,6 @@ const statusFrom = (status, live, now) => {
   return live.state === "idle" ? "idle" : "active";
 };
 
-// The project's start-work run, from `.grok/litgrok/start-work/run.json` (one file, the last run). An
-// active run is what runs now, with the steps parked under it; a run the user cancelled inside the window
-// is a question: start it again? Anything else (completed, ended, another schema) is not on the map.
-const RUN_SCHEMA = "litgrok.start-work-run/v1";
-const runOf = (roots, budget, now, sinceMs) => {
-  for (const root of roots) {
-    const text = readSmallFile(join(root, ".grok", "litgrok", "start-work", "run.json"), budget);
-    if (text === null) continue;
-    let state;
-    try {
-      state = JSON.parse(text);
-    } catch {
-      continue;
-    }
-    if (state?.schema !== RUN_SCHEMA || typeof state.plan !== "string" || !state.plan) continue;
-    const plan = `plans/${basename(state.plan)}`;
-    if (state.status === "active") return { run: { plan, parked: Array.isArray(state.parked) ? state.parked.length : 0, paused: state.paused === true }, cancelled: null };
-    const atMs = Date.parse(state.cancelledAt);
-    if (state.status === "cancelled" && Number.isFinite(atMs) && now - atMs <= sinceMs) return { run: null, cancelled: { plan, atMs } };
-    return { run: null, cancelled: null };
-  }
-  return { run: null, cancelled: null };
-};
-
-// The HANDOFF the journey reads: `.handoff/HANDOFF.md`, else a root `HANDOFF.md` (Grok Build's handoff policy).
-// A lane's report is only checked for existence, never read.
-const reportExists = (path) => {
-  try {
-    return lstatSync(path).isFile();
-  } catch {
-    return false;
-  }
-};
-const handoffOf = (start, budget, redact, home) => {
-  for (const file of [join(start, ".handoff", "HANDOFF.md"), join(start, "HANDOFF.md")]) {
-    const text = readSmallFile(file, budget);
-    if (text === null) continue;
-    const parsed = parseHandoffJourney(text);
-    const handoff = {
-      title: parsed.title ? clipToWidth(redact(parsed.title), 160) : null,
-      steps: parsed.steps.map((step) => ({ ...step, text: clipToWidth(redact(step.text), 160) })),
-      lanes: parsed.lanes.map((lane) => {
-        const path = lane.report ? (lane.report.startsWith("~/") ? join(home, lane.report.slice(2)) : isAbsolute(lane.report) ? lane.report : join(start, lane.report)) : null;
-        return { id: clipToWidth(redact(lane.id), 8), work: clipToWidth(redact(lane.work), 40), report: path ? reportExists(path) : null };
-      }),
-    };
-    return { text, pointer: parsed.northStarPointer, handoff, changedMs: mtimeOf(file) };
-  }
-  return null;
-};
-
-// Commits a worktree holds that its upstream does not: every worktree read above, plus each `.worktrees/<dir>`
-// the HANDOFF names that holds its own `.git`, so a folder that is not a repository still sees its lanes' commits.
-// Read with `rev-list` only, never `status`, so no index lock is taken in a worktree another session uses.
-const WORKTREE_MENTION = /(?<![A-Za-z0-9_/-])(\.?worktrees\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,79})/gu;
-const PUSH_MENTIONS_MAX = 24;
-const pushesOf = (start, worktreeState, handoffText, exec, redact) => {
-  const seen = new Set();
-  const out = [];
-  for (const item of worktreeState) {
-    const name = clipToWidth(redact(basename(item.worktree)), 40);
-    seen.add(name);
-    if (item.unpushed > 0) out.push({ name, ahead: item.unpushed });
-  }
-  const mentions = handoffText ? [...new Set([...handoffText.matchAll(WORKTREE_MENTION)].map((match) => match[1].replace(/\.+$/u, "")))].slice(0, PUSH_MENTIONS_MAX) : [];
-  for (const mention of mentions) {
-    const tree = join(start, mention);
-    const name = clipToWidth(redact(basename(tree)), 40);
-    if (seen.has(name)) continue;
-    seen.add(name);
-    if (mtimeOf(join(tree, ".git")) === null) continue;
-    const ahead = Number.parseInt(gitCount(exec, tree, ["rev-list", "--count", "@{upstream}..HEAD"]) ?? "", 10);
-    if (ahead > 0) out.push({ name, ahead });
-  }
-  return out;
-};
-
 /**
  * Collects the brief. Options: `cwd`, `here` (cwd only), `since` (`7d`), `max` (12), `sessionId`
  * (this session, for the next step and waiting state), `env`, `now`, `exec` (git/herdr runner).
@@ -415,9 +323,7 @@ export const collectRewind = ({
   // Plans and handoffs are small and say what is left, so they are read before any transcript can
   // spend the read budget.
   const planReads = roots.map((root) => plansIn(root, budget, redact, isLocal(root), sinceMs, now));
-  const allPlans = planReads.every((read) => read === null) ? null : planReads.flatMap((read) => read?.plans ?? []);
-  // A dropped plan is not open work: it leaves the roadmap and the stale reminders, and the map lists it once.
-  const plans = allPlans === null ? null : allPlans.filter((plan) => !plan.dropped || plan.complete);
+  const plans = planReads.every((read) => read === null) ? null : planReads.flatMap((read) => read?.plans ?? []);
   const plansSkipped = planReads.reduce((sum, read) => sum + (read?.skipped ?? 0), 0);
   const staleOutside = planReads.flatMap((read) => read?.stale ?? []);
   const handoffs = roots.flatMap((root) => handoffsOf(root, budget, redact, isLocal(root)));
@@ -466,7 +372,6 @@ export const collectRewind = ({
   // Plans touched inside the window are listed, this worktree's first, open before finished, then the
   // most recently changed, up to a short cap; plansIn already left out every plan outside the window.
   // The roadmap gauge counts this worktree only, since a sum over unrelated branches measures nothing.
-  const droppedPlans = (allPlans ?? []).filter((plan) => plan.dropped && !plan.complete && plan.local).map(({ plan, title, dropped }) => ({ plan, title, dropped }));
   const orderedPlans = (plans ?? []).sort((a, b) => Number(b.local) - Number(a.local) || Number(a.complete) - Number(b.complete) || (b.changedMs ?? 0) - (a.changedMs ?? 0));
   const shownPlans = orderedPlans.slice(0, PLAN_LIMIT);
   const roadmapItems = orderedPlans.filter((plan) => plan.local).map((plan) => plan.progress);
@@ -516,36 +421,6 @@ export const collectRewind = ({
   // has no documented way to learn its session id and no hook could hand the record back to it.
   data.next = chooseNextStep(data, sessionId);
 
-  // The journey map's records: the start-work run, the HANDOFF, the north-star plan and the unpushed commits.
-  const localPlans = orderedPlans.filter((plan) => plan.local);
-  const handed = handoffOf(start, budget, redact, home);
-  const { run, cancelled } = runOf([...new Set([stateRoot, start])], budget, now, sinceMs);
-  // A dropped or superseded plan sets no star; one that is also fully ticked stays in `orderedPlans`, so it is left out here.
-  const starPlans = localPlans.filter((plan) => !plan.dropped && plan.northStar);
-  const pointed = handed?.pointer ? starPlans.find((plan) => plan.plan === handed.pointer) : null;
-  const starPlan = pointed ?? [...starPlans].sort((a, b) => (b.changedMs ?? 0) - (a.changedMs ?? 0))[0] ?? null;
-  const northStar = starPlan ? { plan: starPlan.plan, title: starPlan.title, ...starPlan.northStar } : null;
-  for (const plan of orderedPlans) delete plan.northStar;
-  // A herdr that is not running is not a source that failed to read.
-  const journeySources = Object.fromEntries(Object.entries(data.sources).filter(([name]) => name !== "herdr" || env.HERDR_ENV === "1"));
-  data.journey = buildJourney({
-    folder: redact(basename(start)),
-    now,
-    since: data.scope.since,
-    sinceMs,
-    plans: localPlans,
-    droppedPlans,
-    run,
-    cancelled,
-    handoff: handed?.handoff ?? null,
-    handoffChangedMs: handed?.changedMs ?? null,
-    northStar,
-    pushes: pushesOf(start, worktreeState, handed?.text ?? null, exec, redact),
-    sessions: data.sessions,
-    herdr: data.herdr,
-    next: data.next,
-    sources: journeySources,
-  });
   // The KPI board's facts (buckets, counts, bars, reminders), computed here so the board is the
   // same for every reader and the model only shows it.
   data.board = buildBoard(data);
@@ -591,55 +466,20 @@ export const renderRewind = (data, width = 100) => {
 };
 
 /**
- * `rewind [--verdict | --brief [--detail] | --recap [<session>] [--moved] [--format md|text] [--glyphs ascii|unicode] | --json] [--en | --ko | --lang ko|en] [--here] [--since 7d] [--max 12] [--session <id>] [--width N]`.
- * `--verdict` prints the six-line card the lit-adhd skill shows by default and then moves the
- * user's cursor; `--brief` the KPI board, with `--detail` the per-session brief under it;
- * `--recap` the journey map (finished plans on one route, what runs and waits, the north star, one next
- * step) as text, or as markdown with `--format md`; `--recap <session>` the per-session brief alone (that
- * session when its id or first eight characters follow); `--json` the data, with the board text in `board.text` and the card in `verdict`.
+ * `rewind [--verdict | --brief [--detail] | --json] [--en | --ko | --lang ko|en] [--here] [--since 7d] [--max 12] [--session <id>] [--width N]`.
+ * `--verdict` prints the six-line card a fresh session shows and then moves the user's cursor; `--brief` the KPI
+ * board, with `--detail` the per-session brief under it; `--json` the data, with the board text in `board.text` and
+ * the card in `verdict`.
  */
-// The card is Korean unless the user asked for English in so many words: `--en`, "in English", 영어로 or `recap en`.
-// An English-looking prompt alone stays Korean. The skill turns this into the exact flag it passes.
-export const langForPrompt = (text) => {
-  const prompt = String(text ?? "");
-  if (/(?:^|\s)--en(?=\s|$)|\bin english\b|영어로/iu.test(prompt)) return "en";
-  // `lit adhd recap en`: a language word counts only when nothing but language words and at most one id follows `recap`.
-  const tail = /\brecap\b([^\n]*)$/iu.exec(prompt)?.[1]?.replace(/[.!?。]+\s*$/u, "").trim().split(/\s+/u).filter(Boolean) ?? [];
-  const words = tail.map((word) => RECAP_LANGUAGE_WORDS.get(word.toLowerCase()) ?? null);
-  const ids = tail.filter((word, index) => words[index] === null && /\d/u.test(word) && /^[A-Za-z0-9][A-Za-z0-9._:-]{3,159}$/u.test(word));
-  return tail.length > 0 && ids.length <= 1 && words.every((lang, index) => lang !== null || ids.includes(tail[index])) && words.includes("en") ? "en" : "ko";
-};
-
-// The colour of the journey map on a terminal: none with NO_COLOR, TERM=dumb or LITGROK_HUD_COLOR=0; truecolor
-// when the environment says so (LITGROK_HUD_COLOR=24, COLORTERM, a known terminal programme); else 256 colours.
-const journeyDepth = (env) => {
-  if (Object.hasOwn(env, "NO_COLOR") || /^dumb$/iu.test(env.TERM ?? "") || env.LITGROK_HUD_COLOR === "0") return "plain";
-  if (env.LITGROK_HUD_COLOR === "24" || env.LITGROK_HUD_COLOR === "truecolor") return "truecolor";
-  if (env.LITGROK_HUD_COLOR === "16" || env.LITGROK_HUD_COLOR === "256") return "256";
-  const truecolor = /truecolor|24bit/iu.test(env.COLORTERM ?? "") || Boolean(env.WT_SESSION) || Boolean(env.KITTY_WINDOW_ID)
-    || ["iterm.app", "wezterm", "ghostty", "vscode", "hyper"].includes((env.TERM_PROGRAM ?? "").toLowerCase()) || /(?:^|-)(?:direct|truecolor|kitty|ghostty)$/u.test(env.TERM ?? "");
-  return truecolor ? "truecolor" : "256";
-};
-
-// The words after `lit adhd recap` that name the card's language, not a session.
-const RECAP_LANGUAGE_WORDS = new Map([["en", "en"], ["english", "en"], ["영어로", "en"], ["영어", "en"], ["ko", "ko"], ["korean", "ko"], ["한국어로", "ko"], ["한국어", "ko"]]);
-
-export const RECAP_MOVED_NOTE = "lit-recap moved into lit-adhd (lit adhd recap).";
-
 export const runRewindCli = (args, cwd = process.cwd(), { env = process.env, stdout = process.stdout, stderr = process.stderr } = {}) => {
   const options = { cwd, env, here: false, since: DEFAULT_SINCE, max: DEFAULT_MAX, sessionId: null };
   let json = false;
   let brief = false;
   let detail = false;
   let verdict = false;
-  let recap = false;
-  let recapId = null;
-  let moved = false;
   let lang = "ko";
-  let format = "text";
-  let glyphs = null;
   let width = Number(stdout.columns) || Number.parseInt(env.COLUMNS ?? "", 10) || 100;
-  const usage = "Usage: rewind [--verdict | --brief [--detail] | --recap [<session>] [--moved] [--format md|text] [--glyphs ascii|unicode] | --json] [--en | --ko | --lang ko|en] [--here] [--since 7d] [--max 12] [--session <id>] [--width N]";
+  const usage = "Usage: rewind [--verdict | --brief [--detail] | --json] [--en | --ko | --lang ko|en] [--here] [--since 7d] [--max 12] [--session <id>] [--width N]";
   if (args.some((arg) => arg === "--help" || arg === "-h")) {
     stdout.write(`${usage}\n`);
     return 0;
@@ -650,24 +490,9 @@ export const runRewindCli = (args, cwd = process.cwd(), { env = process.env, std
     else if (arg === "--brief") brief = true;
     else if (arg === "--detail") detail = true;
     else if (arg === "--verdict") verdict = true;
-    else if (arg === "--moved") moved = true;
-    else if (arg === "--recap") {
-      recap = true;
-      // Up to two words follow, in either order: a language word (`lit adhd recap en`) and a session id. A language
-      // word is never a session id.
-      for (let taken = 0; taken < 2; taken += 1) {
-        const next = args[index + 1] ?? "";
-        if (RECAP_LANGUAGE_WORDS.has(next.toLowerCase())) lang = RECAP_LANGUAGE_WORDS.get(next.toLowerCase());
-        else if (recapId === null && /^[A-Za-z0-9][A-Za-z0-9._:-]{3,159}$/u.test(next)) recapId = next;
-        else break;
-        index += 1;
-      }
-    }
     else if (arg === "--lang" && ["ko", "en"].includes(args[index + 1])) lang = args[++index];
     else if (arg === "--en") lang = "en";
     else if (arg === "--ko") lang = "ko";
-    else if (arg === "--format" && ["md", "text"].includes(args[index + 1])) format = args[++index];
-    else if (arg === "--glyphs" && ["ascii", "unicode"].includes(args[index + 1])) glyphs = args[++index];
     else if (arg === "--here") options.here = true;
     else if (arg === "--since" && parseSince(args[index + 1])) options.since = args[++index];
     else if (arg === "--max" && /^\d{1,2}$/u.test(args[index + 1] ?? "")) options.max = Number(args[++index]);
@@ -694,25 +519,6 @@ export const runRewindCli = (args, cwd = process.cwd(), { env = process.env, std
     const card = renderVerdict(data, { lang, cursor: readCursor(stateRoot) });
     stdout.write(card.text);
     writeCursor(stateRoot, nextCursor(card.verdict, now));
-  } else if (recap && !recapId) {
-    // `lit adhd recap`: the journey map, as markdown for a chat reply, or as text. Text gets the LIT colours only
-    // on a terminal that allows them, and ASCII glyphs with `--glyphs ascii` or a locale that is not UTF-8.
-    const note = moved ? `${RECAP_MOVED_NOTE}\n\n` : "";
-    if (format === "md") {
-      stdout.write(`${note}${renderJourneyMarkdown(data.journey, { lang })}`);
-      return 0;
-    }
-    const depth = journeyDepth(env);
-    const locale = env.LC_ALL || env.LC_CTYPE || env.LANG || "";
-    stdout.write(`${note}${renderJourney(data.journey, { lang, width, color: Boolean(stdout.isTTY) && depth !== "plain", depth, glyphs: glyphs ?? (locale && !/utf-?8/iu.test(locale) ? "ascii" : "unicode") })}`);
-  } else if (recap) {
-    const sessions = recapId ? data.sessions.filter((session) => session.id8 === recapId.slice(0, 8)) : data.sessions;
-    if (recapId && !sessions.length) {
-      stderr.write(`rewind: no recent session matches ${JSON.stringify(recapId.slice(0, 8))}\n`);
-      return 66;
-    }
-    // Reached through the old lit-recap words: the moved note is the first line of the output.
-    stdout.write(`${moved ? `${RECAP_MOVED_NOTE}\n\n` : ""}${renderBrief({ ...data, sessions }, { lang, now })}`);
   } else if (brief) {
     // The board is the answer; the per-session brief is the detail a reader asks for.
     stdout.write(detail ? `${renderBoard(data, { lang, now })}\n---\n\n${renderBrief(data, { lang, now })}` : renderBoard(data, { lang, now }));

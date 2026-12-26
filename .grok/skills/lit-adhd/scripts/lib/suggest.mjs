@@ -1,5 +1,5 @@
 // The SessionStart nudge toward lit-adhd: when this project has other recent Grok Build sessions,
-// suggest `lit adhd` once a day, naming the one to answer, resume or check on. It stats file times,
+// suggest `lit now` once a day, naming the one to answer, resume or check on. It stats file times,
 // never reads contents, so it stays cheap on every session start. A marker under
 // `.grok/litgrok/adhd/` keeps it to one nudge per calendar day per project. The marker path is
 // walked with lstat and refuses symlinks, and the marker itself is opened with O_NOFOLLOW, so a
@@ -136,8 +136,8 @@ export const adhdSuggestion = ({ storeDir, projectRoot, sessionId, stateRoot, no
   }
   if (!writeMarker(marker, { day: dayOf(now) })) return null;
   return count === 1
-    ? "One other recent session is on record: type `lit adhd` for the brief before you resume it."
-    : `${count} other recent sessions are on record: type ` + "`lit adhd`" + " for the one-screen brief before you resume any.";
+    ? "One other recent session is on record: type `lit now` for the brief before you resume it."
+    : `${count} other recent sessions are on record: type ` + "`lit now`" + " for the one-screen brief before you resume any.";
 };
 
 // The verdict cursor: when the user last looked at a lit-adhd card, which proven items they had

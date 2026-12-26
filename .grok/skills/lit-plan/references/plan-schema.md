@@ -48,6 +48,7 @@ The top-level `verification` separates fast feedback, full product gates, and th
 - Every included path belongs to the authorized product.
 - Every step changes or verifies something necessary to the objective.
 - Every mutation has a focused check and a cleanup or rollback story.
+- A step that adds a way to write, replace, or delete says in `method` (`What to do` in a Markdown row) what user data it can destroy and what the program does then: its own data file as the target (also by another path or a link), a file that already exists, a write cut short. Its `verification` tries the own-data case. A force option never covers the program's own data. When losing data is the purpose, the step and the closing message say what is lost. A backup, question, or option nobody asked for is offered in the closing message, not planned.
 - Destructive, publishing, trust, credential, or host-config actions require explicit authority even if a plan mentions them.
 - A dirty working tree is preserved and classified before overlapping edits.
 - Unsupported host schemas are blockers, not implementation opportunities.

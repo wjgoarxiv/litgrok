@@ -208,7 +208,7 @@ const SHOWCASE = 'docs/assets/showcase';
 // The README shows the first row; the guide's "More screens" section shows every capture.
 const README_SHOTS = ['hud-working', 'hud-your-turn', 'end-report'];
 const GUIDE_SHOTS = ['install-banner', 'install-done', 'hud-working', 'hud-your-turn', 'hud-handoff', 'hud-done', 'end-report', 'goal-question', 'inbox', 'done'];
-const SHOWCASE_SHOTS = [...GUIDE_SHOTS, 'adhd-verdict-en', 'adhd-verdict-ko', 'recap-en', 'recap-ko'];
+const SHOWCASE_SHOTS = [...GUIDE_SHOTS, 'adhd-verdict-en', 'adhd-verdict-ko'];
 const SHOWCASE_EXTENSION_ROW = ['pid-reactor-feed', 'deck-night', 'docx-report', 'page', '3d-lab-rig'];
 
 test('the old robot, Ignition and moved-skill art is gone and no page or package entry names it', () => {
@@ -216,7 +216,7 @@ test('the old robot, Ignition and moved-skill art is gone and no page or package
     'docs/assets/cover.webp', 'docs/assets/cover.svg', 'docs/assets/litfamily-machines.png',
     'docs/assets/litgrok-ignition-1600.webp', 'docs/assets/litgrok-continuity-1600.webp',
     `${ASSETS}/ignition-film.mp4`, `${ASSETS}/ignition-poster.png`, `${ASSETS}/ignition-readme.gif`,
-    ...['brief', 'deck', 'deck-newsroom', 'diagram-architecture', 'docx-proposal', 'schematic-iso-heat-exchanger', 'schematic-journal-adsorption-rig'].map((name) => `${SHOWCASE}/${name}.webp`),
+    ...['brief', 'deck', 'deck-newsroom', 'diagram-architecture', 'docx-proposal', 'schematic-iso-heat-exchanger', 'schematic-journal-adsorption-rig', 'recap-en', 'recap-ko'].map((name) => `${SHOWCASE}/${name}.webp`),
   ];
   for (const path of removed) assert.equal(existsSync(join(ROOT, path)), false, `${path} was removed`);
   const names = removed.map((path) => path.split('/').at(-1));
@@ -241,10 +241,10 @@ test('the showcase folder holds exactly the shots and the extension row that the
   const files = JSON.parse(read('package.json')).files;
   assert.ok(!files.some((entry) => !entry.startsWith('!') && (entry === SHOWCASE || entry.startsWith(`${SHOWCASE}/`))), 'the showcase stays on GitHub');
   const expected = {
-    'README.md': [...README_SHOTS, 'recap-en', ...SHOWCASE_EXTENSION_ROW],
-    'README_ko-KR.md': [...README_SHOTS, 'recap-ko', ...SHOWCASE_EXTENSION_ROW],
-    'docs/guide.md': [...GUIDE_SHOTS, 'adhd-verdict-en', 'recap-en'],
-    'docs/guide_ko-KR.md': [...GUIDE_SHOTS, 'adhd-verdict-ko', 'recap-ko'],
+    'README.md': [...README_SHOTS, ...SHOWCASE_EXTENSION_ROW],
+    'README_ko-KR.md': [...README_SHOTS, ...SHOWCASE_EXTENSION_ROW],
+    'docs/guide.md': [...GUIDE_SHOTS, 'adhd-verdict-en'],
+    'docs/guide_ko-KR.md': [...GUIDE_SHOTS, 'adhd-verdict-ko'],
   };
   for (const [page, names] of Object.entries(expected)) {
     const text = read(page);

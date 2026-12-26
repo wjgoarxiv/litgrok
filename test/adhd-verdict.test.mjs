@@ -6,9 +6,8 @@ import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { RECAP_MOVED_NOTE, collectRewind, langForPrompt, runRewindCli } from "../.grok/skills/lit-adhd/scripts/lib/collect.mjs";
+import { collectRewind, runRewindCli } from "../.grok/skills/lit-adhd/scripts/lib/collect.mjs";
 import { LADDER, VERDICT_LADDER_VERSION, decideVerdict, fingerprint, nextCursor, renderVerdict } from "../.grok/skills/lit-adhd/scripts/lib/verdict.mjs";
-import { ruleWithDetails } from "./support/rule-text.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const read = (...parts) => readFileSync(join(root, ...parts), "utf8");
@@ -171,13 +170,7 @@ describe("lit-adhd verdict CLI", () => {
     assert.match(second.out, /^\d{2}:\d{2} 이후: /u);
   });
 
-  it("speaks Korean unless the user asked for English: the code picks, the skill passes the exact flag", () => {
-    for (const prompt of ["lit adhd", "where was I", "lit adhd detail", "Catch me up on every session", "어디까지 했지", "lit recap english homework session", "lit recap english homework", "lit fix the recap english copy", "lit adhd recap the en dash work", "lit adhd recap 3fa9c1d2 4b7e0a11 en", "lit adhd recap ko 3fa9c1d2"]) {
-      assert.equal(langForPrompt(prompt), "ko", prompt);
-    }
-    for (const prompt of ["lit adhd --en", "lit adhd in English", "where was I, in english please", "lit adhd 영어로", "lit adhd recap en", "lit adhd recap English", "lit adhd recap 3fa9c1d2 en", "lit adhd recap en 3fa9c1d2", "lit recap english."]) {
-      assert.equal(langForPrompt(prompt), "en", prompt);
-    }
+  it("draws Korean without a language flag, and the flag picks the language", () => {
     assert.match(run(project(), ["--verdict"]).out, /^처음 봄 — /u, "no flag draws the Korean card");
     assert.doesNotMatch(run(project(), ["--verdict", "--en"]).out, /처음 봄/u, "--en draws the English card");
   });
@@ -193,21 +186,12 @@ describe("lit-adhd verdict CLI", () => {
     assert.equal(readFileSync(victim, "utf8"), "keep");
   });
 
-  it("--recap draws the journey map, and with a session id that session's brief, refusing an unknown id", () => {
-    const cwd = project();
-    const all = run(cwd, ["--recap", "--lang", "en"]);
-    assert.equal(all.code, 0, all.err);
-    assert.match(all.out, /^╭─ 🔥 LIT · lit adhd · where you are /u);
-    const missing = run(cwd, ["--recap", "zzzz9999"]);
-    assert.equal(missing.code, 66);
-  });
-
-  it("the recap reached through the old lit-recap words prints the moved note as its first line", () => {
-    const moved = run(project(), ["--recap", "--moved", "--lang", "en"]);
-    assert.equal(moved.code, 0, moved.err);
-    assert.equal(moved.out.split("\n")[0], "lit-recap moved into lit-adhd (lit adhd recap).");
-    assert.equal(RECAP_MOVED_NOTE, "lit-recap moved into lit-adhd (lit adhd recap).");
-    assert.doesNotMatch(run(project(), ["--recap", "--lang", "en"]).out, /moved into lit-adhd/u, "only the old words get the note");
+  it("knows no --recap view any more", () => {
+    for (const args of [["--recap"], ["--moved"], ["--format", "md"], ["--glyphs", "ascii"]]) {
+      const old = run(project(), args);
+      assert.equal(old.code, 64, args[0]);
+      assert.equal(old.out, "", args[0]);
+    }
   });
 
   it("counts only herdr agents working inside this repository", () => {
@@ -233,25 +217,13 @@ describe("lit-adhd verdict CLI", () => {
   });
 });
 
-describe("lit-recap folded into lit-adhd", () => {
-  it("removes the lit-recap skill and keeps its words as aliases of the recap view", () => {
+describe("one status skill", () => {
+  it("ships no lit-recap skill, and lists none", () => {
     assert.equal(existsSync(join(root, ".grok", "skills", "lit-recap")), false);
-    const skill = read(".grok", "skills", "lit-adhd", "SKILL.md");
-    assert.match(skill, /`--verdict` \(the card below\)/u);
-    assert.match(skill, /`--recap --format md`/u);
-    assert.match(skill, /`--recap <session>`/u);
-    assert.match(skill, /lit-recap moved into lit-adhd \(lit adhd recap\)\./u);
-    const rule = ruleWithDetails(join(root, ".grok"));
-    assert.match(rule, /`lit recap`/u);
-    assert.match(rule, /`litrecap`/u);
-    assert.match(rule, /lit-recap moved into lit-adhd \(lit adhd recap\)\./u);
-  });
-
-  it("no manifest, doc or test outside the history names lit-recap as a shipped skill", () => {
     const plugin = JSON.parse(read(".grok-plugin", "plugin.json"));
     assert.ok(!plugin.skills.some((path) => path.endsWith("/lit-recap")));
-    for (const doc of ["docs/skills.md", "docs/skills_ko-KR.md", "README.md", "README_ko-KR.md"]) {
-      assert.doesNotMatch(read(doc), /<code>lit-recap<\/code>|`lit-recap`, `lit-schematic`/u, doc);
-    }
+    const skill = read(".grok", "skills", "lit-adhd", "SKILL.md");
+    assert.match(skill, /`--verdict`, the card below/u);
+    assert.match(skill, /`--brief --detail`/u);
   });
 });

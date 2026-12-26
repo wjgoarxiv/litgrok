@@ -263,13 +263,13 @@ test('K01: every reference skill id is present as a full folder or a stub with i
   }
 });
 
-test('K03: the seven names without a /name slash still route by typed name', () => {
+test('K03: the six names without a /name slash still route by typed name', () => {
   const route = readFileSync(join(PRODUCT, '.grok', 'skills', 'litgrok', 'references', 'lit-route.md'), 'utf8');
   for (const name of ['init-deep', 'korean-ai-slop-remover', 'lit-korean']) {
     assert.ok(route.includes('`' + name + '` |'), `${name} alias row`);
   }
   const rule = readFileSync(join(PRODUCT, '.grok', 'rules', '00-litgrok.md'), 'utf8');
-  for (const name of ['lit-recap', 'lit-rewind', 'review-plan']) {
+  for (const name of ['lit-rewind', 'review-plan']) {
     assert.ok(rule.includes(name), `${name} routes in the rule`);
   }
   assert.ok(route.includes('lit-loop') || rule.includes('lit-loop'), 'lit-loop routes by typed name');

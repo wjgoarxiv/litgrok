@@ -162,8 +162,8 @@ the routes below.
 | `/litresearch` | Runs bounded research that ties every claim to a source. |
 | `lit hijack <source> into <skill>` | Brings a technique you read about into your own skill, without copying the text. |
 | `/lit-humanizer <file>` | Rewrites stiff English or Korean prose and keeps the facts. |
-| `lit now` | Tells you where this session stands and what you have to do; in a fresh session it shows the `lit adhd` card. |
-| `lit adhd` | Tells you in six lines what changed, the one thing to do now and what to type; `go` takes it. |
+| `lit now` | Tells you where this session stands and what you have to do; in a fresh session, a six-line card over your recent sessions, where `go` takes the step. `lit adhd` is the same. |
+| `lit now detail` | Shows every recent session, plan and open question on one board. |
 | `lit team <goal>` | Turns this session into the orchestrator of a team it splits, launches, watches and re-checks. |
 
 [All 43 skills, with a picture of what each one gives you](./skills.md).
@@ -179,7 +179,7 @@ Paste one into Grok Build to try a route:
 lit hijack https://example.com/post and docs/paper.pdf into .grok/skills/lit-humanizer
 /lit-humanizer docs/intro.md
 lit now
-lit adhd
+lit now detail
 go
 ```
 
@@ -210,24 +210,21 @@ go
   where each source came from, checks what its licence allows, writes a spec in its own words, has the change built
   through `lit-plan` and `start-work`, and proves it on the real surface against a baseline that cannot see the new
   work. The report says what was taken, what was left and why.
-- **`lit now`** (or `lit 지금`, `lit 현황`) is the one word to remember when you look back at the screen. If this session has
-  work, it answers in about 25 lines: one sentence on where it stands, a line per stage with a bar for what was counted,
-  what is happening now, and the exact words to type or "nothing, you can wait". A time appears only if it was measured.
-  In a fresh session it shows the `lit adhd` card below. It changes nothing, answers no question that waits for your
-  `yes`, and running work goes on after the answer. The plain question works too when it is the whole message ("What's
-  next?", "Current status?", "현재 상황은?"). Grok Build lets no prompt hook add text for the model, so LitGrok's rule file and the
-  skill's description carry that, and Grok decides; if it misses one, type `lit now`. A task after `lit now` is an ordinary task.
-- **`lit adhd`** (or `lit rewind`) is for after a day of several sessions and interruptions. It reads every recent agent
-  session of this repository and answers in about six lines: what finished and what started waiting since you last
-  looked, the one thing to do now with the exact text to type, why and what happens if you leave it, what waits after
-  it, and how many sessions it could read. It counts only what the records prove (a ticked plan, a commit), never a
-  session's own claim, and a push or a release only ever appears as a question for you. If the step is what you want,
-  type `go`. Nothing is changed.
-- **The board** is one word away: `lit adhd detail` shows how much is done, in progress, waiting on you and left, each
-  plan as a milestone with a progress bar, and one card per session. `lit adhd recap` draws a journey map: the
-  plans you finished on one route in date order, what runs now, what waits on you (unpushed commits, parked steps, a
-  cancelled run), the distance to the north star, and one next step. `lit adhd recap [session]` replays what one
-  session did; the recap took over from the separate lit-recap skill, and `lit recap` still opens it.
+- **`lit now`** is the one word to remember when you look back at the screen or come back after a break. `lit adhd` is the
+  same, and so are `lit rewind`, `lit 지금`, `lit 현황` and `lit 어디까지`. If this session has work, it answers in about 25 lines:
+  one sentence on where it stands, a line per stage with a bar for what was counted, what is happening now, and the exact
+  words to type or "nothing, you can wait". A time appears only if it was measured. In a fresh session it reads every recent
+  agent session of this repository and gives a card of about six lines: what finished and what started waiting since you last
+  looked, the one thing to do now with the exact text to type, why, what waits after it, and how many sessions it could read.
+  The card counts only what the records prove (a ticked plan, a commit), never a session's own claim, and a push or a release
+  only ever appears as a question for you. If the step is what you want, type `go`.
+  `lit now` changes nothing, answers no question that waits for your `yes`, and running work goes on after the answer. The
+  plain question works too when it is the whole message ("What's next?", "Current status?", "현재 상황은?"). Grok Build lets no
+  prompt hook add text for the model, so LitGrok's rule file and the skill's description carry all of this, and Grok decides;
+  if it misses one, type `lit now`. With a task after the word (`lit now fix the login bug`) it is an ordinary `lit` task.
+- **The board** is one word away, from any session: `lit now detail` shows how much is done, in progress, waiting on you and
+  left, each plan as a milestone with a progress bar, and one card per session. `--here`, `--since 7d` and `--max 5` open the
+  card with a narrower range.
 - **A `lit` prompt that needs several skills** gets a short plan instead of one guess: `lit` starts from `litwork`, adds
   every skill that fits (at most eight beside it, each cut named), and says the plan in the reply's first line. Grok
   loads each skill when its part starts or writes `SKIP <id>: <reason>`. Grok Build drops what a prompt hook prints, so
@@ -406,20 +403,12 @@ shown here.
 
 ### Come back after a break
 
-`lit now` is the short way in: in a fresh session it shows this same card, in the language Grok answers you in.
-
-`lit adhd` reads your sessions, plans and Git and answers in a few lines: what changed since you last looked, the one
-thing to do now, what to type, and why. It answers in Korean by default; add `--en` or write `in English` for the English card.
-
-<table>
-<tr><td colspan="2" valign="top"><img src="./assets/showcase/adhd-verdict-en.webp" width="820" alt="lit adhd --en: First look, nothing to compare with; Do now: in proj, answer: Which window should I start with?; Type: nothing, answer in proj yourself; Why: that session waits for your answer; If not: that session keeps waiting; Read 2/2 sessions." /><br /><b>lit-adhd</b> · the verdict card in English<br /><code>lit adhd --en</code></td></tr>
-</table>
-
-`lit adhd recap` draws the whole road so far as a journey map. In a terminal the collector draws it like this; in the chat Grok
-shows the same five parts as tables and lists. Both stay Korean unless the prompt carries `--en`.
+Type `lit now`. In a fresh session it reads your sessions, plans and Git and answers in a few lines: what changed since you
+last looked, the one thing to do now, what to type, and why. It uses the language you are answered in; add `--en` or write
+`in English` for the English card.
 
 <table>
-<tr><td colspan="2" valign="top"><img src="./assets/showcase/recap-en.webp" width="820" alt="lit adhd recap for a made-up csv-tools project: a one-line summary, a route with three finished plans and the next one before the north star, nothing running, one question waiting for you, two gauges (2 of 3 bars with a pass, 4 of 7 roadmap rows) and one next step, start Get ready for 1.0 with go." /><br /><b>lit-adhd</b> · the journey map<br /><code>lit adhd recap --en</code></td></tr>
+<tr><td colspan="2" valign="top"><img src="./assets/showcase/adhd-verdict-en.webp" width="820" alt="lit adhd --en: First look, nothing to compare with; Do now: in proj, answer: Which window should I start with?; Type: nothing, answer in proj yourself; Why: that session waits for your answer; If not: that session keeps waiting; Read 2/2 sessions." /><br /><b>lit now</b> · the verdict card in English<br /><code>lit adhd --en</code>, the same as <code>lit now --en</code></td></tr>
 </table>
 
 ## Watch it in motion
@@ -502,7 +491,7 @@ Add `--notify` to the same command for a finish alert. It writes a `[ui.notifica
 
 In a truecolor or 256-colour terminal on a dark background the row is a framed card. When no LitGrok skill is active it has four lines: `🔥 LIT · ready` on the top edge, the state inside beside a two-row sun over a line of sea, and `ctx 42%` with its gauge, the size of the window, the model with its reasoning effort (shown only when Grok reports one), the session's cost so far and the Git branch on the bottom edge. The top-edge pill carries the installed version (`🔥 LIT v<version>`) and gives it up first when the row is narrow. The context gauge stays orange until 70%, turns yellow there and red at 90%. A value Grok does not send shows as `?` or is left out. With 16 colours or none, on a light background, or in a row under 35 cells the same facts are one unframed line, like `[🔥LIT vX.Y.Z] | Grok 4.5 [high] │ ctx █▎░ 42%/2m │ $0.42 │ git main`.
 
-The label comes from your latest prompt. LitGrok looks for the first of these names that appears in it: `lit-scientific-visualization`, `lit-handoff`, `lit-brainstorm`, `lit-adhd`, `lit-rewind`, `autoconference`, `autoresearch`, `lit-plan`, `litwork` or `review-work`. A bare `lit` shows as `litwork`. Names inside inline or fenced code don't count, so pasting a snippet won't change the row.
+The label comes from your latest prompt. LitGrok looks for the first of these names that appears in it: `lit-scientific-visualization`, `lit-handoff`, `lit-brainstorm`, `lit-adhd`, `lit-rewind`, `autoconference`, `autoresearch`, `lit-plan`, `litwork` or `review-work`. A bare `lit` shows as `litwork`. The `lit-adhd` skill shows as `lit-now`. Names inside inline or fenced code don't count, so pasting a snippet won't change the row.
 
 Once a prompt starts a skill, the row grows into the LIT card, which always takes the five lines Grok shows, so it does not jump while work runs. Its top edge reads `🔥 LIT · litwork 1m42s` with the tool calls, the subagents still running and the state at the right: the stage (`WORK ●`) while a turn runs, a green `DONE ✓` for twenty seconds after it finishes, `YOUR TURN` with the reason when Grok waits for you, `ERROR ✗` after a turn that failed, or `IDLE ○`. The frame says the same by colour: pink through violet to LitGrok's flame orange (`#FF6337`) at work, amber for your turn, red for an error, green when done, and faded when idle. Inside are the stage map with the tool in flight, the task gauge with the next open task, and the skill as a pill with the last test verdict, a warning, and other sessions of the same workspace when there are any. With 16 colours or none the card is four unframed lines with a bar down the left edge and the chips in one flat colour. A 256-colour terminal keeps the framed card. Truecolor, bold and emoji all displayed correctly in the status row on Grok Build 1.0.13.
 

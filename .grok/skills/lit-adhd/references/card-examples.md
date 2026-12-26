@@ -1,6 +1,6 @@
 # lit-adhd board and brief examples
 
-## The KPI board (default)
+## The KPI board (`lit now detail`)
 
 `scripts/rewind.mjs --brief --lang en|ko` draws the board, and the skill shows it as given. Both
 examples below are real collector runs over one throwaway fixture repository: a finished plan with
@@ -98,7 +98,7 @@ What the board does not do:
   was last saved twelve days ago and still has a row left; the 🏃 lane is the session still working.
 - It draws no bar without a total. With no plan rows the overall line says so in words.
 
-`lit adhd detail` (`--detail`) prints the same board, a `---` rule, and then the per-session brief
+`lit now detail` (`--detail`) prints the same board, a `---` rule, and then the per-session brief
 below, unchanged.
 
 # The per-session brief (detail)

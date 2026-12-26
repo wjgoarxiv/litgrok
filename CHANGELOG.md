@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- A plan now says what a new command could overwrite or delete of yours, the program's own data file included, and its check tries that case. A plan review asks for it too.
+- A work review keeps lost data at its highest level even when you, the author or the plan already knew about it. It stays listed as `known` until the code prevents it or you say to leave it.
+- One word for "where are we, and what do I do?": `lit now`. `lit adhd` is now the same thing, and so are `lit rewind`, `lit 지금`, `lit 현황`, `lit 어디까지` and the plain question. In a session with work they all answer about that work; in a fresh session they all show the card over your recent sessions. `lit adhd` used to show the card everywhere; add `--here`, `--since 7d` or `--max 5` to get it from any session.
+- `lit now detail` (or `lit now 자세히`) opens the board with one card per session, from any session. It is what `lit adhd detail` showed.
+- `lit recap` is gone, with its journey map and session replay: type `lit now` instead of `lit recap`. `lit recap` and a status word with a task after it (`lit adhd fix the login bug`) are ordinary `lit` tasks now.
+- A bare `lit adhd` answers in the language you are answered in; before, it was always Korean. `--en`, `--ko` or the words in your prompt still decide.
+- An update removes the old map's file. If you edited that file yourself, the update stops and names it, as it does for every edited file.
+
 ## 1.1.16 — 2026-12-25
 
 - `lit now` (also `lit 지금` and `lit 현황`) answers the two questions people ask most: where are we, and what do I have to do? In a session with work it gives one bold sentence, a small progress picture, what is happening now and the exact thing to do next, in about 25 lines. In a fresh session it shows the `lit adhd` card, in the language you are answered in. You never pick which. It changes nothing, answers no waiting approval, and running work goes on afterwards.

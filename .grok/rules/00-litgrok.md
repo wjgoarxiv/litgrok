@@ -86,8 +86,7 @@ P&ID, PFD, BFD, 공정도, 계장도, 장치도, 모식도, apparatus or equipme
 
 ## Brief over sessions
 
-adhd, rewind, where was I, catch up, 어디까지, 브리핑, `/lit-adhd` or `/lit-rewind` loads `lit-adhd` (read-only); `lit recap`, `litrecap` and `lit-recap` open it with `--moved`.
-`lit now`, `lit 지금`, `lit 현황`, or a prompt that only asks where things stand or what the user must do (현재 상황은?, 어디까지 됐어?, 내가 뭐하면 돼?, what's next?): read only `.grok/skills/lit-adhd/references/now.md` and answer from it. With a task after it, it is ordinary work.
+`lit now`, `lit adhd`, `lit 지금`, `lit 현황`, `lit 어디까지`, `lit rewind`, `/lit-adhd`, `/lit-rewind`, where was I, catch up, 브리핑, or a prompt that only asks where things stand or what the user must do (현재 상황은?, 어디까지 됐어?, 내가 뭐하면 돼?, what's next?) are one question: read only `.grok/skills/lit-adhd/references/now.md` and answer from it (read-only; `detail` or `자세히` draws the board). With a task after the word it is ordinary work.
 
 ## Mechanism ports
 

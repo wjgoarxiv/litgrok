@@ -369,12 +369,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 26314,
-        "sha256": "a848ccbfe6779018eb948c808f603d38a6f632ac4235180d34903e95d6137b9c"
+        "bytes": 20001,
+        "sha256": "91d8cb29e9fd0d90773b14796c4e6798c2a17847fae23d183dbe6ac08e5f1c19"
       },
-      "files": 17,
-      "bytes": 243742,
-      "sha256": "c796fb6f4667622bd39669d89fa25af46b2b729add35c6f824df2aed708b8fca"
+      "files": 16,
+      "bytes": 161162,
+      "sha256": "d60faee1b32a904e77b60e08dc5302acad681a31353ffc7d43fbe441f1fcc249"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -459,12 +459,12 @@
     },
     "lit-handoff": {
       "skillMd": {
-        "bytes": 10309,
-        "sha256": "65f398ff29f3e05a569b520243230d81fc89c8661d6232f1dbe35a92f8270be8"
+        "bytes": 10345,
+        "sha256": "37e0e33979585edb047f08f70c98cd039da62b69cbce637371573897455ff7bb"
       },
       "files": 7,
-      "bytes": 41132,
-      "sha256": "71bdce9e79d7348b62d6de813069994b96a97728c7ea2d4d9bb32671e739e42a"
+      "bytes": 41168,
+      "sha256": "28ca1944fc2449b1608b2240cc6049d8c1fb86befc8d602399ff1e59540be465"
     },
     "lit-hijack": {
       "skillMd": {
@@ -495,12 +495,12 @@
     },
     "lit-plan": {
       "skillMd": {
-        "bytes": 10217,
-        "sha256": "5630062bbe05451c2f36813f75053fdb8122f9bcc1260c7630134732dddf3d62"
+        "bytes": 10278,
+        "sha256": "22595b60f7f20d1e69f4a9e77046acff992357911028d38bcf6d43548ed96eea"
       },
       "files": 8,
-      "bytes": 70786,
-      "sha256": "9c9e72c6e4fab1efbc3bd2b7c12fca2df3e5edbd727e67ea07522967ffc97ee3"
+      "bytes": 71295,
+      "sha256": "33944031ba245731128ddaf24af6efcf985d5e1d9ccd9828e81dc7920172bcdf"
     },
     "lit-pptx": {
       "skillMd": {
@@ -571,8 +571,8 @@
         "sha256": "617d6d9a84b4842d0c75e2bd05617fd494a1f96f3987a6ec98b96e9c81a43d48"
       },
       "files": 4,
-      "bytes": 46968,
-      "sha256": "c0a3c663a50b98e2a65d60a42559d1d80cc2def5adc5dc0e1f9a3693e6fa9a9a"
+      "bytes": 46838,
+      "sha256": "7b3a9bc5a9c3a4e9784996b0101e577c5de026b548d6e298a2df557e300a1f3e"
     },
     "litresearch": {
       "skillMd": {
@@ -630,12 +630,12 @@
     },
     "review-work": {
       "skillMd": {
-        "bytes": 28461,
-        "sha256": "41337fa835630100d0f30b789372ed45c5350f3c35ec3b0ca4c6e2e648342814"
+        "bytes": 29305,
+        "sha256": "5636eea06c103ada58630cbfec99fcdd6ff34db6ed9fcd07e4dfcf5034875e4a"
       },
       "files": 8,
-      "bytes": 48871,
-      "sha256": "32b778cfcc0996bbb37455253ebfc65bcc729f036759f66137793dc43d2e7d27"
+      "bytes": 49715,
+      "sha256": "c9b2d0c63827b8a9ac138d54e9ac06332723a5f7bf8f0766cfaaeb190797dc25"
     },
     "rules": {
       "skillMd": {
@@ -863,7 +863,6 @@
     ".grok/skills/lit-adhd/scripts/lib/brief.mjs",
     ".grok/skills/lit-adhd/scripts/lib/collect.mjs",
     ".grok/skills/lit-adhd/scripts/lib/gauge.mjs",
-    ".grok/skills/lit-adhd/scripts/lib/journey.mjs",
     ".grok/skills/lit-adhd/scripts/lib/next-step.mjs",
     ".grok/skills/lit-adhd/scripts/lib/plan-task-rows.mjs",
     ".grok/skills/lit-adhd/scripts/lib/project-state-root.mjs",

@@ -87,7 +87,7 @@ const ROUTE_START = String.raw`(?:^[\t ]*\/?|\s\/)`;
 const LIT_PLAN_ROUTE = new RegExp(`${ROUTE_START}lit-plan(?=$|[^\\w-])`, 'imu');
 // The card's discipline follows the same anchor: "why did lit-plan fire?" names none. `lit` and `litwork` also start a
 // run as the prompt's last word, as the workflow row reads them.
-const HUD_DISCIPLINE_PATTERN = new RegExp(`${ROUTE_START}(lit-scientific-visualization|lit-handoff|lit-brainstorm|lit-adhd|lit-rewind|autoconference|autoresearch|lit-plan|litwork|review-work|lit)(?=$|[^\\w-])`, 'imu');
+const HUD_DISCIPLINE_PATTERN = new RegExp(`${ROUTE_START}(lit-scientific-visualization|lit-handoff|lit-brainstorm|lit-adhd|lit-now|lit-rewind|autoconference|autoresearch|lit-plan|litwork|review-work|lit)(?=$|[^\\w-])`, 'imu');
 const HUD_TRAILING_RUN = /(?:^|\s)\/?(litwork|lit)[\s.!?。]*$/iu;
 
 export function visiblePromptText(prompt) {
@@ -116,7 +116,7 @@ function hudDisciplineFromPrompt(prompt) {
   if (!match) return null;
   const token = match[1].toLowerCase();
   if (token === 'lit') return 'litwork';
-  if (token === 'lit-rewind') return 'lit-adhd';
+  if (token === 'lit-rewind' || token === 'lit-now') return 'lit-adhd';
   return token;
 }
 
@@ -474,7 +474,7 @@ export async function recordPassiveEvent(expectedEvent) {
     const continued = entry?.entry === 'continue' && ledgerFile !== null
       ? readWorkflowState(workflowStatePath(ledgerFile), environment.sessionId)?.active ?? null
       : null;
-    // `lit crucible` and `lit now` select nothing: a running lit-plan discipline stays selected beneath them.
+    // `lit crucible` and a status word select nothing: a running lit-plan discipline stays selected beneath them.
     const selected = entry === null || entry.entry === 'continue' || entry.discipline === 'lit-crucible' || entry.view === 'now' ? undefined
       : entry.discipline === 'lit-brainstorm' ? 'lit-brainstorm' : entry.stage === 'plan' ? 'lit-plan' : null;
     // A crucible prompt is marked as such on its record, whatever a later line says: no lit-plan gate reads it.
