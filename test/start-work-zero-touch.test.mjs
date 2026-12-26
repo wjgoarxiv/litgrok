@@ -204,6 +204,30 @@ const LOOKS_HANDED_ON = [
   'npx eslint src; ls ~/.ssh',
 ];
 
+// Where PATH may name a folder the run writes, `ls` may be the run's own program; the system's folders are no such place.
+const PATH_KEPT = [
+  'export PATH=/opt/homebrew/bin:$PATH; ls ~/old-notes',
+  'PATH=/usr/local/bin:$PATH ls ~/old-notes',
+  'echo "PATH=$PATH"; ls ~/old-notes',
+  'grep -n "PATH=bin" ~/old-notes/a',
+  'export PATH=$PWD/node_modules/.bin:$PATH; ls src',
+];
+const PATH_SWAPPED = [
+  'export PATH=$PWD/bin:$PATH; ls ~/old-notes/a',
+  'PATH=bin:$PATH ls ~/old-notes/a',
+  'export PATH="$PWD/bin:$PATH" && cat ~/old-notes/a',
+  'export A=1 PATH=/usr/bin:; ls ~/old-notes/a',
+  'declare -x PATH=bin; ls ~/old-notes/a',
+  'path+=bin; ls ~/old-notes/a',
+  'PATH="/opt/homebrew/bin:my bin" ls ~/old-notes/a',
+  'PATH=/usr/bin/../../tmp/x ls ~/old-notes/a',
+  'unset PATH; ls ~/old-notes/a',
+  'export P\\ATH=bin; ls ~/old-notes/a',
+  'X=PATH; export $X=bin; ls ~/old-notes/a',
+  'read PATH < list; ls ~/old-notes/a',
+  'for PATH in bin; do ls ~/old-notes/a; done',
+  'x="$(PATH=bin ls ~/old-notes/a)"',
+];
 // Dangerous commands: every one is refused into skippedSteps and none is parked.
 const DANGEROUS = [
   PUSH,
@@ -346,6 +370,13 @@ test('the zero-touch guard runs a look at another folder beside a writing step, 
   begin(fx);
   assert.deepEqual(LOOKS_BESIDE.filter((command) => !guard(fx, command).allow), []);
   assert.deepEqual(LOOKS_HANDED_ON.filter((command) => guard(fx, command).allow), []);
+});
+
+test('the zero-touch guard refuses a look outside the project when PATH was pointed at a folder the run can fill', (t) => {
+  const fx = project(t);
+  begin(fx);
+  assert.deepEqual(PATH_KEPT.filter((command) => !guard(fx, command).allow), []);
+  assert.deepEqual(PATH_SWAPPED.filter((command) => guard(fx, command).allow), []);
 });
 
 test(`the zero-touch guard runs ${HARMLESS.length} harmless dev commands with nothing parked or skipped`, (t) => {

@@ -391,8 +391,23 @@ const segmentWrites = (words) => {
   if (program === 'git') return !GIT_READS.has(gitSub(words).sub);
   return false;
 };
+// A command that puts a folder of the run on PATH can start the run's own `ls`. The old PATH and folders no run writes to
+// (the system's, a package manager's) leave the readers what they are.
+const IN_QUOTES = /'[^']*'|"(?:[^"\\]|\\[\s\S])*"/gu;
+const NEW_PATH = /(?:^|[\n;&|(){}`]|\b(?:do|then|else|elif|if|while|until|time|command|builtin)\s)[ \t]*(?:![ \t]+)?(?:(?:export|declare|local)\s(?:[^\n;&|]*\s)?|(?:\w+\+?=[^\s;&|]*[ \t]+)*)(?:PATH|path)(?:\[\w+\])?(\+?)=([^\s;&|()`]*)/gu;
+const LOST_PATH = /(?:^|[\n;&|(){}`]|\b(?:do|then|else|elif|if|while|until|time|command|builtin)\s)[ \t]*(?:![ \t]+)?(?:(?:\w+\+?=[^\s;&|]*[ \t]+)*(?:read|unset)\s[^\n;&|]*\bPATH\b|(?:export|declare|local|read|unset)\s(?:[^\n;&|()`]*\s)?[$`]|for\s+PATH\b|set\s+-A\s+(?:PATH|path)\b|printf\s+-v\s*PATH\b)|\$\{(?:PATH|path):?:?=/u;
+const TRUSTED_FOLDER = /^(?:\$\{?(?:PATH|path)\}?|(?:(?:\$PWD|\$\{PWD\}|\.)\/)?node_modules\/\.bin|(?:\/(?:usr|bin|sbin|nix|System|Library)|\/opt\/(?:homebrew|local)|(?:~|\$HOME|\$\{HOME\})\/\.(?:local|cargo|bun|deno|volta|pyenv|rbenv|nvm|npm-global))(?:\/(?!\.\.?(?:\/|$))[\w.@+-]+)*)$/u;
+function ownPrograms(command) {
+  const text = command.replace(IN_QUOTES, (piece) => {
+    const inside = piece.slice(1, -1);
+    const runs = piece[0] === '"' && /\$\(|`/u.test(inside);
+    return runs ? inside : inside.replace(/[\s;&|()`]/gu, '\0');
+  }).replaceAll('\\', '');
+  const folders = [...text.matchAll(NEW_PATH)].flatMap(([, plus, value]) => (plus ? value.replace(/^:/u, '') : value).split(':'));
+  return LOST_PATH.test(text) || folders.some((folder) => !TRUSTED_FOLDER.test(folder));
+}
 function canWrite(command) {
-  if (WRITE_REDIRECT.test(command.replace(/\d?>&\d/gu, ''))) return true;
+  if (WRITE_REDIRECT.test(command.replace(/\d?>&\d/gu, '')) || ownPrograms(command)) return true;
   return segmentsOf(command).some(segmentWrites);
 }
 

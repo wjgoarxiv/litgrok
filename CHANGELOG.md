@@ -12,6 +12,7 @@
 - When the computer's clock is set back during a start-work run, the guard no longer takes a script the run has just written for an old one: from then on it reads every script the run starts, unless its text is the one from the start. Before, a `git push` inside such a script could pass.
 - The restore point a run takes at its start stays when older ones carry a later time, from a clock that ran ahead and was put right. Before, with five such older ones, the new one was deleted at once and the run still said it had one.
 - A run without questions no longer refuses a command only because one of its steps lists or reads something outside the project (`npm test; ls ..`). It still refuses when another step could use the names from that list, and secret files stay closed. A delete that gets its names from a here-document (`xargs rm <<E`) is now checked like any other.
+- A run without questions refuses to read outside the project after a command points `PATH` at a folder the run can fill (`PATH=$PWD/bin:$PATH ls ~/notes`), since `ls` may then be the run's own program. Folders of the system, of tool installers and `node_modules/.bin` stay fine.
 
 ## 1.1.16 — 2026-12-25
 
