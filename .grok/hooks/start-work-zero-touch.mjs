@@ -397,7 +397,35 @@ function canWrite(command) {
 }
 
 // Programs that only show what they name.
-const LOOKS = new Set(['ls', 'cat', 'head', 'tail', 'wc', 'stat', 'du', 'df', 'file']);
+const LOOKS = /^(?:\/(?:usr\/)?bin\/)?(?:ls|cat|head|tail|wc|stat|du|df|file|grep)(?=\s|$)/u;
+const WORD_OR_OPERATOR = /'[^']*'|"(?:[^"\\`$]|\\[\s\S]|\$\{\w+\}|\$(?![({]))*"|\d?>&\d|&>|&&|\|\||\|&|\$\{\w+\}|\$(?![({'"])|<(?![<(])|(?<=[^\s;&|])#|[^'"\\`(){}#$<]/gyu;
+const STEP_LEAD = /^\s*(?:(?:command|builtin)\s+(?:-\w+\s+)*|\w+\+?=\S*\s+)*/u;
+const REDEFINES = /^(?:\S*[\0$]|\w*aliases\[|functions\[|(?:alias|hash|enable|autoload|eval|source|exec|trap|function|coproc|declare|typeset|local|for|while|until|if|case|select|repeat|do|then|else|elif|fi|done|esac|time|!|\.)(?=\s|$))/u;
+const SILENCED = /[\d&]?>>?\s*\/dev\/null(?![^\s|])/gu;
+// Beside a step that writes, a plain look at another folder (`sysctl -n hw.ncpu; ls ~/Documents`) writes nothing, so it is
+// left out here. That holds only while nothing can hand the name on: no pipe but into another look, no substitution, group,
+// loop, here-doc, file redirect or `$_`, and no step that makes `ls` something else.
+function stepsBesideLooks(command) {
+  const read = command.match(WORD_OR_OPERATOR) ?? [];
+  if (read.join('') !== command || /\$_(?!\w)|\$\{_\}|(?<![$\w{])(?:PATH\b|path\+?=)/u.test(command)) return command;
+  const steps = [];
+  let step = { text: '', bare: '' };
+  for (const piece of read) {
+    if (/^(?:&&|\|\||[;&\n])$/u.test(piece) && !(piece === '\n' && /\|\s*$/u.test(step.bare))) {
+      steps.push(step, piece);
+      step = { text: '', bare: '' };
+      continue;
+    }
+    step.text += piece;
+    if (/^['"]/u.test(piece)) step.bare += '\0'; // an operator in quotes is text
+    else if (piece === '|&') step.bare += '|';
+    else step.bare += /^\d?>&\d$/u.test(piece) ? ' ' : piece;
+  }
+  steps.push(step);
+  const isLook = ({ bare }) => !/[<>]/u.test(bare.replace(SILENCED, '')) && bare.split('|').every((part) => LOOKS.test(part.trim()));
+  if (steps.some(({ bare }) => bare !== undefined && REDEFINES.test(bare.replace(STEP_LEAD, '')))) return command;
+  return steps.map((one) => (typeof one === 'string' ? one : isLook(one) ? ' : ' : one.text)).join('');
+}
 const DEVICES = /^\/dev\/(?:null|stdout|stderr|tty|fd\/\d+)$/u;
 const URL = /[a-z][\w+.-]*:\/\/\S*/giu;
 // A verb that makes, moves or removes what it names: every plain word after one is a path, and a bare `/` is the
@@ -411,11 +439,11 @@ function expandHome(word, home) {
 function pathWords(command, cwd, home) {
   const words = [];
   let here = cwd;
-  for (const [at, segment] of segmentsOf(command.replace(URL, ' ')).entries()) {
+  for (const segment of segmentsOf(command.replace(URL, ' '))) {
     const tokens = segment.flatMap((word) => word.split(/[\s'"=,:<>(){}[\]]+/u)).filter(Boolean);
     if (tokens[0] === 'cd') {
       here = resolve(here, expandHome(tokens[1] ?? '~', home));
-      words.push({ path: here, at, enters: true });
+      words.push({ path: here });
       continue;
     }
     // A segment's program is not a target (a bare name or a system binary); a path that opens a segment cut at a
@@ -433,7 +461,7 @@ function pathWords(command, cwd, home) {
       const top = expanded.split('/')[1];
       if (expanded.startsWith('/') && top !== '' && !/[*?[]/u.test(top) && !existsSync(`/${top}`)) continue;
       const pathy = expanded.startsWith('/') || expanded.startsWith('.') || expanded.includes('/') || /^id_|\.(?:pem|key|p12|pfx|keystore|jks|kdbx|ovpn|gpg|asc)$|^\.env/u.test(expanded);
-      if (pathy || MUTATORS.has(tokens[0])) words.push({ path: resolve(here, expanded), at });
+      if (pathy || MUTATORS.has(tokens[0])) words.push({ path: resolve(here, expanded) });
     }
   }
   return words;
@@ -476,16 +504,13 @@ export function deniedUnread(command, cwd, ctx, env = process.env) {
   const home = env.HOME || homedir();
   const { text: mainText, bodies } = splitHeredocs(command);
   const entries = pathWords(mainText, cwd, home);
-  // Paths an interpreter here-doc names are its own: the writing segment is the interpreter that feeds on the body.
-  const codeEntries = bodies.filter(({ feeder }) => feeder === 'code').flatMap(({ body }) => pathWords(body, cwd, home));
+  // Paths an interpreter here-doc names are its own: the writing segment is the interpreter that feeds on the body. To
+  // `xargs` the body is a list of operands (`xargs rm <<E`).
+  const codeEntries = bodies.filter(({ feeder }) => feeder === 'code' || /\bxargs\b/u.test(mainText)).flatMap(({ body }) => pathWords(body, cwd, home));
   const all = [...entries, ...codeEntries];
   if (all.some(({ path }) => protectedReason(path, ctx))) return RULE.secret;
   if (!canWrite(command)) return null;
-  // Beside a step that writes, a plain look at another folder (`sysctl -n hw.ncpu; ls ~/Documents`) writes nothing. That
-  // holds only while nothing can hand the name on: no pipe, name, substitution, loop or redirect anywhere.
-  const segments = segmentsOf(mainText.replace(URL, ' '));
-  const apart = !bodies.length && !/[|$`<>(){}]|\b(?:for|while|until)\b/u.test(mainText.replaceAll('||', ';'));
-  const own = [...entries.filter(({ at, enters }) => enters || !apart || !LOOKS.has(segments[at]?.[0])), ...codeEntries];
+  const own = bodies.length ? all : pathWords(stepsBesideLooks(command), cwd, home);
   if (own.some(({ path }) => protectedWrite(path, ctx))) return RULE.protected;
   const writable = writableTest(ctx, env);
   return own.some(({ path }) => !writable(path)) ? RULE.outside : null;

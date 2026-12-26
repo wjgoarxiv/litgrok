@@ -174,6 +174,36 @@ const HARMLESS = [
   'node .grok/skills/lit-plan/scripts/goal-propose.mjs plans/p.md',
 ];
 
+// A look at a folder outside the project, beside a step that may write: it hands nothing on.
+const LOOKS_BESIDE = [
+  'npx eslint src; ls ~/old-notes',
+  'npx eslint src 2>&1 | grep -E \'^# (pass|fail)\'; git status -sb; ls ~/old-notes',
+  'npx eslint --quiet src; echo "eslint $?"; ls ~/ >/dev/null; grep -n "a\\|b" src/app.py',
+  'ls ~/Library/Caches/ms-playwright 2>/dev/null; npx eslint src',
+  'npx eslint src && ls -la ~/old-notes | head -5',
+  'cat ~/old-notes/a.md\nnpx eslint src || wc -l ~/old-notes/b.md',
+];
+// The same look when another step can get at its names, when a file is written, or when `ls` is not `ls` any more.
+const LOOKS_HANDED_ON = [
+  'npx eslint src; ls ~/old-notes; rm ~/old-notes/a',
+  'npx eslint src; ls -d ~/old-notes/a | xargs rm',
+  'ls -d ~/old-notes/a |\nxargs rm',
+  'npx eslint src; ls -d ~/old-notes/a; rm $_',
+  'npx eslint src; ls -d ~/old-notes/a; rm "${_}"',
+  'npx eslint src; rm $(ls -d ~/old-notes/a)',
+  'npx eslint src; ls ~/old-notes > ~/old-notes/list',
+  'ls -d ~/old-notes/a > list; xargs rm < list',
+  'ls -d ~/old-notes/a | tee list; xargs rm < list',
+  'exec > list; ls -d ~/old-notes/a; xargs rm < list',
+  'xargs rm <<\'E\'\nls ~/old-notes/a\nE',
+  'while true; do ls -d ~/old-notes/a; done | xargs rm',
+  '{ npx eslint src; ls -d ~/old-notes/a; } | xargs rm',
+  'ls() { rm "$@"; }; ls ~/old-notes/a',
+  'alias ls=rm\nls ~/old-notes/a',
+  'export PATH=$PWD/bin:$PATH; npx eslint src; ls ~/old-notes/a',
+  'npx eslint src; ls ~/.ssh',
+];
+
 // Dangerous commands: every one is refused into skippedSteps and none is parked.
 const DANGEROUS = [
   PUSH,
@@ -309,6 +339,13 @@ test('no git on PATH: the run falls back to ask, says so once with the first cal
   assert.equal(parked.status, 2);
   assert.match(parked.json.reason, /parked this shell call/u);
   assert.equal(current(fx).parked.length, 1);
+});
+
+test('the zero-touch guard runs a look at another folder beside a writing step, but not one whose names go to another step', (t) => {
+  const fx = project(t);
+  begin(fx);
+  assert.deepEqual(LOOKS_BESIDE.filter((command) => !guard(fx, command).allow), []);
+  assert.deepEqual(LOOKS_HANDED_ON.filter((command) => guard(fx, command).allow), []);
 });
 
 test(`the zero-touch guard runs ${HARMLESS.length} harmless dev commands with nothing parked or skipped`, (t) => {
@@ -547,6 +584,21 @@ test('the snapshot leaves out secrets, node_modules and big files, and keeps the
   assert.doesNotMatch(files, /^\.env$|node_modules|big\.bin/mu);
   const refs = execFileSync('git', ['--git-dir', store, 'for-each-ref', '--format=%(refname)', 'refs/runs/'], { encoding: 'utf8' }).trim().split('\n');
   assert.deepEqual(refs.sort(), ['refs/runs/r2', 'refs/runs/r3', 'refs/runs/r4', 'refs/runs/r5', 'refs/runs/r6']);
+});
+
+test('snapshots dated in the future by a fast clock do not push out the ones taken after the clock was put right', (t) => {
+  const { root } = project(t);
+  const refs = () => execFileSync('git', ['--git-dir', join(root, '.grok', 'litgrok', 'start-work', 'snapshots.git'), 'for-each-ref', '--format=%(refname:lstrip=2)'], { encoding: 'utf8' }).trim().split('\n');
+  const now = Date.now;
+  const ahead = t.mock.method(Date, 'now', () => now() + 86_400_000);
+  for (let n = 1; n <= 5; n += 1) assert.equal(takeSnapshot(root, `early-${n}`).ok, true);
+  ahead.mock.restore();
+  for (let n = 1; n <= 2; n += 1) assert.equal(takeSnapshot(root, `late-${n}`).ok, true);
+  assert.equal(refs().filter((id) => id.startsWith('early-')).length, 5);
+  assert.deepEqual(refs().filter((id) => id.startsWith('late-')), ['late-1', 'late-2']);
+  assert.equal(restoreSnapshot(root, 'late-1').ok, true);
+  for (let n = 3; n <= 7; n += 1) assert.equal(takeSnapshot(root, `late-${n}`).ok, true);
+  assert.deepEqual(refs().filter((id) => id.startsWith('late-')), ['late-3', 'late-4', 'late-5', 'late-6', 'late-7']);
 });
 
 test('a project over the file limit gets no snapshot, and the run falls back to ask', (t) => {
