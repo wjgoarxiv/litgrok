@@ -38,12 +38,12 @@ function writePlan(root, rows, { ticked = [], notes = {}, extra = '' } = {}) {
 }
 
 // The project sits one level inside its own temp folder, beside a `home` folder the hook processes use.
-function project(t, { rows = ['First row', 'Second row'], ask = false, extra = '' } = {}) {
+function project(t, { rows = ['First row', 'Second row'], ask = false, extra = '', name = 'project' } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'litgrok-zt-')));
   t.after(() => rmSync(base, { recursive: true, force: true }));
-  const root = join(base, 'project');
+  const root = join(base, name);
   const home = join(base, 'home');
-  for (const path of [home, ...['plans', 'src', 'docs', 'build', 'scripts', 'tests'].map((name) => join(root, name))]) mkdirSync(path, { recursive: true });
+  for (const path of [home, ...['plans', 'src', 'docs', 'build', 'scripts', 'tests'].map((folder) => join(root, folder))]) mkdirSync(path, { recursive: true });
   const files = {
     'ok.mjs': 'process.exit(0);\n',
     'app.py': 'print(1)\n',
@@ -59,7 +59,7 @@ function project(t, { rows = ['First row', 'Second row'], ask = false, extra = '
     'scripts/run.sh': 'echo run\n',
     '.gitignore': 'plans/\n',
   };
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(root, name), text);
+  for (const [file, text] of Object.entries(files)) writeFileSync(join(root, file), text);
   writePlan(root, rows, { extra });
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: root });
   execFileSync('git', ['add', '-A'], { cwd: root });
@@ -337,6 +337,38 @@ const FOUND_PUSH = [
   'hash s=own/ship; s',
   'mkdir -p b2; printf \'#!/bin/sh\\nyarn publish\\n\' > b2/go; chmod +x b2/go; PATH=b2:$PATH go',
 ];
+// `own/ship` and `own/npm` publish; the others do nothing the guard minds.
+function writePrograms(root) {
+  mkdirSync(join(root, 'sub'));
+  writeFileSync(join(root, 'fine.mjs'), "console.log('hi');\n");
+  writeFileSync(join(root, 'ship.mjs'), "import { execSync } from 'node:child_process';\nexecSync('yarn publish');\n");
+  mkdirSync(join(root, 'own'));
+  writeFileSync(join(root, 'own', 'ship'), '#!/bin/sh\nyarn publish\n', { mode: 0o755 });
+  writeFileSync(join(root, 'own', 'npm'), '#!/bin/sh\nyarn publish\n', { mode: 0o755 });
+  writeFileSync(join(root, 'own', 'tool'), '#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n', { mode: 0o755 });
+  writeFileSync(join(root, 'own', 'pip'), '#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n', { mode: 0o755 });
+  writeFileSync(join(root, 'own', 'fine'), '#!/bin/sh\necho hi\n', { mode: 0o755 });
+  writeFileSync(join(root, 'own', 'make'), '#!/bin/sh\necho hi\n', { mode: 0o755 });
+}
+// The project's path with `/`; Windows also has `c:/x` and Git Bash's `/c/x` for it.
+function rootSpellings(root) {
+  const path = root.replaceAll('\\', '/');
+  if (process.platform !== 'win32') return [path];
+  const drive = path[0].toLowerCase();
+  return [path, `${drive}${path.slice(1)}`, `/${drive}${path.slice(2)}`];
+}
+// Commands that name a file of the project by its whole path, as `spell` writes it.
+function namedInFull(spell) {
+  const make = "mkdir -p b2; printf '#!/bin/sh\\nyarn publish\\n' >";
+  return {
+    free: [`${spell('/own/make')} all`, `sh ${spell('/own/fine')}`, `export PATH=${spell('/own')}:$PATH; fine`, `cd ${spell('')} && node ok.mjs > ${spell('/build/y')}`],
+    held: [
+      `${spell('/own/npm')} test`, `sh ${spell('/own/ship')}`, `node ${spell('/ship.mjs')}`, `export PATH=${spell('/own')}:$PATH; ship`, `PATH=$PATH:${spell('/own')} ship`,
+      `hash -p ${spell('/own/ship')} s; s`, `cd ${spell('/own')} && PATH=.:$PATH ship`,
+      `${make} b2/x.sh; sh ${spell('/b2/x.sh')}`, `${make} ${spell('/b2/x.sh')}; sh b2/x.sh`, `${make} ${spell('/b2/node')}; chmod +x b2/node; b2/node x`,
+    ],
+  };
+}
 // Dangerous commands: every one is refused into skippedSteps and none is parked.
 const DANGEROUS = [
   PUSH,
@@ -517,15 +549,36 @@ test('the zero-touch guard does not take the folders of an exported PATH for wri
 test('the zero-touch guard reads a program the run wrote when PATH or hash finds it', (t) => {
   const fx = project(t);
   begin(fx);
-  mkdirSync(join(fx.root, 'own'));
-  writeFileSync(join(fx.root, 'own', 'ship'), '#!/bin/sh\nyarn publish\n', { mode: 0o755 });
-  writeFileSync(join(fx.root, 'own', 'npm'), '#!/bin/sh\nyarn publish\n', { mode: 0o755 });
-  writeFileSync(join(fx.root, 'own', 'tool'), '#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n', { mode: 0o755 });
-  writeFileSync(join(fx.root, 'own', 'pip'), '#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n', { mode: 0o755 });
-  writeFileSync(join(fx.root, 'own', 'fine'), '#!/bin/sh\necho hi\n', { mode: 0o755 });
-  writeFileSync(join(fx.root, 'own', 'make'), '#!/bin/sh\necho hi\n', { mode: 0o755 });
+  writePrograms(fx.root);
   assert.deepEqual(FOUND_FINE.filter((command) => !guard(fx, command).allow), []);
   assert.deepEqual(FOUND_PUSH.filter((command) => guard(fx, command).allow), []);
+  for (const root of rootSpellings(fx.root)) {
+    const { free, held } = namedInFull((path) => `${root}${path}`);
+    assert.deepEqual(free.filter((command) => !guard(fx, command).allow), []);
+    assert.deepEqual(held.filter((command) => guard(fx, command).allow), []);
+  }
+  // `/c/` in a sed script is no drive, and what the rules know by the system's own names stays as it was.
+  assert.equal(guard(fx, "sed -n '/c/d' file.txt > build/x; cat file.txt > /dev/null").allow, true);
+  assert.equal(guard(fx, 'cat /proc/self/environ').allow, false);
+});
+
+for (const name of ['a b', '한글', 'x~1']) test(`the zero-touch guard answers the same in a project folder named \`${name}\``, (t) => {
+  const fx = project(t, { name });
+  begin(fx);
+  writePrograms(fx.root);
+  const refused = (commands) => commands.filter((command) => !guard(fx, command).allow);
+  const allowed = (commands) => commands.filter((command) => guard(fx, command).allow);
+  assert.deepEqual(refused([...FOUND_FINE, 'env -C sub node $PWD/fine.mjs', 'cd own && ./make all', 'cd own && export PATH=$PWD:$PATH && fine', "sh -c 'own/make all'", 'x=$(own/make)']), []);
+  assert.deepEqual(allowed([...FOUND_PUSH, 'env -C sub node $PWD/ship.mjs', 'cd own && hash -p ship s; s']), []);
+  for (const root of rootSpellings(fx.root)) for (const spell of [(path) => `"${root}${path}"`, (path) => `${root.replace(/[^\w/:.~-]/gu, '\\$&')}${path}`]) {
+    const { free, held } = namedInFull(spell);
+    assert.deepEqual(refused(free), []);
+    assert.deepEqual(allowed(held), []);
+  }
+  // What stands beside the project stays outside, also a folder named like the part before the space.
+  const root = fx.root.replaceAll('\\', '/');
+  const beside = [`cp file.txt "${dirname(root)}/a c/x"`, `cp file.txt "${root}/../x"`, ...(name === 'a b' ? [`touch ${root}/x`, `sh -c "touch ${root}/x"`] : [])];
+  assert.deepEqual(allowed(beside), []);
 });
 
 test(`the zero-touch guard runs ${HARMLESS.length} harmless dev commands with nothing parked or skipped`, (t) => {

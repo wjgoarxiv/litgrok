@@ -18,14 +18,14 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 
 import { lex, newScope } from './start-work-lex.mjs';
 import { protectedReason, realish } from './start-work-shell.mjs';
 import { RULE, codeRule, historyVerb, releaseVerb } from './start-work-zero-touch.mjs';
-import { inMadeFolder } from './start-work-plain-forms.mjs';
+import { driveWords, inMadeFolder } from './start-work-plain-forms.mjs';
 import { startedCommands } from './start-work-started-commands.mjs';
 
 const PRODUCT_SKILLS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'skills');
@@ -158,9 +158,12 @@ const flagSecret = (st, rule = RULE.secret) => {
 const flagAction = (st, rule) => {
   st.found.action ??= rule;
 };
-const abs = (st, text) => {
-  if (typeof text !== 'string' || text === '') return null;
+const abs = (st, typed) => {
+  if (typeof typed !== 'string' || typed === '') return null;
+  const text = driveWords(typed);
   if (text === '~' || text.startsWith('~/')) return resolve(st.home, text.slice(2));
+  // Git Bash has these two on Windows as well, and the rules know them by these names.
+  if (process.platform === 'win32' && /^\/(?:proc|dev)\//u.test(text)) return posix.normalize(text);
   if (isAbsolute(text)) return resolve(text);
   return st.cwd === null ? null : resolve(st.cwd, text);
 };

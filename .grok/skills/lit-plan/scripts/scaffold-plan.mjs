@@ -13,6 +13,7 @@
 
 import { constants, existsSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, realpathSync, writeSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { describeScopePath, uncoveredScopePaths } from './scope-roots.mjs';
 
@@ -468,7 +469,7 @@ export function runScaffoldPlanCli(argv = process.argv.slice(2), cwd = process.c
   return scaffold(argv[0], cwd);
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(new URL(import.meta.url).pathname)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     process.exitCode = runScaffoldPlanCli();
   } catch (error) {

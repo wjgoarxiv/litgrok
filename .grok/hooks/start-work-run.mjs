@@ -28,7 +28,7 @@ import { livenessPath, readLivenessRecord } from './session-liveness.mjs';
 import { readLedgerRecords } from './record-passive-event.mjs';
 import { LEAD_END, WORD_END, rowNote } from './workflow-stage.mjs';
 import { leftOutDirsOf, leftOutText, takeSnapshot } from './start-work-snapshot.mjs';
-import { plainForms, hereNamed, withFoundFiles } from './start-work-plain-forms.mjs';
+import { driveWords, plainForms, hereNamed, withFoundFiles } from './start-work-plain-forms.mjs';
 import { newToolCall } from './start-work-started-commands.mjs';
 import { hiddenFindings } from './start-work-hidden.mjs';
 import { MAX_SKIPPED_STEPS, RULE, WITHHELD, judgeEditPath, judgeShell, looksLikeCredential, printsCredential, readAutonomyMode } from './start-work-zero-touch.mjs';
@@ -763,7 +763,7 @@ function guardActiveShellCall({ projectRoot, sessionId, command, cwd: eventCwd, 
     // the command as it was typed.
     newToolCall();
     const zeroTouch = { ...context, projectReal: realish(projectRoot) ?? projectRoot, readsStarts: true };
-    const here = hereNamed(command, cwd);
+    const here = hereNamed(driveWords(command), cwd);
     const found = withFoundFiles(here, cwd, projectRoot);
     const forms = [...plainForms(here), ...(found === null ? [] : plainForms(found))];
     if (forms.some((form) => Buffer.byteLength(form) > MAX_COMMAND_BYTES)) return { allow: false, reason: TOO_LONG };

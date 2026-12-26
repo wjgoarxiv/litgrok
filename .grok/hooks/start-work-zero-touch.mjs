@@ -14,7 +14,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { hiddenFindings, HIDDEN_RULE } from './start-work-hidden.mjs';
-import { commandWords, inMadeFolder, plainForms, readCommand } from './start-work-plain-forms.mjs';
+import { commandWords, inMadeFolder, markSpaces, plainForms, readCommand, unmarked, withSlashes } from './start-work-plain-forms.mjs';
 import { charterCovers, classifyCommand, gitHead, gitInternals, protectedReason, realish } from './start-work-shell.mjs';
 
 export const AUTONOMY_MODES = Object.freeze(['zero-touch', 'ask']);
@@ -461,8 +461,9 @@ function expandHome(word, home) {
 function pathWords(command, cwd, home) {
   const words = [];
   let here = cwd;
-  for (const segment of segmentsOf(command.replace(URL, ' '))) {
-    const tokens = segment.flatMap((word) => word.split(/[\s'"=,:<>(){}[\]]+/u)).filter(Boolean);
+  // `\한` is `한`: a backslash before a letter outside ASCII is no part of a name.
+  for (const segment of segmentsOf(markSpaces(command.replace(URL, ' ').replace(/\\(?=[^\0-\x7f])/gu, ''), cwd))) {
+    const tokens = segment.flatMap((word) => word.split(/[\s'"=,:<>(){}[\]]+/u)).filter(Boolean).map(unmarked);
     if (tokens[0] === 'cd') {
       here = resolve(here, expandHome(tokens[1] ?? '~', home));
       words.push({ path: here });
@@ -535,7 +536,7 @@ function codeNamesApart(command) {
  * a command that can write, a word inside `.git` or the run state, or outside the writable roots, refuses it.
  */
 export function deniedUnread(command, cwd, ctx, env = process.env) {
-  const home = env.HOME || homedir();
+  const home = withSlashes(env.HOME || homedir());
   const read = codeNamesApart(command);
   const { text: mainText, bodies } = splitHeredocs(read);
   const entries = pathWords(sansTrustedPath(mainText), cwd, home);
