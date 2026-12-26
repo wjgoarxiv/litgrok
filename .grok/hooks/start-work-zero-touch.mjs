@@ -406,6 +406,13 @@ function ownPrograms(command) {
   const folders = [...text.matchAll(NEW_PATH)].flatMap(([, plus, value]) => (plus ? value.replace(/^:/u, '') : value).split(':'));
   return LOST_PATH.test(text) || folders.some((folder) => !TRUSTED_FOLDER.test(folder));
 }
+// `export PATH="/opt/homebrew/bin:$PATH"` writes to no folder: such a step names no target when every folder is a program
+// folder (in a hidden home folder only its `bin` or `shims`). A command that names PATH again, or zsh's `$path`, may hand those folders on, so it is read whole.
+const PATH_STEP = /(^|[\n;&|(){}])[ \t]*(?:export[ \t]+)?PATH=((?:"[^"\n]*"|'[^'\n]*'|[^\s;&|()<>"'`])+)(?=[ \t]*(?:$|[\n;&|]))/gu;
+function sansTrustedPath(command) {
+  const rest = command.replace(PATH_STEP, (step, lead, value) => (value.replace(/["']/gu, '').split(':').every((folder) => TRUSTED_FOLDER.test(folder) && (!/^[~$].*\/\./u.test(folder) || /[/.](?:bin|shims)$/u.test(folder))) ? `${lead} : ` : step));
+  return /\bPATH\b|\$(?:\{[^}]*|\S*)path\b/u.test(rest) ? command : rest;
+}
 function canWrite(command) {
   if (WRITE_REDIRECT.test(command.replace(/\d?>&\d/gu, '')) || ownPrograms(command)) return true;
   return segmentsOf(command).some(segmentWrites);
@@ -511,21 +518,34 @@ export function writableTest(ctx, env = process.env) {
 /** Whether a path is inside `.git` or the run state folder. */
 export const protectedWrite = (path, ctx) => gitInternals(resolve(path), { ...ctx, projectReal: ctx.projectReal });
 
+// A script handed to an interpreter (a here-doc, `python3 -c "…"`) may keep a path in a variable: `p='/x/a.md'`. The word
+// readers drop a leading `NAME=value` as the shell's own, so inside such a script the name is set apart from its value.
+const QUOTED_SCRIPT =
+  /((?:^|[\s;&|(])(?:\S*\/)?(?:python[\d.]*|node|nodejs|deno|bun|ruby|perl|php|osascript|lua)(?:\s+[^\s;&|'"]+){0,8}?\s+(?:-[A-Za-z]*[cepr]|--eval|--print|eval)[\s=]*\$?)('[^']*'|"(?:[^"\\]|\\[\s\S])*")/gu;
+const SCRIPT_NAME = /(^|[\n;(|&`'"{])([ \t]*[A-Za-z_]\w*\+?)=(?!=)/gu;
+function codeNamesApart(command) {
+  const apart = (script) => script.replace(SCRIPT_NAME, '$1$2 = ');
+  let text = command.replace(QUOTED_SCRIPT, (_, start, script) => start + apart(script));
+  for (const { feeder, body } of splitHeredocs(text).bodies) if (feeder === 'code' && body.includes('=')) text = text.split(body).join(apart(body));
+  return text;
+}
+
 /**
  * The rules (b) and (c) for a command the word reader does not read: every path-like word is checked for secrets, and in
  * a command that can write, a word inside `.git` or the run state, or outside the writable roots, refuses it.
  */
 export function deniedUnread(command, cwd, ctx, env = process.env) {
   const home = env.HOME || homedir();
-  const { text: mainText, bodies } = splitHeredocs(command);
-  const entries = pathWords(mainText, cwd, home);
+  const read = codeNamesApart(command);
+  const { text: mainText, bodies } = splitHeredocs(read);
+  const entries = pathWords(sansTrustedPath(mainText), cwd, home);
   // Paths an interpreter here-doc names are its own: the writing segment is the interpreter that feeds on the body. To
   // `xargs` the body is a list of operands (`xargs rm <<E`).
   const codeEntries = bodies.filter(({ feeder }) => feeder === 'code' || /\bxargs\b/u.test(mainText)).flatMap(({ body }) => pathWords(body, cwd, home));
   const all = [...entries, ...codeEntries];
   if (all.some(({ path }) => protectedReason(path, ctx))) return RULE.secret;
   if (!canWrite(command)) return null;
-  const own = bodies.length ? all : pathWords(stepsBesideLooks(command), cwd, home);
+  const own = bodies.length ? all : pathWords(stepsBesideLooks(sansTrustedPath(read)), cwd, home);
   if (own.some(({ path }) => protectedWrite(path, ctx))) return RULE.protected;
   const writable = writableTest(ctx, env);
   return own.some(({ path }) => !writable(path)) ? RULE.outside : null;
