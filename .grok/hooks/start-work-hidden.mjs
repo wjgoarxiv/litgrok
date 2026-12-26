@@ -164,7 +164,8 @@ const abs = (st, text) => {
   if (isAbsolute(text)) return resolve(text);
   return st.cwd === null ? null : resolve(st.cwd, text);
 };
-const startedMs = (st) => (Number.isFinite(st.ctx.startedMs) ? st.ctx.startedMs : 0);
+// 0 (every file counts as changed during the run) when the start is not known or the clock was set back since.
+const startedMs = (st) => (Number.isFinite(st.ctx.startedMs) && !st.ctx.clockBack ? st.ctx.startedMs : 0);
 
 // "diskWritten": the file changed during this run. A path the same call wrote earlier is in `st.written`. `stored`
 // (scripts, package and manager files; not repository configs) also lets a file whose bytes git stored before the run
@@ -283,7 +284,8 @@ function packedBefore({ objects }, id, since, device) {
 }
 function storedBeforeRun(path, st) {
   const { projectReal } = st.ctx;
-  if (!projectReal || !Number.isFinite(st.ctx.startedMs)) return false;
+  // After the clock was set back, an object the run stored can look older than the start.
+  if (!projectReal || !Number.isFinite(st.ctx.startedMs) || st.ctx.clockBack) return false;
   let device;
   let bytes;
   let real;
@@ -1666,9 +1668,10 @@ function inlineCodeWrites(texts) {
 /**
  * The hidden-shape findings of one shell call: `{ secret, action }`, each a rule text or null. `ctx` is the guard context
  * of start-work-run.mjs (`cwd`, `projectReal`, `homes`, `extraRoots`, `readRoots`, `charter`, `scopeWrite`) plus
- * `startedMs`, the run start in milliseconds, and `home`. With `ctx.readsStarts` (zero-touch) it also gives `starts`, what
- * the scripts this run wrote start, as shell commands (`{ command, cwd }`) for the guard to judge; `written`, the files the
- * call writes; and `codeWrites`, whether code in it writes files. `ctx.writesOnly` reads code for nothing but that.
+ * `startedMs`, the run start in milliseconds, `clockBack`, whether the clock was set back since, and `home`. With
+ * `ctx.readsStarts` (zero-touch) it also gives `starts`, what the scripts this run wrote start, as shell commands
+ * (`{ command, cwd }`) for the guard to judge; `written`, the files the call writes; and `codeWrites`, whether code in it
+ * writes files. `ctx.writesOnly` reads code for nothing but that.
  */
 export function hiddenFindings(command, ctx, env = process.env) {
   const st = newState({ ...ctx, home: ctx.home ?? env.HOME ?? '/home/x', cwd: ctx.cwd ?? null });

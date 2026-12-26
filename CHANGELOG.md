@@ -9,6 +9,7 @@
 - `lit recap` is gone, with its journey map and session replay: type `lit now` instead of `lit recap`. `lit recap` and a status word with a task after it (`lit adhd fix the login bug`) are ordinary `lit` tasks now.
 - A bare `lit adhd` answers in the language you are answered in; before, it was always Korean. `--en`, `--ko` or the words in your prompt still decide.
 - An update removes the old map's file. If you edited that file yourself, the update stops and names it, as it does for every edited file.
+- When the computer's clock is set back during a start-work run, the guard no longer takes a script the run has just written for an old one: from then on it reads every script the run starts, unless its text is the one from the start. Before, a `git push` inside such a script could pass.
 
 ## 1.1.16 — 2026-12-25
 

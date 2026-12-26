@@ -743,9 +743,11 @@ function deletesLeftOut(target, ctx) {
     const next = relative(base, dirAbs).split(sep)[0];
     return /[[{]/u.test(parts[globAt]) || new RegExp(`^${parts[globAt].replace(/[.+^$()|\\\]{\}-]/gu, '\\$&').replace(/\*/gu, '.*').replace(/\?/gu, '.')}$`, 'iu').test(next);
   };
+  // A clock set back makes a folder the run made look older, and it is then refused; so is every one when the start
+  // cannot be read (NaN).
   const olderThanRun = () => {
     try {
-      return Number.isFinite(ctx.startedMs) && Math.floor(statSync(base).birthtimeMs) <= ctx.startedMs;
+      return !(Math.floor(statSync(base).birthtimeMs) > ctx.startedMs);
     } catch {
       return false;
     }

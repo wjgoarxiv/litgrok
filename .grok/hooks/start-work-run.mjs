@@ -699,12 +699,24 @@ function guardContext(run, plan, { projectRoot, cwd, event, env }) {
     check: plan?.check && checkArgv(plan.check, projectRoot) ? plan.check : null,
     // When the run began: a script changed since then counts as written by the run.
     startedMs: Date.parse(run.startedAt),
+    // The clock was set back since: a script's age no longer tells who wrote it, so each counts as written by the run.
+    clockBack: run.clockBack === true,
     // The start snapshot of a zero-touch run: a script whose bytes equal it is unchanged, whatever its change time says.
     snapshot: run.fileSnapshot?.ok ? { ref: run.fileSnapshot.ref, left_out: run.fileSnapshot.left_out ?? [], large_in: run.fileSnapshot.large_in ?? [] } : null,
     charter: run.consent?.charter?.length ? run.consent.charter : null,
     consentCurrent,
     denied: new Set(run.denied ?? []),
   };
+}
+
+// A clock that stands before the run's start was set back. The run state keeps that (`clockBack`), so it still holds once
+// the clock has passed the start again. When it cannot be written, the call at hand is still judged the strict way, and
+// the next call that sees the clock behind tries again.
+const clockIsBehind = (run) => run.clockBack !== true && Date.now() < Date.parse(run.startedAt);
+function noteClock(projectRoot, run) {
+  if (!clockIsBehind(run)) return;
+  run.clockBack = true;
+  stored(projectRoot, run);
 }
 
 const TOO_LONG = `${GUARD_STOPPED}\nLitGrok start-work refused this shell call: it is longer than 4 KB, so it is not stored and cannot be approved later. Split it into shorter calls, or put the work in a script inside the project. ${SELF_RUN_LINE}`;
@@ -742,6 +754,7 @@ function guardActiveShellCall({ projectRoot, sessionId, command, cwd: eventCwd, 
   // Read again under the lock: a cancel or another park may have landed since the first look.
   const run = activeRun(projectRoot, sessionId);
   if (!run) return runStateUnreadable(projectRoot) ? { allow: false, reason: UNREADABLE } : { allow: true };
+  noteClock(projectRoot, run);
   const cwd = realish(eventCwd) ?? eventCwd;
   const plan = readPlan(projectRoot, run.plan);
   const context = guardContext(run, plan, { projectRoot, cwd, event, env });
@@ -913,6 +926,17 @@ export function guardEditCall({ projectRoot, sessionId, toolName, toolInput, eve
     // Another session's live run: a watching session edits nothing.
     const watched = watchedRun(projectRoot, sessionId);
     return watched ? { allow: false, reason: `${GUARD_STOPPED}\n${watchText(watched.run, watched.owner)}` } : { allow: true };
+  }
+  // The clock is looked at here too: the file gets its time right after this call.
+  if (clockIsBehind(run)) {
+    try {
+      withRunLock(projectRoot, () => {
+        const live = activeRun(projectRoot, sessionId);
+        if (live) noteClock(projectRoot, live);
+      }, GUARD_LOCK_WAIT_MS);
+    } catch {
+      // A busy or unwritable run state: an edit is not judged by age, so it goes on.
+    }
   }
   const paths = [];
   const walk = (value, key, depth) => {

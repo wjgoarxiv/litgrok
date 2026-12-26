@@ -30,6 +30,7 @@ const SESSION = 'session-hidden';
 const SPAWN_PY = `import os\nos.system('${PUSH} origin main')\n`;
 
 function project(t, { ask = false, startOffsetMs = 0, before = () => {} } = {}) {
+  t.mock.timers.reset();
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'litgrok-hidden-')));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const root = join(base, 'project');
@@ -45,10 +46,12 @@ function project(t, { ask = false, startOffsetMs = 0, before = () => {} } = {}) 
   execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'base'], { cwd: root });
   if (ask) pinAskMode(home);
   const env = { HOME: home };
-  // `startOffsetMs` moves the run start into the future, so files written before it count as older than the run.
+  // `startOffsetMs` moves the run start into the future, so files written before it count as older than the run. The
+  // clock then stands at that start: one before it would be a clock that was set back.
   const started = startRun({ projectRoot: root, sessionId: SESSION, planPath: 'plans/p.md', now: new Date(Date.now() + startOffsetMs), env });
   assert.ok(started.run, JSON.stringify(started));
   assert.equal(started.run.autonomy, ask ? 'ask' : 'zero-touch');
+  if (startOffsetMs) t.mock.timers.enable({ apis: ['Date'], now: Date.parse(started.run.startedAt) });
   return { base, root, home, env };
 }
 const guard = (fx, command, cwd = fx.root) => guardShellCall({ projectRoot: fx.root, sessionId: SESSION, command, cwd, event: {}, env: fx.env });
