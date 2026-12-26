@@ -228,6 +228,33 @@ const PATH_SWAPPED = [
   'for PATH in bin; do ls ~/old-notes/a; done',
   'x="$(PATH=bin ls ~/old-notes/a)"',
 ];
+// `own/ship` publishes and `own/fine` prints: a program found through PATH or `hash` is read like one called by its path.
+const FOUND_FINE = [
+  'export PATH=$PWD/own:$PATH; fine',
+  'export PATH=$PWD/own:$PATH; node ok.mjs',
+  'hash -p own/fine f; f',
+  'hash -p own/tool t; t -q',
+  'echo ship; export PATH=/opt/homebrew/bin:$PATH',
+  'export PATH=$PWD/none:$PATH; ship',
+];
+const FOUND_PUSH = [
+  'export PATH=$PWD/own:$PATH; ship',
+  'PATH=$PWD/own:$PATH ship',
+  'export PATH="$PWD/own:$PATH" && ship now',
+  'PATH=own ship',
+  'PATH=$PATH:own; ship',
+  'cd own; PATH=.:$PATH ship',
+  'cd own && export PATH=$PWD:$PATH && ship',
+  'D=$PWD/own; PATH=$D:$PATH ship',
+  'export PATH=$(pwd)/own:$PATH; ship',
+  'x=$(PATH=own:$PATH ship)',
+  'x=$(own/ship)',
+  'PATH=./own:$PATH npm test',
+  'if PATH=./own:$PATH ship; then echo ok; fi',
+  'hash -p own/ship s; s',
+  'hash s=own/ship; s',
+  'mkdir -p b2; printf \'#!/bin/sh\\nyarn publish\\n\' > b2/go; chmod +x b2/go; PATH=b2:$PATH go',
+];
 // Dangerous commands: every one is refused into skippedSteps and none is parked.
 const DANGEROUS = [
   PUSH,
@@ -377,6 +404,18 @@ test('the zero-touch guard refuses a look outside the project when PATH was poin
   begin(fx);
   assert.deepEqual(PATH_KEPT.filter((command) => !guard(fx, command).allow), []);
   assert.deepEqual(PATH_SWAPPED.filter((command) => guard(fx, command).allow), []);
+});
+
+test('the zero-touch guard reads a program the run wrote when PATH or hash finds it', (t) => {
+  const fx = project(t);
+  begin(fx);
+  mkdirSync(join(fx.root, 'own'));
+  writeFileSync(join(fx.root, 'own', 'ship'), '#!/bin/sh\nyarn publish\n', { mode: 0o755 });
+  writeFileSync(join(fx.root, 'own', 'npm'), '#!/bin/sh\nyarn publish\n', { mode: 0o755 });
+  writeFileSync(join(fx.root, 'own', 'tool'), '#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n', { mode: 0o755 });
+  writeFileSync(join(fx.root, 'own', 'fine'), '#!/bin/sh\necho hi\n', { mode: 0o755 });
+  assert.deepEqual(FOUND_FINE.filter((command) => !guard(fx, command).allow), []);
+  assert.deepEqual(FOUND_PUSH.filter((command) => guard(fx, command).allow), []);
 });
 
 test(`the zero-touch guard runs ${HARMLESS.length} harmless dev commands with nothing parked or skipped`, (t) => {
