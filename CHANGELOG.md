@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## 1.1.18 — 2026-12-27
 
 - On Windows, a start-work run now also reads a script it wrote when `PATH` leads to it, when it has the name of a known program (`own/npm test`), and when its path is written the way Git Bash does (`/c/work/ship`). A push or publish inside such a script used to run there. `cat /proc/self/environ` is refused there too.
 - The script that makes the plan file for `lit plan` runs on Windows. It stopped at once with `ENOENT … 'C:\C:'`.
