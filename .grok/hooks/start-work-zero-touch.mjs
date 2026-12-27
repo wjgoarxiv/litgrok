@@ -556,7 +556,8 @@ export function deniedUnread(command, cwd, ctx, env = process.env) {
 // shell: `cd docs | cat; cd ..; rm -rf x` deletes beside the project. The walk follows the `&&` and `||` chains, groups,
 // branches and loops of the command read by `readCommand`, and keeps every folder a step may run in; null among them is a
 // folder nothing tells. It gives the recursive deletes (`rm -r`, `find -delete`, `find -exec rm`) and the relative names
-// that `rm`, `cp`, `touch`, a redirect and the like write once the command has moved; null when it cannot be read.
+// that `rm`, `cp`, `touch`, a redirect and the like write once the command has moved, and each plain step (`steps`) with the
+// folders it may run in; null when it cannot be read.
 const MAX_FOLDERS = 8;
 const MAX_WALK = 2000;
 const NOTHING = new Set();
@@ -575,11 +576,12 @@ function deletesOf(used) {
   const paths = first < 0 ? args : args.slice(0, first);
   return paths.length ? paths : ['.'];
 }
-function walkFolders(command, cwd, home) {
+export function walkFolders(command, cwd, home) {
   const segments = readCommand(command)?.segments;
   if (!segments || segments.some(({ depth }) => depth < 0)) return null;
   const deletes = [];
   const writes = [];
+  const places = [];
   const made = new Set();
   // Every folder a `cd` started from: `cd -` and `popd` go back to one of them.
   const left = new Set();
@@ -633,6 +635,7 @@ function walkFolders(command, cwd, home) {
   const simple = (run) => {
     steps += 1;
     if (steps > MAX_WALK) throw new NoWalk();
+    const from = off;
     const words = commandWords({ words: segments[at].words.slice(off) }).map(({ text }) => text);
     const names = [];
     const files = [];
@@ -645,9 +648,14 @@ function walkFolders(command, cwd, home) {
       }
     }
     const used = running(names);
+    const { words: typed } = segments[at];
     leave();
-    if (used[0] === 'cd' || used[0] === 'pushd') return enter(run, used.slice(1));
+    if (used[0] === 'cd' || used[0] === 'pushd') {
+      places.push({ moves: expandHome(used[1] ?? '~', home) });
+      return enter(run, used.slice(1));
+    }
     if (used[0] === 'popd') return [left.size ? union(left) : new Set([null]), run];
+    if (typed[from]) places.push({ text: command.slice(typed[from].start, typed.at(-1).end), folders: [...run] });
     for (const word of deletesOf(used)) deletes.push(...place(run, word));
     const operands = used.slice(1).filter((word) => !word.startsWith('-'));
     if (used[0] === 'mkdir') for (const path of run.size === 1 ? operands.flatMap((word) => place(run, word)) : []) made.add(path);
@@ -655,7 +663,7 @@ function walkFolders(command, cwd, home) {
     if (MUTATORS.has(used[0]) || inPlace) files.push(...operands);
     // Where nothing has moved, the path rules judge the names already.
     if (run.size !== 1 || !run.has(cwd)) for (const word of files) if (!isAbsoluteWord(word)) writes.push(...(run.has(null) ? [null] : place(run, word).filter((path) => path !== null)));
-    if (used.length && !['mkdir', 'touch', 'cp', 'tee'].includes(used[0]) && segmentWrites(used)) changed = true;
+    if (used.length && !['mkdir', 'touch', 'cp', 'tee', 'sed'].includes(used[0]) && segmentWrites(used)) changed = true;
     return [run, run];
   };
   const expect = (...words) => {
@@ -751,7 +759,7 @@ function walkFolders(command, cwd, home) {
   }
   try {
     list(new Set([cwd]), [], 0);
-    return at < segments.length ? null : { deletes, writes };
+    return at < segments.length ? null : { deletes, writes, steps: places };
   } catch (error) {
     if (error instanceof NoWalk) return null;
     throw error;

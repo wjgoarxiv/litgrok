@@ -18,13 +18,13 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 
 import { lex, newScope } from './start-work-lex.mjs';
 import { protectedReason, realish } from './start-work-shell.mjs';
-import { RULE, codeRule, historyVerb, releaseVerb } from './start-work-zero-touch.mjs';
+import { RULE, codeRule, historyVerb, releaseVerb, walkFolders } from './start-work-zero-touch.mjs';
 import { driveWords, inMadeFolder } from './start-work-plain-forms.mjs';
 import { startedCommands } from './start-work-started-commands.mjs';
 
@@ -142,6 +142,8 @@ function newState(ctx, depth = 0) {
     cwd: ctx.cwd ?? null,
     prevCwd: null,
     written: ctx.writtenFiles instanceof Map ? new Map(ctx.writtenFiles) : new Map(ctx.writtenFiles ?? []),
+    // New paths this call gives to files that are there (`ln`, a folder copied or moved), each with the old path.
+    renamed: ctx.renamedFiles ?? [],
     mutated: false,
     // An earlier step of this call may have changed which files are there.
     changed: false,
@@ -443,8 +445,17 @@ function insideRoots(path, st) {
 // ---- running files -------------------------------------------------------------------------------------
 
 /** Judges a file the call would run (a script, a sourced file, a makefile). `kind` is shell, code, awk or make. */
+const isFolder = (path) => Boolean(statSync(path, { throwIfNoEntry: false })?.isDirectory());
+/** Where the file at `path` comes from when this call made that path: the newest rename first, each at most once. */
+function cameFrom(path, st) {
+  let from = path;
+  for (const [to, source] of path === null ? [] : [...st.renamed].reverse()) {
+    if (from === to || from.startsWith(`${to}${sep}`)) from = join(source, from.slice(to.length));
+  }
+  return from;
+}
 function runFile(word, st, kind, { entry = true, lang = '' } = {}) {
-  const path = abs(st, word.text);
+  const path = cameFrom(abs(st, word.text), st);
   if (word.exp || word.glob || path === null || /\{\}/u.test(word.text)) return flagAction(st, HIDDEN_RULE.unreadable);
   const state = fileState(path, st);
   if (state.how === 'bad' || state.how === 'special') return flagAction(st, HIDDEN_RULE.unreadable);
@@ -512,6 +523,7 @@ function judgeText(text, st, { body = false } = {}) {
   const read = lex(text, scope);
   if (read.bad) flagAction(st, HIDDEN_RULE.unreadable);
   const inner = body ? { ...st, depth: st.depth + 1, found: st.found } : st;
+  const start = { ...st, written: new Map(st.written), renamed: [...st.renamed] };
   if (read.commands.length > 1 && /\b(?:for|while|until)\b/u.test(text)) inner.changed = true;
   for (const command of read.commands) {
     st.steps += 1;
@@ -524,7 +536,37 @@ function judgeText(text, st, { body = false } = {}) {
       st.dirtyAll ||= inner.dirtyAll;
     }
   }
+  judgeElsewhere(text, start, st);
   return null;
+}
+// The commands were judged as if every `cd` lasts. One in a subshell, a pipe or a chain that failed does not
+// (`(cd src); own/ship`), so each step is judged again in every other folder it may run in. A step that is also refused
+// where the `cd`s lead only lacks what the steps before it set, and those were judged above.
+function judgeElsewhere(text, start, st) {
+  if (start.cwd === null || !/\b(?:cd|pushd|popd)\b/u.test(text)) return;
+  const judged = (step, cwd) => {
+    const found = { secret: null, action: null, starts: [], startsBad: false };
+    judgeText(step, { ...start, cwd, depth: start.depth + 1, written: new Map(start.written), renamed: [...start.renamed], found });
+    return found;
+  };
+  let taken = start.cwd;
+  for (const { text: step, folders, moves } of walkFolders(text, start.cwd, start.home)?.steps ?? []) {
+    if (moves) {
+      taken = resolve(taken, moves);
+      continue;
+    }
+    // One that only reads runs no file of the folder.
+    const program = basename(/^\S+/u.exec(step)?.[0] ?? '');
+    if (PURE.has(program) && program !== 'git') continue;
+    for (const folder of folders.filter((path) => path !== null && path !== taken)) {
+      const found = judged(step, folder);
+      if (!found.secret && !found.action && !found.starts.length) continue;
+      const lasting = judged(step, taken);
+      if (found.secret && !lasting.secret) flagSecret(st, found.secret);
+      if (found.action && !lasting.action) flagAction(st, found.action);
+      st.found.starts.push(...found.starts);
+    }
+  }
 }
 function judgeBody(text, st) {
   const child = { ...st, depth: st.depth + 1, written: st.written, found: st.found };
@@ -923,7 +965,7 @@ function verb(prog, args, envs, command, st, normal) {
   if (ARGUMENT_CODE.test(name)) return carrierProgram(name, texts, st, command);
   // A program path in the project: judged as the file it runs.
   if (/\//u.test(prog) && !/^\/(?:usr|bin|sbin|opt|System|Library|nix)\b/u.test(prog)) {
-    const path = abs(st, prog);
+    const path = cameFrom(abs(st, prog), st);
     if (path !== null && fileState(path, st).how !== 'old' && fileState(path, st).how !== 'missing') {
       const text = readText(path) ?? '';
       return runFile({ ...args[0], text: prog, raw: prog, exp: false, glob: false }, st, kindOfFile(path, text));
@@ -1105,7 +1147,7 @@ function runnerProgram(runner, name, args, envs, command, st, normal) {
     }
     // An operand: the first one that is a file is the script; words that name no file (a flag value, `run`) are passed.
     if (word.exp || word.glob) return flagAction(st, HIDDEN_RULE.unreadable);
-    const path = abs(st, text);
+    const path = cameFrom(abs(st, text), st);
     const state = path === null ? { how: 'bad' } : fileState(path, st);
     if (state.how === 'bad' || state.how === 'special') {
       if (state.how === 'special' && path !== null && statSafeDir(path)) {
@@ -1625,7 +1667,26 @@ function noteWrites(command, normal, st) {
       else st.written.set(path, { text: command.pipeFrom ? feederText(command.pipeFrom, st) : null });
     }
   }
-  if (['cp', 'install', 'ditto', 'mv'].includes(name)) {
+  if (['cp', 'mv', 'ln'].includes(name)) {
+    const operands = texts.filter((item) => !item.startsWith('-'));
+    const flag = texts.findIndex((item) => /^(?:-[A-Za-z]*t|--target-directory)$/u.test(item));
+    const into = flag >= 0 ? texts[flag + 1] : name === 'ln' && operands.length === 1 ? '.' : operands.at(-1);
+    const target = into === undefined ? null : abs(st, into);
+    if (target === null) st.dirtyAll = true;
+    const symbolic = name === 'ln' && texts.some((item) => /^(?:-[A-Za-z]*s[A-Za-z]*|--symbolic)$/u.test(item));
+    for (const operand of target === null ? [] : operands.filter((item) => item !== into)) {
+      const path = isFolder(target) ? join(target, basename(operand)) : target;
+      // A symbolic link is read from the folder it lies in.
+      const source = abs(symbolic ? { ...st, cwd: dirname(path) } : st, operand);
+      if (source === null) st.written.set(path, { text: null });
+      else if (name === 'ln' || isFolder(source)) st.renamed.push([path, source]);
+      else {
+        const state = fileState(source, st);
+        st.written.set(path, { text: state.how === 'call' ? state.text : readText(source) });
+      }
+    }
+  }
+  if (['install', 'ditto'].includes(name)) {
     const operands = texts.filter((item) => !item.startsWith('-'));
     const dest = operands.at(-1);
     const sources = operands.slice(0, -1);
@@ -1637,13 +1698,6 @@ function noteWrites(command, normal, st) {
         const state = source ? fileState(source, st) : null;
         st.written.set(path, { text: state?.how === 'call' ? state.text : source ? readText(source) : null });
       }
-    }
-  }
-  if (name === 'ln') {
-    const dest = texts.filter((item) => !item.startsWith('-')).at(-1);
-    if (dest) {
-      const path = abs(st, dest);
-      if (path) st.written.set(path, { text: null });
     }
   }
   if (['curl', 'wget'].includes(name)) {
