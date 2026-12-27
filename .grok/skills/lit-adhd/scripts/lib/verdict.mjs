@@ -76,6 +76,7 @@ const WORDS = {
     push: (where, count) => `${where}의 커밋 ${count}개를 push 할까?`,
     stale: (name, days) => `${name} 계획이 ${days}일째 그대로 — 계속할지 닫을지`,
     waitsAt: (where) => `${where} 세션이 답을 기다림`,
+    unanswered: (where, days, question) => `${where}에 ${days}일 전 남은 질문${question ? `: ${question}` : ""}`,
     more: (count) => `(+${count})`,
   },
   en: {
@@ -131,6 +132,7 @@ const WORDS = {
     push: (where, count) => `push ${count} commit(s) in ${where}?`,
     stale: (name, days) => `${name} untouched for ${days} days — keep it or close it?`,
     waitsAt: (where) => `the session in ${where} waits for an answer`,
+    unanswered: (where, days, question) => `left unanswered in ${where} ${days} day(s) ago${question ? `: ${question}` : ""}`,
     more: (count) => `(+${count})`,
   },
 };
@@ -209,6 +211,9 @@ const queueOf = (data, action, words) => {
     items.push(words.waitsAt(placeOf(session.worktree) ?? session.id8));
   }
   for (const tree of data.worktreeState ?? []) if (tree.unpushed > 0) items.push(`${words.ask}: ${words.push(placeOf(tree.worktree) ?? "this worktree", tree.unpushed)}`);
+  for (const session of data.sessions ?? []) {
+    if (!session.self && session.unansweredDays) items.push(words.unanswered(placeOf(session.worktree) ?? session.id8, session.unansweredDays, questionOf(session.result)));
+  }
   for (const plan of [...(data.roadmap?.stalePlans ?? [])].sort((a, b) => b.days - a.days)) items.push(words.stale(planName(plan.plan), plan.days));
   return items;
 };

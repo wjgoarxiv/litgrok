@@ -13,6 +13,7 @@ export const HEAD_BYTES = 64 * 1024;
 export const TAIL_BYTES = 256 * 1024;
 export const TOTAL_BUDGET_BYTES = 8 * 1024 * 1024;
 const ACTIVE_MS = 15 * 60 * 1000;
+const DAY_MS = 86_400_000;
 
 /** A byte budget shared by every read of one collector run. */
 export const makeBudget = (limit = TOTAL_BUDGET_BYTES) => ({ limit, used: 0, exhausted: false });
@@ -145,6 +146,19 @@ const clip = (text, max) => {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
 const WAITING_TEXT = /[?？]\s*$|`?lit approve`?|`?lit deny`?|승인해\s*주|확인해\s*주|괜찮을까요|할까요|어떻게 할까요/iu;
+// Grok Build keeps no record of a parked start-work step the collector could read; its only trace is the answer it asks for.
+const PARKED_TEXT = /lit (?:approve|deny)/iu;
+
+// The question a turn ended on: the last one within its last 400 characters, Markdown emphasis removed.
+const closingQuestion = (text) => {
+  let behind = 0;
+  for (const piece of text.replace(/\*\*|__|`/gu, "").split(/(?<=[.!?？。])\s+|\n+/u).reverse()) {
+    if (/[?？]\s*$/u.test(piece)) return piece.replace(/^[\s>#*-]+/u, "");
+    behind += piece.length;
+    if (behind > 400) break;
+  }
+  return null;
+};
 
 /**
  * One session's record from its store files: what it was asked, what it did, what it said last,
@@ -210,7 +224,13 @@ export const sessionRecord = (dir, { redact = (text) => text, now = Date.now(), 
   const title = summary?.session_summary ?? summary?.info?.title ?? prompts[0] ?? "unknown";
   const changed = [...new Set(files.reverse())].slice(0, 5).map((path) => redact(path));
   const asked = [...new Set([prompts[0], prompts.at(-1)].filter(Boolean))].slice(0, 2).map((text) => clip(redact(text), 160));
-  const waiting = lastEntry?.role === "assistant" && WAITING_TEXT.test(lastEntry.text.slice(-400));
+  const closing = lastEntry?.role === "assistant" ? lastEntry.text.slice(-400) : "";
+  const asking = WAITING_TEXT.test(closing);
+  // A question left for a day keeps its age but no longer holds the session: the user has often settled it
+  // elsewhere since. A parked start-work step waits at any age.
+  const quietDays = last === null || PARKED_TEXT.test(closing) ? 0 : Math.floor((now - last) / DAY_MS);
+  const waiting = asking && quietDays < 1;
+  const said = result ? redact(result) : "";
   const status = last === null ? "unknown" : waiting ? "waiting-on-user" : now - last < ACTIVE_MS ? "active" : "ended";
   return {
     sessionId,
@@ -225,8 +245,9 @@ export const sessionRecord = (dir, { redact = (text) => text, now = Date.now(), 
     asked: asked.length ? asked : ["unknown"],
     done: { tools, files: changed, commits: [] },
     lastAction: lastAction ? { tool: lastAction.tool, ...(lastAction.target ? { target: clip(redact(lastAction.target), 60) } : {}) } : null,
-    result: result ? clip(redact(result), 240) : "unknown",
+    // What an asking session said last is its question, and a long answer holds that at its end.
+    result: said ? clip(asking ? closingQuestion(said) ?? said.slice(-240) : said, 240) : "unknown",
     status,
-    ...(waiting ? { waitingReason: "asked the user" } : {}),
+    ...(waiting ? { waitingReason: "asked the user" } : asking ? { unansweredDays: quietDays } : {}),
   };
 };

@@ -101,6 +101,9 @@ export const buildBoard = (data) => {
     if (tree.unpushed) reminders.push({ kind: "unpushed", count: tree.unpushed, place: placeName(tree.worktree) });
   }
   if (working.length + herdrBusy) reminders.push({ kind: "lanes", count: working.length + herdrBusy });
+  for (const session of sessions) {
+    if (session.unansweredDays) reminders.push({ kind: "unanswered", title: sessionName(session), days: session.unansweredDays, question: questionOf(session.result) });
+  }
   for (const plan of data.roadmap?.stalePlans ?? []) reminders.push({ kind: "stale", title: plan.title, days: plan.days, place: plan.local ? null : placeName(plan.worktree) });
   const handoffItem = handoffNext(data);
   if (handoffItem && !(now.kind === "handoff" && now.item === handoffItem)) reminders.push({ kind: "handoff", item: handoffItem });
@@ -211,6 +214,7 @@ const WORDS = {
       uncommitted: ({ count, place }) => `💾 ${count} uncommitted ${count === 1 ? "change" : "changes"}${place ? ` (${place})` : ""} → commit them, or decide to drop them`,
       unpushed: ({ count, place }) => `📤 ${count} unpushed ${count === 1 ? "commit" : "commits"}${place ? ` (${place})` : ""} → push when you are ready`,
       lanes: ({ count }) => `🏃 ${count} ${count === 1 ? "lane" : "lanes"} still working → don't type \`go\` until ${count === 1 ? "it finishes" : "they finish"}`,
+      unanswered: ({ title, days, question }) => `🕰️ “${title ?? "A session"}” asked ${days} ${days === 1 ? "day" : "days"} ago${question ? `: “${question}”` : ""} → answer it in that session's window if it still matters`,
       stale: ({ title, days, place }) => `🕰️ Plan untouched for ${days} days: ${title}${place ? ` (${place})` : ""} → decide whether to pick it up or drop it`,
       handoff: ({ item }) => `📌 Handoff next: ${item} → start it when you are ready`,
     },
@@ -260,6 +264,7 @@ const WORDS = {
       uncommitted: ({ count, place }) => `💾 커밋 안 된 변경 ${count}개${place ? ` (${place})` : ""} → 커밋할지, 버릴지 정하기`,
       unpushed: ({ count, place }) => `📤 푸시 안 된 커밋 ${count}개${place ? ` (${place})` : ""} → 준비되면 푸시하기`,
       lanes: ({ count }) => `🏃 아직 일하는 레인 ${count}개 → 끝날 때까지 \`go\` 치지 않기`,
+      unanswered: ({ title, days, question }) => `🕰️ “${title ?? "한 세션"}”에 ${days}일 전 남은 질문${question ? `: “${question}”` : ""} → 아직 필요하면 그 세션 창에서 답하기`,
       stale: ({ title, days, place }) => `🕰️ ${days}일째 멈춘 계획: ${title}${place ? ` (${place})` : ""} → 이어 할지, 접을지 정하기`,
       handoff: ({ item }) => `📌 핸드오프 다음 할 일: ${item} → 준비되면 시작하기`,
     },

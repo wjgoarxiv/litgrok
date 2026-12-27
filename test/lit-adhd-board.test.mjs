@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { collectRewind } from "../.grok/skills/lit-adhd/scripts/lib/collect.mjs";
 import { boardBar, renderBoard } from "../.grok/skills/lit-adhd/scripts/lib/board.mjs";
+import { renderVerdict } from "../.grok/skills/lit-adhd/scripts/lib/verdict.mjs";
 import { ruleWithDetails } from "./support/rule-text.mjs";
 
 // The lit-adhd v2 board: one screen that says what to do now and what to type, what is done, what is
@@ -313,5 +314,73 @@ describe("lit-adhd board", () => {
     assert.match(body, /as given|exactly as drawn/u);
     const rule = ruleWithDetails(join(root, ".grok"));
     assert.match(rule, /## Brief over sessions[\s\S]{0,700}board/u, "the rule names the board");
+  });
+});
+
+// A session that ended its turn on a question, seen from a fresh session of the same folder.
+describe("a question nobody answered", () => {
+  const LONG = `Everything is saved. ${"The checks passed and the notes are up to date. ".repeat(12)}\n\n**이제 배포할까요?** 그래야 사람들이 받을 수 있어요.`;
+  const HOUR = 3_600_000;
+  const asked = (content, hoursAgo) => {
+    const { proj, store } = fixture({ sessions: false, plans: false });
+    const dir = join(store, "sessions", encodeURIComponent(proj), WAIT_ID);
+    const at = iso(NOW - hoursAgo * HOUR - 60_000);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "summary.json"), JSON.stringify({ info: { id: WAIT_ID, cwd: proj, created_at: at, updated_at: at }, session_summary: "Release lane" }));
+    writeFileSync(join(dir, "chat_history.jsonl"), [{ type: "user", content: "save it" }, { type: "assistant", content }].map((line) => JSON.stringify(line)).join("\n"));
+    const data = collect(proj, store);
+    return { data, session: data.sessions[0], card: (lang) => renderVerdict(data, { lang }) };
+  };
+
+  it("shows the question that stands at the end of a long answer", () => {
+    const { session, card } = asked(LONG, 1);
+    assert.equal(session.result, "이제 배포할까요?");
+    assert.match(card("ko").text, /지금 할 일: \S+ 에서 질문에 답하기: 이제 배포할까요\? #/u);
+    assert.match(card("en").text, /Do now: in \S+: answer: 이제 배포할까요\? #/u);
+  });
+
+  it("masks a secret in the closing question", () => {
+    const { session } = asked(`${"Done. ".repeat(80)}Use API_TOKEN=abc123def456ghi789 for it?`, 1);
+    assert.match(session.result, /^Use .*for it\?$/u);
+    assert.doesNotMatch(session.result, /abc123def456ghi789/u);
+  });
+
+  it("control: under 24 hours the session waits, is the thing to do now and counts as a lane", () => {
+    const { data, session, card } = asked("Shall I tag it?", 23);
+    assert.equal(session.status, "waiting-on-user");
+    assert.equal(session.unansweredDays, undefined);
+    assert.deepEqual(data.next.wait, { lanes: 1 });
+    assert.equal(card("en").verdict.rule, "answer-waiting-session");
+    assert.equal(data.board.glance.waiting, 1);
+  });
+
+  it("from 24 hours on it is listed with its age, and is no action, no waiting session and no lane", () => {
+    const { data, session, card } = asked(LONG, 48);
+    assert.equal(session.status, "ended");
+    assert.equal(session.waitingReason, undefined);
+    assert.equal(session.unansweredDays, 2);
+    assert.equal(asked(LONG, 24).session.unansweredDays, 1);
+    assert.equal(data.summary.waitingOnUser, 0);
+    assert.equal(data.next.wait, undefined);
+    const { text, verdict } = card("en");
+    assert.notEqual(verdict.rule, "answer-waiting-session");
+    assert.equal(verdict.waiting, 0);
+    assert.match(text, /^Next waiting: .*left unanswered in \S+ 2 day\(s\) ago: 이제 배포할까요\?/mu);
+    assert.match(card("ko").text, /^다음 대기: .*에 2일 전 남은 질문: 이제 배포할까요\?/mu);
+    assert.equal(data.board.glance.waiting, 0);
+    assert.match(section(renderBoard(data, { lang: "en", now: NOW }), "🔔 Don't forget").join("\n"), /^- 🕰️ “Release lane” asked 2 days ago: “이제 배포할까요\?” → /mu);
+    assert.match(section(renderBoard(data, { lang: "ko", now: NOW }), "🔔 잊지 말 것").join("\n"), /^- 🕰️ “Release lane”에 2일 전 남은 질문: “이제 배포할까요\?” → /mu);
+  });
+
+  it("stands before the stale plans in the card's queue", () => {
+    const { data } = asked("Shall I tag it?", 48);
+    const text = renderVerdict({ ...data, worktreeState: [], roadmap: { ...data.roadmap, stalePlans: [{ plan: "plans/old.md", days: 9 }] } }, { lang: "en" }).text;
+    assert.match(text, /^Next waiting: left unanswered in \S+ 2 day\(s\) ago: Shall I tag it\? · old untouched for 9 days/mu);
+  });
+
+  it("a parked start-work step waits at any age", () => {
+    const { session, card } = asked("Answer with one of:\n  `lit approve`   runs the 1 [B] step above\n  `lit deny`   drops every parked step", 72);
+    assert.equal(session.status, "waiting-on-user");
+    assert.equal(card("en").verdict.rule, "answer-waiting-session");
   });
 });

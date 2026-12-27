@@ -15,6 +15,11 @@ with the words below and never invents a seventh.
 Liveness records live at `.grok/litgrok/liveness/<key>.json`, where `<key>` is the first 32 hex digits of
 the SHA-256 of the session id. A question the session asked still wins over any liveness record.
 
+After 24 hours without an answer a question no longer makes its session `waiting-on-user`. The session takes its
+ordinary status and carries `unansweredDays`; the card names the question and its age under `Next waiting`, the board under
+`Don't forget`. It is never the thing to do now and never a lane at work. A session whose last words ask for
+`lit approve` or `lit deny` holds a parked start-work step and waits at any age.
+
 `waitingReason` says why a session waits (`asked the user`); name it in the card's status cell when
 present: `waiting on you (asked the user)` / `나를 기다림 (질문에 답을 기다림)`.
 
