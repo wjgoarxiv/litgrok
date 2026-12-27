@@ -18,7 +18,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { closeSync, constants, copyFileSync, cpSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { FINAL_VERIFIER_ROW, IMPLEMENTATION_ROW, planLinesOutsideFences } from '../skills/lit-plan/scripts/scaffold-plan.mjs';
@@ -1516,7 +1516,9 @@ function runLocalStep(step, deadline) {
       // A read the classifier already approved as a part of this [B] call, run without a shell and with its output kept.
       const remaining = deadline - Date.now();
       if (remaining <= 0) return { timedOut: true };
-      const result = groupRun(verb, args, { cwd, timeout: remaining });
+      // `echo` is a program of its own on POSIX only.
+      const shell = verb === 'echo' && process.platform === 'win32' ? posixShell() : null;
+      const result = shell ? groupRun(shell, ['-c', 'echo "$@"', 'sh', ...args], { cwd, timeout: remaining }) : groupRun(verb, args, { cwd, timeout: remaining });
       if (result.timedOut) return { timedOut: true };
       printed += `${result.stdout}${result.stderr}`;
       if (result.status !== 0) throw new Error(`${verb} ${args[0] ?? ''} exited ${result.status}`.trim());
@@ -1525,11 +1527,29 @@ function runLocalStep(step, deadline) {
   return printed ? { ok: true, output: printed.slice(-OUTPUT_TAIL).trim() } : { ok: true };
 }
 
+/**
+ * The shell an approved step runs in. The guard and the user read the step as a POSIX command, so on Windows it is the
+ * `sh.exe` on PATH or the one Git for Windows ships beside `git.exe`, never cmd.exe; null when there is none.
+ */
+export function posixShell({ platform = process.platform, path = process.env.PATH ?? '', exists = existsSync } = {}) {
+  if (platform !== 'win32') return '/bin/sh';
+  for (const dir of path.split(';').filter((entry) => win32.isAbsolute(entry))) {
+    const places = [win32.join(dir, 'sh.exe')];
+    if (exists(win32.join(dir, 'git.exe'))) places.push(win32.join(dir, '..', 'bin', 'sh.exe'), win32.join(dir, '..', 'usr', 'bin', 'sh.exe'));
+    const found = places.find((place) => exists(place));
+    if (found) return found;
+  }
+  return null;
+}
+const NO_SHELL = 'not started: Windows needs the sh of Git for Windows here';
+
 // An [X] step runs as the user approved it, in its stored folder, killed with its children at the budget.
 function runOutwardStep(step, deadline) {
   const remaining = deadline - Date.now();
   if (remaining <= 0) return { timedOut: true };
-  const result = groupRun('/bin/sh', ['-c', step.command], { cwd: step.cwd, timeout: remaining });
+  const shell = posixShell();
+  if (shell === null) return { ok: false, error: NO_SHELL };
+  const result = groupRun(shell, ['-c', step.command], { cwd: step.cwd, timeout: remaining });
   if (result.timedOut) return { timedOut: true };
   const output = `${result.stdout}${result.stderr}`.slice(-OUTPUT_TAIL).trim();
   return result.status === 0 ? { ok: true, output } : { ok: false, exit: result.status, output };

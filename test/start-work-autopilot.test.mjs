@@ -10,7 +10,7 @@ import { GOAL_SELF_END, compileCondition } from '../.grok/skills/lit-plan/script
 import { proposeGoal } from '../.grok/skills/lit-plan/scripts/goal-propose.mjs';
 import { classifyCommand, isOutward, protectedHomes } from '../.grok/hooks/start-work-shell.mjs';
 import { pinAskMode } from './support/ask-mode.mjs';
-import { CONTEXT_CAP, GUARD_STOPPED, INBOX_ROWS, capContext, checkArgv, checkCap, codeSpan, groupRun, laneState, readPlan, readRun, replayBudget, snapshotDigest, statePath, writeRun } from '../.grok/hooks/start-work-run.mjs';
+import { CONTEXT_CAP, GUARD_STOPPED, INBOX_ROWS, capContext, checkArgv, checkCap, codeSpan, groupRun, laneState, readPlan, readRun, replayBudget, snapshotDigest, statePath, writeRun, posixShell } from '../.grok/hooks/start-work-run.mjs';
 import { planProgress } from '../.grok/hooks/plan-progress.mjs';
 import { planWait } from '../.grok/hooks/lit-status-line.mjs';
 
@@ -2578,4 +2578,16 @@ test('hotfix: a BLOCKED or IMPOSSIBLE marker after a finished sentence marks the
   }
   writePlan(fx.root, ['First row'], { notes: { 1: 'Committed abc. BLOCKED: run `npm login` first' } });
   assert.equal(readPlan(fx.root, 'plans/p.md').rows[0].blocked, 'run `npm login` first', 'the reason keeps its code span');
+});
+
+test("on Windows an approved step runs in the sh of Git, never in cmd.exe or the Linux subsystem's bash", () => {
+  const has = (...files) => (file) => files.includes(file);
+  const path = 'C:\\Windows\\System32;C:\\Program Files\\Git\\cmd';
+  const windows = (exists, more = {}) => posixShell({ platform: 'win32', path, exists, ...more });
+  assert.equal(windows(has('C:\\Program Files\\Git\\cmd\\git.exe', 'C:\\Program Files\\Git\\bin\\sh.exe', 'C:\\Windows\\System32\\bash.exe')), 'C:\\Program Files\\Git\\bin\\sh.exe');
+  assert.equal(windows(has('D:\\msys\\sh.exe'), { path: 'D:\\msys' }), 'D:\\msys\\sh.exe');
+  // With no such shell nothing runs, and a folder named from the project's own place is not searched.
+  assert.equal(windows(has('C:\\Windows\\System32\\bash.exe', 'C:\\Windows\\System32\\cmd.exe')), null);
+  assert.equal(windows(() => true, { path: '.;tools' }), null);
+  assert.equal(posixShell({ platform: 'linux' }), '/bin/sh');
 });
