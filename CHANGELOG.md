@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.19 — 2026-12-27
 
 - On Windows, when a step you approved or the check that ends a run takes too long, everything it started now stops with it, also behind `npm test` or a `bash` script. Before, some of it could go on in the background.
 
