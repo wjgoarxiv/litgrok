@@ -439,6 +439,15 @@ async function noteWorkflow(ledgerFile, environment, expectedEvent, record, entr
   }
 }
 
+// The discipline shown by the status line is display state too: without it the prompt is still recorded and answered.
+function noteHud(record) {
+  try {
+    writeHudRecords(record);
+  } catch (error) {
+    process.stderr.write(`LitGrok status line record: ${error?.code ?? error?.message ?? 'HUD_FAILED'}\n`);
+  }
+}
+
 export function appendSessionRecord(ledgerFile, baseRecord, fields) {
   appendRecord(ledgerFile, { ...baseRecord, ...fields, recordedAt: new Date().toISOString() });
 }
@@ -487,7 +496,7 @@ export async function recordPassiveEvent(expectedEvent) {
     if (expectedEvent === 'PreToolUse') {
       const command = event?.toolInput?.command ?? event?.toolInput?.cmd;
       if (typeof command === 'string' && ADHD_COLLECTOR_SCRIPT.test(command) && ADHD_COLLECTOR_RUN.test(command)) {
-        writeHudRecords({
+        noteHud({
           env: process.env,
           sessionId: environment.sessionId,
           cwd: environment.eventCwd,
@@ -521,7 +530,7 @@ export async function recordPassiveEvent(expectedEvent) {
       }
     }
     if (expectedEvent === 'UserPromptSubmit') {
-      writeHudRecords({
+      noteHud({
         env: process.env,
         sessionId: environment.sessionId,
         cwd: environment.eventCwd,
@@ -531,7 +540,7 @@ export async function recordPassiveEvent(expectedEvent) {
     }
     return { environment, event, ledgerFile, record, entry, before };
   } catch (error) {
-    const code = error instanceof RecorderError ? error.code : error?.code?.startsWith?.('HUD_') ? error.code : 'RECORDER_FAILED';
+    const code = error instanceof RecorderError ? error.code : 'RECORDER_FAILED';
     process.stderr.write(`LitGrok passive hook recorder: ${code}\n`);
     process.exitCode = 1;
     return null;

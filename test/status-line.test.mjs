@@ -268,7 +268,9 @@ test('HUD hook refuses state roots inside the fake home or project', (t) => {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const unsafeRoot of [join(home, '.grok', 'litgrok-hud'), join(workspace, '.grok', 'litgrok-hud')]) {
     const result = runPromptHook({ home, workspace, stateRoot: unsafeRoot });
-    assert.notEqual(result.status, 0, 'home or project state is rejected');
+    // Only the display record is refused: a prompt that failed here could start no run, and so no guard.
+    assert.match(result.stderr, /status line record: HUD_STATE_ROOT_UNSAFE/u, 'home or project state is rejected');
+    assert.equal(result.status, 0, result.stderr);
     assert.equal(existsSync(unsafeRoot), false);
   }
 });

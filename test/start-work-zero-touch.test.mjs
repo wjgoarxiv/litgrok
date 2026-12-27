@@ -4,7 +4,7 @@ import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readF
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { run as litgrok } from '../bin/litgrok.mjs';
 import { entryFromPrompt } from '../.grok/hooks/workflow-stage.mjs';
@@ -1344,4 +1344,56 @@ test('a script is read in every folder its step may run in, and under the new pa
     'ln -s own o; o/calm',
     'cp own/ship src/; own/calm',
   ]) assert.equal(guard(fx, command).allow, true, command);
+});
+
+// Windows keeps the temporary folder inside the home folder, writes paths with `\` and starts npm through cmd.exe. The
+// whole way of a run goes through the hook files here, so the same test covers each system it runs on.
+for (const [check, closes] of [['node tests/ok.mjs', true], ['npm test', true], ['npm run bad', false]]) {
+  test(`a typed start runs, is guarded and ends on its check \`${check}\` with the temporary folder inside home`, (t) => {
+    const fx = project(t);
+    const temporary = join(fx.home, 'AppData', 'Local', 'Temp');
+    mkdirSync(temporary, { recursive: true });
+    const env = { USERPROFILE: fx.home, TMPDIR: temporary, TEMP: temporary, TMP: temporary, LITGROK_HUD_STATE_ROOT: '' };
+    writeFileSync(join(fx.root, 'tests', 'ok.mjs'), 'process.exit(0);\n');
+    writeFileSync(join(fx.root, 'package.json'), JSON.stringify({ name: 'zt', scripts: { test: 'node ok.mjs', bad: 'node -e "process.exit(3)"' } }));
+    const usePlan = (ticked) => {
+      writePlan(fx.root, ['First row'], { ticked });
+      const path = join(fx.root, 'plans', 'p.md');
+      writeFileSync(path, readFileSync(path, 'utf8').replace('node ok.mjs', check));
+    };
+    usePlan([]);
+    const started = prompt(fx, '/start-work plans/p.md', env);
+    assert.equal(started.status, 0, started.stderr);
+    assert.equal(current(fx)?.status, 'active', started.stderr);
+    assert.equal(shell(fx, PUSH, env).json?.decision, 'deny');
+    usePlan(['1']);
+    hook(fx, 'stop', { hookEventName: 'Stop', reason: 'end_turn', stopHookActive: false, promptId: 'turn-1' }, env);
+    assert.equal(current(fx).status, closes ? 'completed' : 'active');
+  });
+}
+
+test('a prompt is recorded and answered when the status line record cannot be written', (t) => {
+  const fx = project(t);
+  const temporary = join(fx.base, 'tmp');
+  mkdirSync(temporary);
+  const result = prompt(fx, 'lit fix the login bug', { TMPDIR: temporary, TEMP: temporary, TMP: temporary, LITGROK_HUD_STATE_ROOT: join(fx.home, 'state') });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /status line record: HUD_STATE_ROOT_UNSAFE/u);
+  assert.equal(existsSync(join(fx.home, 'state')), false);
+});
+
+test('on Windows the status line record may lie in the temporary folder inside home, and nowhere else in home', (t) => {
+  const fx = project(t);
+  const temporary = join(fx.home, 'Temp');
+  mkdirSync(join(temporary, 'litgrok-hud'), { recursive: true, mode: 0o755 });
+  const write = (platform, env) => spawnSync(process.execPath, ['--input-type=module', '-e', `
+    Object.defineProperty(process, 'platform', { value: ${JSON.stringify(platform)} });
+    const { writeHudRecords } = await import(${JSON.stringify(pathToFileURL(join(HOOKS, 'litgrok-hud-state.mjs')).href)});
+    try { writeHudRecords({ env: ${JSON.stringify({ HOME: fx.home, TMPDIR: temporary, ...env })}, sessionId: 's', cwd: ${JSON.stringify(fx.root)}, workspaceRoot: ${JSON.stringify(fx.root)}, discipline: 'lit-loop' }); console.log('ok'); } catch (error) { console.log(error.code); }`], { encoding: 'utf8' }).stdout.trim();
+  assert.equal(write('win32', {}), 'ok');
+  assert.equal(write('win32', { LITGROK_HUD_STATE_ROOT: join(fx.home, 'state') }), 'HUD_STATE_ROOT_UNSAFE');
+  // A temporary folder that is home itself, or that holds it, opens nothing in home.
+  assert.equal(write('win32', { TMPDIR: fx.home }), 'HUD_STATE_ROOT_UNSAFE');
+  assert.equal(write('win32', { TMPDIR: fx.base, LITGROK_HUD_STATE_ROOT: join(fx.home, 'state') }), 'HUD_STATE_ROOT_UNSAFE');
+  assert.equal(write('linux', {}), 'HUD_STATE_ROOT_UNSAFE');
 });

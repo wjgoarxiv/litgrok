@@ -7,6 +7,8 @@
 - In a project folder whose name holds a space, a `~` or a letter outside A-Z, a run no longer refuses harmless commands such as `own/make all` as outside the project.
 - A start-work run now also reads a script the run wrote when its name is one that every JavaScript object has, such as `constructor` or `toString`. Before, a push or publish inside `own/constructor` could pass.
 - A start-work run now also reads a script the run wrote when a `cd` before it does not last, such as `(cd src); own/ship`, and when the same command gives it a new path with `ln`, or by copying or moving its folder. Before, a push or publish inside it could pass.
+- On Windows, `start-work plans/<plan>.md` starts the run. Before, a plan named that way was never found, so no run started and its guard was off. The check that ends a run now works there too, `npm test` included, and so does the status line's record of what is active.
+- When the status line's record cannot be written, a `lit` prompt or a `yes` to a plan still counts.
 
 ## 1.1.17 — 2026-12-26
 

@@ -12,13 +12,18 @@
 // This runner owns both output pipes and exits as soon as the leader exits or the time is up, without waiting for
 // the pipes to close: a child that left the group (setsid, a detached spawn) may hold them open for as long as it
 // lives, and the hook that waits on this runner must not wait with it (M7).
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 const [ms, file, ...args] = process.argv.slice(2);
 const posix = process.platform !== 'win32';
 const LEADER = '"$@"; s=$?; printf "\\nLITGROK_EXIT %s\\n" "$s" >&2; kill -KILL 0';
 const options = { stdio: ['ignore', 'pipe', 'pipe'] };
-const child = posix ? spawn('/bin/sh', ['-c', LEADER, 'sh', file, ...args], { ...options, detached: true }) : spawn(file, args, options);
+// npm and its like are `.cmd` files on Windows, which only cmd.exe starts. A word it would read as more than a word is
+// left to the direct start, which fails.
+const throughCmd = !posix && /^(?:npm|npx|pnpm|yarn)$/u.test(file) && args.every((word) => /^[\w./:=@,+-]+$/u.test(word));
+const child = posix
+  ? spawn('/bin/sh', ['-c', LEADER, 'sh', file, ...args], { ...options, detached: true })
+  : throughCmd ? spawn('cmd.exe', ['/d', '/s', '/c', [file, ...args].join(' ')], options) : spawn(file, args, options);
 const CAP = 1024 * 1024;
 let stdout = '';
 let stderr = '';
@@ -31,7 +36,8 @@ child.stderr.on('data', (chunk) => {
 const killGroup = () => {
   try {
     if (posix) process.kill(-child.pid, 'SIGKILL');
-    else child.kill('SIGKILL');
+    // Only while it runs: its children are found through it.
+    else if (child.exitCode === null) spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' });
   } catch {
     // The group is already gone.
   }

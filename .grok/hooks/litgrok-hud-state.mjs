@@ -38,9 +38,13 @@ function canonicalFuturePath(path) {
 }
 
 function stateRootPath(env, protectedPaths, create) {
-  const requested = env.LITGROK_HUD_STATE_ROOT || join(env.TMPDIR || tmpdir(), 'litgrok-hud');
-  const path = resolve(requested);
-  const protectedRoots = [env.HOME || env.USERPROFILE || homedir(), HOOK_PACKAGE_ROOT, ...protectedPaths]
+  const windows = process.platform === 'win32';
+  const home = canonicalFuturePath(env.HOME || env.USERPROFILE || homedir());
+  const temporary = canonicalFuturePath(env.TMPDIR || tmpdir());
+  const path = resolve(env.LITGROK_HUD_STATE_ROOT || join(temporary, 'litgrok-hud'));
+  // Windows keeps the user's temporary folder inside the home folder; the rest of home stays protected.
+  const inTemporary = windows && temporary !== home && inside(temporary, home) && inside(canonicalFuturePath(path), temporary);
+  const protectedRoots = [inTemporary ? null : home, HOOK_PACKAGE_ROOT, ...protectedPaths]
     .filter((item) => typeof item === 'string' && item.length > 0)
     .map((item) => canonicalFuturePath(item));
   const planned = canonicalFuturePath(path);
@@ -54,7 +58,8 @@ function stateRootPath(env, protectedPaths, create) {
     if (!create && error?.code === 'ENOENT') return null;
     throw error;
   }
-  if (!status.isDirectory() || status.isSymbolicLink() || (status.mode & 0o077) !== 0) {
+  // Windows has no such mode bits: Node reports 0666 for every folder there.
+  if (!status.isDirectory() || status.isSymbolicLink() || (!windows && (status.mode & 0o077) !== 0)) {
     throw hudError('HUD_STATE_ROOT_UNSAFE');
   }
   const canonical = realpathSync.native(path);

@@ -456,7 +456,7 @@ export function startChoice(projectRoot, visibleText) {
   if (named) {
     const absolute = realish(resolve(projectRoot, named));
     const root = realish(projectRoot);
-    return { plan: absolute && root && absolute.startsWith(`${root}/`) ? absolute.slice(root.length + 1) : null };
+    return { plan: absolute && root && absolute.startsWith(`${root}${sep}`) ? absolute.slice(root.length + 1) : null };
   }
   const open = openPlans(projectRoot);
   if (open.length === 1) return { plan: open[0] };
@@ -984,7 +984,7 @@ export function checkArgv(check, projectRoot) {
     if (scriptIndex > 0) {
       const script = realish(resolve(projectRoot, list[scriptIndex]));
       const root = realish(projectRoot);
-      if (!script || !root || !script.startsWith(`${root}/`) || script.split('/').includes('.git')) return null;
+      if (!script || !root || !script.startsWith(`${root}${sep}`) || script.split(sep).includes('.git')) return null;
     }
   }
   return list;
@@ -1462,7 +1462,7 @@ function replayCheck(step, run, plan, context) {
   if (!status.isDirectory() || status.isSymbolicLink()) return 'its folder is no longer a plain folder';
   if (realish(step.cwd) !== step.cwd) return 'its folder now resolves somewhere else';
   const root = realish(context.projectRoot);
-  if (step.tier === 'B' && step.cwd !== root && !step.cwd.startsWith(`${root}/`)) return 'its folder left the project';
+  if (step.tier === 'B' && step.cwd !== root && !step.cwd.startsWith(`${root}${sep}`)) return 'its folder left the project';
   const verdict = classifyCommand(step.command, guardContext(run, plan, { ...context, cwd: step.cwd }));
   if (verdict.decision === 'refuse') return `it is refused now: ${verdict.reason}`;
   if (verdict.decision === 'hold') return verdict.reason;
