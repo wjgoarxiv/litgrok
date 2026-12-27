@@ -967,6 +967,29 @@ test('a ledger past the size cap rotates to a numbered segment instead of failin
   assert.ok(readFileSync(file).length < 64 * 1024);
 });
 
+test('a full ledger rotates on Windows too, where an older Node gives `lstat` device 0', () => {
+  const rotatedOn = (platform) => {
+    const workspaceRoot = planGateWorkspace(`device-${platform}`);
+    const prompt = turnEvent('UserPromptSubmit', workspaceRoot, { prompt: 'lit-plan' });
+    runHook(join(HOOKS_DIRECTORY, 'user-prompt-submit.mjs'), prompt, passiveEnvironment(prompt, 'user-prompt-submit'));
+    const file = ledgerFileFor(workspaceRoot, 'session-plan-gate');
+    const filler = `${JSON.stringify({ schema: 'litgrok.hook-event/v1', event: 'PostToolUse', sessionId: 'session-plan-gate', pad: 'x'.repeat(4000) })}\n`;
+    appendFileSync(file, filler.repeat(Math.ceil((8 * 1024 * 1024) / filler.length) + 1));
+    const preload = `data:text/javascript,${encodeURIComponent(`
+      import fs from 'node:fs';
+      import { syncBuiltinESMExports } from 'node:module';
+      Object.defineProperty(process, 'platform', { value: '${platform}' });
+      const real = fs.lstatSync;
+      fs.lstatSync = (...args) => { const stat = real(...args); if (stat) stat.dev = 0; return stat; };
+      syncBuiltinESMExports();`)}`;
+    const stop = turnEvent('Stop', workspaceRoot, { reason: 'end_turn' });
+    runHook(join(HOOKS_DIRECTORY, 'stop.mjs'), stop, { ...passiveEnvironment(stop, 'stop'), NODE_OPTIONS: `--import=${preload}` });
+    return readdirSync(dirname(file)).filter((name) => /^[0-9a-f]{32}\.\d+\.jsonl$/u.test(name)).length;
+  };
+  assert.equal(rotatedOn('win32'), 1);
+  assert.equal(rotatedOn('linux'), 0, 'elsewhere the device still counts');
+});
+
 test('the ledger still refuses a foreign first record and a symbolic link', () => {
   const workspaceRoot = planGateWorkspace('foreign');
   seedLedger(workspaceRoot, 'session-plan-gate', seedRecord('another-session'));

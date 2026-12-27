@@ -295,7 +295,9 @@ function rotateLedger(path, measured) {
   if (lock === null) return false;
   try {
     const live = lstatSync(path, { throwIfNoEntry: false });
-    if (!live || live.ino !== measured.ino || live.dev !== measured.dev) return true;
+    // `lstat` of an older Node on Windows gives device 0, `fstat` the real one: the file number alone decides there.
+    const moved = live && live.dev !== measured.dev && !(process.platform === 'win32' && live.dev === 0);
+    if (!live || live.ino !== measured.ino || moved) return true;
     let number = Math.max(0, ...segmentNumbers(path)) + 1;
     for (;;) {
       try {

@@ -10,6 +10,7 @@
 - On Windows, `start-work plans/<plan>.md` starts the run. Before, a plan named that way was never found, so no run started and its guard was off. The check that ends a run now works there too, `npm test` included, and so does the status line's record of what is active.
 - When the status line's record cannot be written, a `lit` prompt or a `yes` to a plan still counts.
 - On Windows, a step you approved with `lit approve` or `lit approve x` now runs, in the `sh` that comes with Git for Windows. Before, it ended with "exit 127" and stayed on the list. Without Git for Windows it still stays there, and the answer says why.
+- On Windows with some Node versions (seen on 22.15), a session record that is full moves aside as it should. Before, the hooks of that session stopped with `LEDGER_FILE_UNSAFE`.
 
 ## 1.1.17 — 2026-12-26
 
