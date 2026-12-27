@@ -992,12 +992,28 @@ export function checkArgv(check, projectRoot) {
 
 const GROUP_RUNNER = fileURLToPath(new URL('./start-work-group.mjs', import.meta.url));
 
+// On Windows Git's sh lets go of the bash and npm it starts: they have no living parent, so the runner's taskkill walks past
+// them. Every process of a group therefore carries the group's id in its environment, and after a timeout the same sh
+// names the ones still there. A shell can start its next command while it is stopped, hence the rounds.
+const GROUP_ID = 'LITGROK_GROUP_ID';
+const NAME_GROUP = 'cd /proc && for id in $(/usr/bin/grep -lsF "$0" [0-9]*/environ); do cat "${id%/*}/winpid"; done';
+export function stopStrays(groupId, { shell = posixShell(), run = spawnSync } = {}) {
+  for (let round = 0; shell && round < 3; round += 1) {
+    const named = run(shell, ['-c', NAME_GROUP, `${GROUP_ID}=${groupId}`], { encoding: 'utf8', timeout: 1000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    const strays = String(named.stdout ?? '').match(/\d+/gu);
+    if (!strays) return;
+    run('taskkill', [...strays.flatMap((pid) => ['/pid', pid]), '/t', '/f'], { stdio: 'ignore', windowsHide: true });
+  }
+}
+
 /** Runs file+args in its own process group with a hard budget; the whole group dies at the end (C-6). */
 export function groupRun(file, args, { cwd, env = process.env, timeout }) {
+  const groupId = process.platform === 'win32' ? randomUUID() : null;
   const result = spawnSync(process.execPath, [GROUP_RUNNER, String(Math.max(1, timeout)), file, ...args], {
-    cwd, env, encoding: 'utf8', timeout: timeout + 5000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'], shell: false, maxBuffer: 8 * 1024 * 1024,
+    cwd, env: groupId ? { ...env, [GROUP_ID]: groupId } : env, encoding: 'utf8', timeout: timeout + 5000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'], shell: false, maxBuffer: 8 * 1024 * 1024,
   });
   const timedOut = result.status === 124 && /LITGROK_GROUP_TIMEOUT/u.test(result.stderr ?? '') || result.error?.code === 'ETIMEDOUT' || result.signal === 'SIGKILL';
+  if (groupId && timedOut) stopStrays(groupId);
   return { status: result.status, timedOut, stdout: result.stdout ?? '', stderr: String(result.stderr ?? '').replace(/\n?LITGROK_GROUP_TIMEOUT\n?/u, '') };
 }
 

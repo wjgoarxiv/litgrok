@@ -2591,3 +2591,51 @@ test("on Windows an approved step runs in the sh of Git, never in cmd.exe or the
   assert.equal(windows(() => true, { path: '.;tools' }), null);
   assert.equal(posixShell({ platform: 'linux' }), '/bin/sh');
 });
+
+test('on Windows the strays of a timed-out group are named by its id and stopped until none is left', async () => {
+  const { stopStrays } = await import('../.grok/hooks/start-work-run.mjs');
+  const play = (shell, answers) => {
+    const calls = [];
+    stopStrays('g-1', { shell, run: (file, args) => { calls.push(`${file} ${args.slice(file === 'taskkill' ? 0 : 2).join(' ')}`); return { stdout: file === 'taskkill' ? '' : answers.shift() }; } });
+    return calls;
+  };
+  const name = 'sh.exe LITGROK_GROUP_ID=g-1';
+  assert.deepEqual(play('sh.exe', ['41\n42\n', '43\n', '']), [name, 'taskkill /pid 41 /pid 42 /t /f', name, 'taskkill /pid 43 /t /f', name]);
+  assert.deepEqual(play('sh.exe', [null]), [name], 'a list that failed stops nothing');
+  assert.equal(play('sh.exe', Array(9).fill('41\n')).length, 6, 'a process that stays does not hold the hook');
+  assert.deepEqual(play(null, []), [], 'without Git for Windows');
+});
+
+// Only Git's sh on Windows starts bash and npm so that they lose their parent.
+const windowsOnly = { skip: process.platform === 'win32' ? false : 'needs Windows and Git for Windows' };
+const LATE = "import { writeFileSync } from 'node:fs';\nwriteFileSync('began.txt', 'x');\nsetTimeout(() => writeFileSync('late.txt', 'x'), 5000);\n";
+const wentOn = async (fx) => {
+  assert.ok(existsSync(join(fx.root, 'began.txt')), 'the program was running');
+  await new Promise((done) => { setTimeout(done, 6000); });
+  return existsSync(join(fx.root, 'late.txt'));
+};
+
+for (const command of ['node ok.mjs --write a && npm test', 'npm test & npm test & wait', 'node ok.mjs --write a && bash x.sh', 'node ok.mjs --write a && node late.mjs']) {
+  test(`on Windows an approved step over its budget leaves nothing running: ${command}`, windowsOnly, async (t) => {
+    const fx = project(t);
+    writeFileSync(join(fx.root, 'late.mjs'), LATE);
+    writeFileSync(join(fx.root, 'x.sh'), 'npm test\necho done\n');
+    writeFileSync(join(fx.root, 'package.json'), JSON.stringify({ scripts: { test: 'node late.mjs' } }));
+    start(fx);
+    shell(fx, command);
+    blockedPlan(fx);
+    stop(fx);
+    prompt(fx, 'lit approve x', {}, { LITGROK_REPLAY_BUDGET_MS: '2500' });
+    assert.match(answerFile(fx), /timed out and was stopped; it stays parked/u);
+    assert.equal(await wentOn(fx), false, 'a program of the step went on');
+  });
+}
+
+test("on Windows a check that goes through Git's bash leaves nothing running when it times out", windowsOnly, async (t) => {
+  const fx = project(t, { checkBody: `import { spawnSync } from 'node:child_process';\nspawnSync(${JSON.stringify(posixShell())}, ['-c', "bash -c 'node late.mjs & wait' & wait"], { stdio: 'ignore' });\n` });
+  writeFileSync(join(fx.root, 'late.mjs'), LATE);
+  start(fx);
+  writePlan(fx.root, ['First row', 'Second row'], { ticked: ['1', '2'] });
+  assert.match(stop(fx, {}, { LITGROK_DONE_CHECK_TIMEOUT_MS: '2500' }).stdout, /timed out/u);
+  assert.equal(await wentOn(fx), false, 'a program of the check went on');
+});

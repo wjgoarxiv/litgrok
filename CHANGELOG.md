@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- On Windows, when a step you approved or the check that ends a run takes too long, everything it started now stops with it, also behind `npm test` or a `bash` script. Before, some of it could go on in the background.
+
 ## 1.1.18 — 2026-12-27
 
 - On Windows, a start-work run now also reads a script it wrote when `PATH` leads to it, when it has the name of a known program (`own/npm test`), and when its path is written the way Git Bash does (`/c/work/ship`). A push or publish inside such a script used to run there. `cat /proc/self/environ` is refused there too.
