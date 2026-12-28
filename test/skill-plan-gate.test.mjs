@@ -211,6 +211,9 @@ test('a SKIP line in the closing message counts, and a turn that ends on a quest
   const textual = project(t);
   prompt(textual, PROMPT);
   assert.equal(stop(textual, { lastAssistantMessage: '어떤 열을 그래프로 그릴까요?' }).json, null, 'a closing question passes');
+  const bold = project(t);
+  prompt(bold, PROMPT);
+  assert.equal(stop(bold, { lastAssistantMessage: '**어떤 열을 그래프로 그릴까요?**' }).json, null, 'a closing question in bold passes too');
 });
 
 test('re-entry: a lit prompt that continues a running workflow row does not ask for the lead again', (t) => {

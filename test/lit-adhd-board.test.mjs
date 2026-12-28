@@ -339,6 +339,15 @@ describe("a question nobody answered", () => {
     assert.match(card("en").text, /Do now: in \S+: answer: 이제 배포할까요\? #/u);
   });
 
+  it("a question set in bold or italics waits like a plain one, and is shown without the marks", () => {
+    for (const mark of ["**", "*", "__"]) {
+      const { session, card } = asked(`All saved.\n\n${mark}Shall I tag it?${mark}`, 1);
+      assert.equal(session.status, "waiting-on-user", mark);
+      assert.equal(session.result, "Shall I tag it?");
+      assert.equal(card("en").verdict.rule, "answer-waiting-session");
+    }
+  });
+
   it("masks a secret in the closing question", () => {
     const { session } = asked(`${"Done. ".repeat(80)}Use API_TOKEN=abc123def456ghi789 for it?`, 1);
     assert.match(session.result, /^Use .*for it\?$/u);

@@ -915,7 +915,7 @@ export function noteSkillLoad({ ledgerFile, sessionId, event }) {
 
 /** Whether this turn ends by asking the user: its last message closes on a question mark, or its last call asked one. */
 export function endsOnQuestion(event, records) {
-  if (typeof event.lastAssistantMessage === 'string' && /[?？]\s*$/u.test(event.lastAssistantMessage)) return true;
+  if (typeof event.lastAssistantMessage === 'string' && /[?？][\s*_]*$/u.test(event.lastAssistantMessage)) return true;
   let start = -1;
   records.forEach((record, index) => { if (record.event === 'UserPromptSubmit') start = index; });
   const calls = records.slice(start + 1).filter((record) => record.event === 'PreToolUse');

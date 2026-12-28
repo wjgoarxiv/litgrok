@@ -145,7 +145,7 @@ const clip = (text, max) => {
   const flat = String(text).replace(/\s+/gu, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
-const WAITING_TEXT = /[?？]\s*$|`?lit approve`?|`?lit deny`?|승인해\s*주|확인해\s*주|괜찮을까요|할까요|어떻게 할까요/iu;
+const WAITING_TEXT = /[?？][\s*_]*$|`?lit approve`?|`?lit deny`?|승인해\s*주|확인해\s*주|괜찮을까요|할까요|어떻게 할까요/iu;
 // Grok Build keeps no record of a parked start-work step the collector could read; its only trace is the answer it asks for.
 const PARKED_TEXT = /lit (?:approve|deny)/iu;
 
@@ -153,7 +153,7 @@ const PARKED_TEXT = /lit (?:approve|deny)/iu;
 const closingQuestion = (text) => {
   let behind = 0;
   for (const piece of text.replace(/\*\*|__|`/gu, "").split(/(?<=[.!?？。])\s+|\n+/u).reverse()) {
-    if (/[?？]\s*$/u.test(piece)) return piece.replace(/^[\s>#*-]+/u, "");
+    if (/[?？][\s*_]*$/u.test(piece)) return piece.replace(/^[\s>#*_-]+|[\s*_]+$/gu, "");
     behind += piece.length;
     if (behind > 400) break;
   }
