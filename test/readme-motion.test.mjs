@@ -75,7 +75,7 @@ test('GitHub READMEs lead with the motion cover from repository-relative assets 
   }
 });
 
-test('the GitHub and npm pages count the LitFamily as its seven members', () => {
+test('the GitHub and npm pages count the LitFamily as its eight members', () => {
   for (const name of ['README.md', 'README_ko-KR.md', 'docs/npm/README.md', 'docs/npm/README_ko-KR.md', 'docs/assets/readme/README.md']) {
     const text = read(name);
     assert.doesNotMatch(text, /\bfive (?:armored )?robot|\bfive LitFamily|로봇 다섯|다섯 로봇|다섯 제품/u, `${name}: no five-member family count is left`);
@@ -83,7 +83,8 @@ test('the GitHub and npm pages count the LitFamily as its seven members', () => 
   for (const name of ['README.md', 'README_ko-KR.md']) {
     const text = read(name);
     const section = text.slice(text.indexOf('\n## LITFAMILY\n'));
-    assert.match(section, name === 'README.md' ? /seven LitFamily products each work on their own in their own host/u : /LitFamily의 일곱 제품은 각자 자기 호스트에서 따로 동작하니/u, `${name}: the family section names seven`);
+    assert.match(section, name === 'README.md' ? /eight LitFamily products each work on their own in their own host/u : /LitFamily의 여덟 제품은 각자 자기 호스트에서 따로 동작하니/u, `${name}: the family section names eight`);
+    assert.ok(section.includes('[LitPi](https://github.com/wjgoarxiv/litpi)'), `${name}: the family section links LitPi`);
   }
 });
 
@@ -169,10 +170,10 @@ test('README artwork retains approved bytes, notices and static release metadata
   };
   const motionCover = readFileSync(join(ROOT, 'docs/assets/cover-motion.webp'));
   assert.ok(motionCover.length <= 2_621_440, 'motion cover must stay under 2.5 MiB');
-  assert.equal(createHash('sha256').update(motionCover).digest('hex'), '2c08f4527df036989c68be4fd86e30a8bffb84832b9e5ae0087c1e33aae9c216');
-  assert.equal(sha('docs/assets/cover-motion-still.webp'), '945576d2e0ad3174a9c4b83e967d5698bd2f3705d10637e24badae168ea81c55');
+  assert.equal(createHash('sha256').update(motionCover).digest('hex'), '75c20b38d6359ec39422c36f1674c688ce86314ef8033d3531bcc6742dee5db5');
+  assert.equal(sha('docs/assets/cover-motion-still.webp'), '6aeb07ed030a0266817cd92b9e8f7b3db7781c126526d0d5a91d35b61fff8434');
   assert.ok(readFileSync(join(ROOT, 'docs/assets/social-preview.png')).length <= 2_621_440, 'the social preview stays under 2.5 MiB');
-  assert.equal(sha('docs/assets/social-preview.png'), 'bfb32f715e62508773aabdb7a3728b8cea91d13b3c694b058bb646e72c0d825c');
+  assert.equal(sha('docs/assets/social-preview.png'), '2757ab9991ceb81e9c016d5c65a44d4cf1ca914a8f6540d272f894fba37b797c');
   for (const [name, hash] of Object.entries(approved)) assert.equal(sha(`${ASSETS}/${name}`), hash, name);
   assert.deepEqual(readdirSync(join(ROOT, ASSETS)).filter((name) => name.startsWith('lucide-')).sort(), ['lucide-book-open.svg', 'lucide-play.svg', 'lucide-shield-check.svg']);
   const svg = read(`${ASSETS}/ascii-readme.svg`);

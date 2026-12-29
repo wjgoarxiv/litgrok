@@ -1,4 +1,4 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="./docs/assets/cover-motion-still.webp" /><source media="(prefers-reduced-motion: no-preference)" srcset="./docs/assets/cover-motion.webp" /><img src="./docs/assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitGrok's round-cornered status card frames the screen with its stage map, task gauge, skills row and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITGROK, and a Grok Build prompt types a request at the bottom." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="./docs/assets/cover-motion-still.webp" /><source media="(prefers-reduced-motion: no-preference)" srcset="./docs/assets/cover-motion.webp" /><img src="./docs/assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitGrok's round-cornered status card frames the screen with its stage map, task gauge, skills row and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of eight product names lights LITGROK, and a Grok Build prompt types a request at the bottom." /></picture></p>
 
 <div align="center"><table>
 <tr><th colspan="2">LitGrok Bot · the Grok Bot cover</th></tr>
@@ -248,10 +248,11 @@ Add `--user` to the last two if you installed it that way. `doctor` tells you wh
 
 ## LITFAMILY
 
-The seven LitFamily products each work on their own in their own host, so install just the one you use:
+The eight LitFamily products each work on their own in their own host, so install just the one you use:
 [LitClaude](https://github.com/wjgoarxiv/litclaude), [LitHermes](https://github.com/wjgoarxiv/lithermes),
 [LitCodex](https://github.com/wjgoarxiv/litcodex), [LitOpenCode](https://github.com/wjgoarxiv/litopencode), LitGrok,
-[LitMuse](https://github.com/wjgoarxiv/litmuse) and [LitGravity](https://github.com/wjgoarxiv/litgravity). The
+[LitMuse](https://github.com/wjgoarxiv/litmuse), [LitGravity](https://github.com/wjgoarxiv/litgravity) and
+[LitPi](https://github.com/wjgoarxiv/litpi) (for pi and oh-my-pi). The
 [LitFamily page](https://github.com/wjgoarxiv/litfamily) shows them side by side.
 
 <p align="center"><img src="./docs/assets/readme/ascii-readme.svg" width="480" alt="LIT ASCII B mark — Grok" /></p>

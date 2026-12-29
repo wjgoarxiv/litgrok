@@ -24,9 +24,9 @@ The version and license badges ship in the package so npmjs can render them.
 
 The landing pages lead with `../cover-motion.webp`, the looping cover:
 a terminal in the sunset look with LitGrok's status lines
-(SHA-256 `2c08f4527df036989c68be4fd86e30a8bffb84832b9e5ae0087c1e33aae9c216`).
+(SHA-256 `75c20b38d6359ec39422c36f1674c688ce86314ef8033d3531bcc6742dee5db5`).
 Readers who prefer reduced motion get `../cover-motion-still.webp`, its still
-frame (SHA-256 `945576d2e0ad3174a9c4b83e967d5698bd2f3705d10637e24badae168ea81c55`).
+frame (SHA-256 `6aeb07ed030a0266817cd92b9e8f7b3db7781c126526d0d5a91d35b61fff8434`).
 The WebP files ship in the package so the npmjs page can load them.
 
 `../showcase/` holds the pictures of the README's "What you see" section and the
