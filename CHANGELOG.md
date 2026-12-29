@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The automatic handoff no longer takes its setting from another project. When your project had no setting of its own and the shell had moved into a project that had one, that project's percent could make Grok write a handoff in yours.
+
 ## 1.1.21 — 2026-12-28
 
 - `lit now` now sees a question the assistant closed with when it is set in bold or italics (`**Shall I push it?**`). Before, that session did not count as waiting for you. The skill check at the end of a turn lets such a question pass too.

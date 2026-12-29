@@ -123,11 +123,11 @@ function findOwnHandoff(workspaceRoot, sessionId, directiveTime, now) {
  * Decide what this Stop fire does. Returns `{ block: false }`, or an object with `record` (fields to
  * append to the ledger before anything is printed) and, when the stop must be blocked, `reason`.
  */
-export function evaluateAutoHandoff({ event, env = process.env, workspaceRoot, eventCwd, sessionId, ledgerFile, now = new Date() }) {
+export function evaluateAutoHandoff({ event, env = process.env, workspaceRoot, sessionId, ledgerFile, now = new Date() }) {
   if (event.reason !== undefined && event.reason !== 'end_turn') return { block: false };
   if (event.subagentType !== undefined) return { block: false };
 
-  const settings = resolveAutoHandoff({ env, dirs: [workspaceRoot, eventCwd] });
+  const settings = resolveAutoHandoff({ env, dirs: [workspaceRoot] });
   if (!settings.active) return { block: false };
   // A run's own continuations would otherwise hide both the crossing and the resume; the ledger keeps each once.
   const work = workInFlight(workspaceRoot, sessionId);

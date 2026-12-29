@@ -40,7 +40,6 @@ let runClosed = false;
       const handoff = evaluateAutoHandoff({
         event: observed.event,
         workspaceRoot: observed.environment.realWorkspaceRoot,
-        eventCwd: observed.environment.eventCwd,
         sessionId: observed.environment.sessionId,
         ledgerFile: observed.ledgerFile,
       });

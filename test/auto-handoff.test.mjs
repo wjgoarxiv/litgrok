@@ -316,6 +316,19 @@ test('crossing the percent blocks exactly once and never loops', async (t) => {
   assert.equal(directives(sb).length, 1);
 });
 
+test('a setting of another project the shell stands in never triggers', async (t) => {
+  const sb = sandbox(t);
+  const other = join(sb.root, 'other');
+  mkdirSync(join(other, '.grok', 'litgrok'), { recursive: true });
+  writeFileSync(join(other, '.grok', 'litgrok', 'auto-handoff.json'), JSON.stringify({ enabled: true, percent: 10 }));
+  // Recorded while this project had a setting of its own, so the figure is there.
+  await armed(sb, 60);
+  statusLine(sb, { percent: 70 });
+  rmSync(configPath(sb));
+  assert.equal(stop(sb, { cwd: other }).stdout, '');
+  assert.deepEqual(directives(sb), []);
+});
+
 test('a foreign or stale context record never triggers', async (t) => {
   const sb = sandbox(t);
   await armed(sb, 60);
