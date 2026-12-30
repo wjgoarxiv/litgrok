@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.22 — 2026-12-30
 
 - The automatic handoff no longer takes its setting from another project. When your project had no setting of its own and the shell had moved into a project that had one, that project's percent could make Grok write a handoff in yours.
 
