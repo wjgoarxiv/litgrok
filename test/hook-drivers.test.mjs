@@ -552,6 +552,64 @@ test('PostToolUse hedge guard says nothing on stdout: Grok Build accepts only "b
   } finally { rmSync(output, { recursive: true, force: true }); }
 });
 
+// The shape Grok Build 2.0.9 puts on stdin: snake_case event names and tool names, `file_path` with `content`, or
+// `path` with `contents` under its Cursor preset.
+function hostEvent(name, cwd, toolName, toolInput, extra = {}) {
+  return {
+    hookEventName: name, hook_event_name: name === 'pre_tool_use' ? 'PreToolUse' : 'PostToolUse', sessionId: 'session-litgrok-driver',
+    cwd, workspaceRoot: cwd, toolName, toolInput, toolInputTruncated: false, ...extra,
+  };
+}
+
+test('the writing guard refuses a drafting label in the event shape Grok Build sends', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'litgrok-humanizer-host-'));
+  try {
+    const residue = '**Evidence:** checked output and logs';
+    const report = join(cwd, 'report.md');
+    const notes = join(cwd, 'notes.md');
+    writeFileSync(notes, '# Notes\n\nThe pump runs.\n');
+    const run = (toolName, toolInput) => runHook(HEDGE_COMMAND, hostEvent('pre_tool_use', cwd, toolName, toolInput), { GROK_HOOK_EVENT: 'pre_tool_use' });
+    for (const [toolName, toolInput] of [
+      ['write', { file_path: report, content: residue }],
+      ['search_replace', { file_path: notes, old_string: 'The pump runs.', new_string: residue }],
+      ['Write', { path: report, contents: residue }],
+    ]) {
+      const denied = run(toolName, toolInput);
+      assert.equal(denied.status, 2, `${toolName}: ${denied.stdout}${denied.stderr}`);
+      assert.equal(JSON.parse(denied.stdout).decision, 'deny');
+    }
+    for (const toolInput of [
+      { file_path: report, content: 'The pump runs at 40 bar.' },
+      { file_path: join(cwd, 'plans', 'x.md'), content: residue },
+      { file_path: join(cwd, 'x.mjs'), content: residue },
+    ]) {
+      const allowed = run('write', toolInput);
+      assert.equal(allowed.status, 0, allowed.stderr);
+      assert.deepEqual(JSON.parse(allowed.stdout), { decision: 'allow' });
+    }
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('after a tool call the guard tells the model about a document that call made, and leaves older ones alone', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'litgrok-humanizer-made-'));
+  try {
+    const document = join(cwd, 'report.docx');
+    writeFileSync(document, readFileSync(join(PRODUCT_ROOT, '.grok', 'skills', 'lit-humanizer', 'fixtures', 'office', 'minimal.docx')));
+    const event = hostEvent('post_tool_use', cwd, 'run_terminal_command', { command: 'python3 make.py report.docx' }, { toolResult: { type: 'Bash' }, durationMs: 800 });
+    const env = { GROK_HOOK_EVENT: 'post_tool_use' };
+    const made = runHook(HEDGE_COMMAND, event, env);
+    assert.equal(made.status, 0, made.stderr);
+    const output = JSON.parse(made.stdout);
+    assert.deepEqual(Object.keys(output), ['hookSpecificOutput']);
+    assert.equal(output.hookSpecificOutput.hookEventName, 'PostToolUse');
+    assert.match(output.hookSpecificOutput.additionalContext, /block-tier [\s\S]*report\.docx/);
+    const past = new Date(Date.now() - 60_000);
+    utimesSync(document, past, past);
+    const older = runHook(HEDGE_COMMAND, event, env);
+    assert.deepEqual([older.status, older.stdout, older.stderr], [0, '', '']);
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
 function planGateWorkspace(label) {
   const workspaceRoot = mkdtempSync(join(tmpdir(), `litgrok-plan-gate-${label}-`));
   test.after(() => rmSync(workspaceRoot, { recursive: true, force: true }));

@@ -13,13 +13,14 @@ const RULES_PATH = fileURLToPath(new URL('../skills/lit-humanizer/rules.json', i
 const READER_EXTENSIONS = new Set(['.adoc', '.asciidoc', '.htm', '.html', '.markdown', '.md', '.mdx', '.org', '.rst', '.rtf', '.tex', '.txt']);
 const OFFICE_EXTENSIONS = new Set(['.docx', '.pptx', '.pdf']);
 const PATH_KEY = /^(?:file_?path|filename|path|output_?path|artifact_?path)$/i;
-const CONTENT_KEY = /^(?:content|new_?string|patch|replacement|text)$/i;
+const CONTENT_KEY = /^(?:contents?|new_?string|patch|replacement|text)$/i;
 const OLD_KEY = /^(?:old_?string|old_?content)$/i;
 const PROMPT_KEY = /^(?:user_?prompt|user_?message|prompt_?text)$/i;
 const READER_BASENAMES = /^(?:authors|changelog|license|notice|readme)$/i;
 
-// PostToolUse honors only "block" as a decision, so there the guard has nothing to put on stdout. Grok Build names
-// the event post_tool_use on stdin and in GROK_HOOK_EVENT; the latter still names it when stdin cannot be read.
+// Grok Build names the event pre_tool_use or post_tool_use on stdin and in GROK_HOOK_EVENT; the latter still names it
+// when stdin cannot be read. PostToolUse honors only "block" as a decision, so there the guard never answers "allow".
+const isPreToolUse = (name) => /^pre_?tool_?use$/i.test(name ?? '');
 const isPostToolUse = (name) => /^post_?tool_?use$/i.test(name ?? '');
 let postToolUse = isPostToolUse(process.env.GROK_HOOK_EVENT);
 
@@ -203,7 +204,7 @@ async function readEvent() {
 try {
   const event = await readEvent();
   postToolUse ||= isPostToolUse(event?.hookEventName);
-  if (event?.hookEventName === 'PreToolUse') {
+  if (isPreToolUse(event?.hookEventName)) {
     const target = writeTarget(event);
     if (!target) allow();
     else {
@@ -232,22 +233,28 @@ try {
         process.exitCode = 2;
       }
     }
-  } else if (event?.hookEventName === 'PostToolUse') {
+  } else if (isPostToolUse(event?.hookEventName)) {
     const rules = loadRules();
     const notes = [];
+    const found = [];
+    // Only a document this call wrote: one it merely read is the user's own.
+    const since = Date.now() - (Number(event.durationMs) || 0) - 5000;
     for (const file of postTargets(event)) {
       const target = resolve(event.cwd || process.cwd(), file);
       try {
         const stat = lstatSync(target);
         if (stat.isSymbolicLink() || !stat.isFile()) throw new Error('output is not a regular file');
+        if (stat.mtimeMs < since) continue;
         const findings = scanText(extractTextForFile(target), rules, target);
         const finding = findings.find((item) => item.severity === 'block') ?? findings.find((item) => item.severity === 'warn');
-        if (finding) notes.push(finding.severity === 'block' ? blockNote(target, finding) : `advisory ${finding.rule} in ${target}; review before delivery`);
+        if (finding) found.push(finding.severity === 'block' ? blockNote(target, finding) : `advisory ${finding.rule} in ${target}; review before delivery`);
       } catch (error) {
         notes.push(`could not inspect ${target}; output left unchanged (${error instanceof Error ? error.message : String(error)})`);
       }
     }
-    allow(notes[0]);
+    // The host hands additionalContext to the model beside the tool result; stderr stays in the hook's own record.
+    if (found.length > 0) process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: `lit-humanizer: ${found[0]}` } })}\n`);
+    allow(found[0] ?? notes[0]);
   } else allow();
 } catch (error) {
   allow(error instanceof Error ? `${error.message}; fail-open` : 'guard failed; fail-open');
