@@ -536,6 +536,22 @@ test('PostToolUse scans created DOCX, PPTX, and PDF files and reports a rebuild 
   } finally { rmSync(output, { recursive: true, force: true }); }
 });
 
+test('PostToolUse hedge guard says nothing on stdout: Grok Build accepts only "block" as a decision there', () => {
+  const output = mkdtempSync(join(tmpdir(), 'litgrok-humanizer-silent-'));
+  try {
+    const event = {
+      hookEventName: 'post_tool_use', sessionId: 'session-litgrok-driver', cwd: output, workspaceRoot: output,
+      toolName: 'run_terminal_command', toolInput: { command: 'ls' }, toolResult: '',
+    };
+    const oversized = { ...event, toolResult: 'x'.repeat(1024 * 1024) };
+    for (const [payload, env] of [[event, { GROK_HOOK_EVENT: 'post_tool_use' }], [{ ...event, hookEventName: 'PostToolUse' }, {}], [oversized, { GROK_HOOK_EVENT: 'post_tool_use' }]]) {
+      const result = runHook(HEDGE_COMMAND, payload, env);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout, '');
+    }
+  } finally { rmSync(output, { recursive: true, force: true }); }
+});
+
 function planGateWorkspace(label) {
   const workspaceRoot = mkdtempSync(join(tmpdir(), `litgrok-plan-gate-${label}-`));
   test.after(() => rmSync(workspaceRoot, { recursive: true, force: true }));

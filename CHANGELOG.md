@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Grok Build no longer shows a `post_tool_use hook … failed` line after a command or a file change. The writing check answered in a form that Grok does not take at that point.
+
 ## 1.1.22 — 2026-12-30
 
 - The automatic handoff no longer takes its setting from another project. When your project had no setting of its own and the shell had moved into a project that had one, that project's percent could make Grok write a handoff in yours.

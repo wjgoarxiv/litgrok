@@ -18,8 +18,13 @@ const OLD_KEY = /^(?:old_?string|old_?content)$/i;
 const PROMPT_KEY = /^(?:user_?prompt|user_?message|prompt_?text)$/i;
 const READER_BASENAMES = /^(?:authors|changelog|license|notice|readme)$/i;
 
+// PostToolUse honors only "block" as a decision, so there the guard has nothing to put on stdout. Grok Build names
+// the event post_tool_use on stdin and in GROK_HOOK_EVENT; the latter still names it when stdin cannot be read.
+const isPostToolUse = (name) => /^post_?tool_?use$/i.test(name ?? '');
+let postToolUse = isPostToolUse(process.env.GROK_HOOK_EVENT);
+
 const allow = (note) => {
-  process.stdout.write('{"decision":"allow"}\n');
+  if (!postToolUse) process.stdout.write('{"decision":"allow"}\n');
   if (note) process.stderr.write(`lit-humanizer: ${note}\n`);
 };
 
@@ -197,6 +202,7 @@ async function readEvent() {
 
 try {
   const event = await readEvent();
+  postToolUse ||= isPostToolUse(event?.hookEventName);
   if (event?.hookEventName === 'PreToolUse') {
     const target = writeTarget(event);
     if (!target) allow();
