@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.24 — 2026-12-30
 
 - The writing check now acts in Grok Build. It waited for the event under another name than the one Grok Build sends, so it let every write through. Now a write or edit that adds a drafting leftover such as `**Evidence:** checked output` to a document is refused, and Grok words it again. Text that was already in the file, code, plans and notes are left alone.
 - When a command makes a Word, PowerPoint or PDF file with such a leftover, Grok now gets a note about it. A file the command only read gets none.
