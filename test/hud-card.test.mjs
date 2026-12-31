@@ -139,6 +139,29 @@ test('the anatomy: title and state on the top edge, map, task, skills, and the c
   for (const row of plain.slice(1, 4)) assert.match(row, /[▁▂▃▄▅▆▇]/u, 'the sun stands over the three rows');
 });
 
+test('open rows marked as blocked stand behind the count, and go before anything else on the card is cut', (t) => {
+  const card = (plan) => sandbox(t, { ledger: TURN, stage: [...WORK.slice(0, 2), { stage: 'work', plan: { done: 3, total: 22, ...plan } }, WORK[3]] });
+  for (const next of ['4. Document the flag', '4. Show a clear error under each field of the sign-up form', undefined]) {
+    const [plain, marked] = [card({ next }), card({ next, blockedRows: 18 })];
+    let shown = 0;
+    for (let columns = 36; columns <= 124; columns += 8) {
+      const options = { columns, env: ROUND };
+      const [before, after] = [run(plain, options), run(marked, options)];
+      assertFramed(after, columns, `${next} ${columns}`);
+      assert.equal(after.lines.length, before.lines.length);
+      if (!after.plain.join('\n').includes('blocked')) {
+        assert.deepEqual(after.lines, before.lines, `${next} ${columns}: without room the card is as before`);
+        continue;
+      }
+      shown += 1;
+      const [, title = ''] = /^│ └ task 3\/22 \ue0b6.{6}\ue0b4 · 18 blocked(?: · next ▸ (.*?))?(?: {2,}.*)?│$/u.exec(after.plain[2]) ?? assert.fail(after.plain[2]);
+      assert.ok(title === (next ?? '') || cells(title) >= 15, `${columns}: "${title}"`);
+      for (const row of [0, 1, 3, 4]) assert.equal(after.plain[row].replace(/[▁-█~.*+-]/gu, ' '), before.plain[row].replace(/[▁-█~.*+-]/gu, ' '), `${columns}: only the light on the other rows may change`);
+    }
+    assert.ok(shown >= 5, `${next}: shown at ${shown} widths`);
+  }
+});
+
 test('each state names itself on the top edge', (t) => {
   const word = (name, options = {}) => {
     const state = STATES[name];

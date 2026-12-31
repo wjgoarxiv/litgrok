@@ -7,7 +7,7 @@ local HELPER = 2 * 60 * 60 -- a helper whose end was never heard is no longer co
 local FULL = 80 -- percent of the context from which on a row warns
 local ORDER = { ask = 1, failed = 2, done = 3, work = 4, rest = 5 }
 
-export type Row = { pane: number, name: string, mood: string, line: string?, count: string?, time: string?, full: string?, since: number, here: boolean }
+export type Row = { pane: number, name: string, mood: string, line: string?, count: string?, blocked: string?, time: string?, full: string?, since: number, here: boolean }
 
 local chats = {}
 
@@ -87,12 +87,14 @@ function chats.row(info: any, record: any, seen: number?, here: boolean, now: nu
 		mood = record.state
 	end
 	local done, total, context = number(record.done), number(record.total), number(record.context)
+	local blocked = number(record.blocked) or 0
 	return {
 		pane = info.pane,
 		name = title(info) or text(record.name) or "Grok",
 		mood = mood,
 		line = if mood == "ask" then text(record.question) or "A question waits in the chat." elseif mood == "failed" then "The last turn broke off." else doing(record, now),
 		count = if done and total and total > 0 then done .. "/" .. total else nil,
+		blocked = if done and total and total > 0 and blocked > 0 then blocked .. " blocked" else nil,
 		time = if mood == "rest" then nil else age(now - since),
 		full = if context and context >= FULL then context .. "%" else nil,
 		since = since,

@@ -34,13 +34,18 @@ local function row(list: any, chat: any)
 		end },
 	})
 	kit.el(button, "sign", "span", { class = "sign", text = SIGN[chat.mood] })
-	kit.el(button, "name", "span", { class = "name", text = chat.name })
-	local facts = kit.el(button, "facts", "span", { class = "facts" })
+	local top = if chat.blocked then kit.el(button, "top", "span", { class = "top" }) else button
+	kit.el(top, "name", "span", { class = "name", text = chat.name })
+	local facts = kit.el(top, "facts", "span", { class = "facts" })
 	if chat.full then
 		kit.el(facts, "full", "span", { class = "full", text = chat.full, title = "The context is nearly full" })
 	end
 	if chat.count then
-		kit.el(facts, "count", "span", { text = chat.count })
+		kit.el(facts, "count", "span", { class = "count", text = chat.count })
+	end
+	if chat.blocked then
+		local blocked = kit.el(facts, "blocked", "span", { class = "blocked" })
+		kit.el(blocked, "words", "span", { class = "words", text = "· " .. chat.blocked })
 	end
 	if chat.time then
 		kit.el(facts, "time", "span", { text = chat.time })

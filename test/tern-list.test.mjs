@@ -16,7 +16,7 @@ const real = { skip: missing ? 'Tern is not installed' : false, timeout: 120_000
 const NOT_OURS = /^(?:TERN_|GROK_|TMUX|STY$|ZELLIJ|HERDR_)/u;
 
 /** Plays a scene. CHAT(mood, pane) or CHAT(mood, pane, title) in it starts a stand-in chat. */
-function play(t, name, scene, { before, edit, homes } = {}) {
+function play(t, name, scene, { before, edit, homes, plan = '# Plan\n\n## Todos\n\n- [x] 1. One\n- [ ] 2. Two\n' } = {}) {
   const dir = mkdtempSync('/tmp/lg-tern-');
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const home = join(dir, 'home');
@@ -24,7 +24,7 @@ function play(t, name, scene, { before, edit, homes } = {}) {
   const files = join(home, '.grok', 'litgrok-tern');
   for (const path of [files, join(project, 'plans'), join(dir, 'config'), join(dir, 'scenes')]) mkdirSync(path, { recursive: true });
   writeFileSync(join(home, '.grok', 'litgrok-tern-list.json'), JSON.stringify({ schema: 'litgrok.tern-list/v1', answer: 'yes' }));
-  writeFileSync(join(project, 'plans', 'a.md'), '# Plan\n\n## Todos\n\n- [x] 1. One\n- [ ] 2. Two\n');
+  writeFileSync(join(project, 'plans', 'a.md'), plan);
   before?.(files);
   const plugin = join(dir, 'plugin');
   cpSync(join(ROOT, 'tern'), plugin, { recursive: true });
@@ -47,6 +47,9 @@ function play(t, name, scene, { before, edit, homes } = {}) {
       .filter(({ path, visible }) => visible && path.startsWith('aside#sidebar'))
       .map(({ path }) => path.split('>').at(-1))
       .filter((node) => /^button.*\.chat\b/u.test(node)),
+    boxes: (shot, part) => JSON.parse(readFileSync(join(out, name, `${shot}.layout.json`), 'utf8')).elements
+      .filter(({ path }) => path.startsWith('aside#sidebar') && new RegExp(`^span\\.${part}\\b`, 'u').test(path.split('>').at(-1)))
+      .map(({ rect: [left, top, width] }) => ({ left, top, width, right: left + width })),
   };
 }
 const moods = (rows) => rows.map((node) => /\.(ask|failed|done|work|rest)\b/u.exec(node)?.[1]);
@@ -124,6 +127,31 @@ click ".head"
 wait 1500
 expect-node ".chat.ask + .chat.ask + .chat.ask + .chat.rest"
 `);
+});
+
+test('a row says how many open rows of the plan are blocked, and leaves it out before it cuts the name', real, (t) => {
+  const { boxes } = play(t, 'blocked', `CHAT(work, 2, Export)
+${TAB}CHAT(work, 4, Export of the invoices and all of the letters)
+${TAB}${REAL_PAUSE}wait 2500
+shot list
+expect-node ".chat .blocked"
+run "cp home/.grok/litgrok-tern/2.json with.json"
+run "sed 's/,.blocked.:1//' with.json > home/.grok/litgrok-tern/2.json"
+wait 2500
+shot gone
+run "cp with.json home/.grok/litgrok-tern/2.json"
+wait 2500
+shot back
+`, { plan: '# Plan\n\n## Todos\n\n- [x] 1. One\n- [ ] 2. Two\n  BLOCKED: a key is missing\n- [ ] 3. Three\n' });
+  const [short, long] = ['name', 'count', 'blocked', 'words'].map((part) => boxes('list', part)).reduce(([a, b], found) => [[...a, found[0]], [...b, found[1]]], [[], []]);
+  const [name, count, blocked, words] = short;
+  assert.ok(blocked.left >= count.right - 1 && blocked.width > 40 && Math.abs(words.top - count.top) < 1, `beside the count: ${JSON.stringify(short)}`);
+  assert.ok(name.right <= count.left);
+  assert.ok(long[3].top >= long[2].top + 17, `out of sight: ${JSON.stringify(long)}`);
+  assert.ok(long[0].width > name.width);
+  assert.deepEqual([boxes('gone', 'blocked').length, boxes('gone', 'name').length], [1, 2], 'the mark went from one row');
+  for (const part of ['name', 'count', 'blocked', 'line']) assert.deepEqual(boxes('back', part), boxes('list', part), `${part}: back in its place`);
+  for (const [at, { top }] of boxes('gone', 'line').entries()) assert.ok(boxes('gone', 'name')[at].top < top);
 });
 
 test('a chat that was killed does not come back with the next program of its pane, and files left behind go', real, (t) => {

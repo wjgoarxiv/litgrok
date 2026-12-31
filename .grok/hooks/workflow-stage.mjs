@@ -223,6 +223,7 @@ function validState(state, sessionId) {
     && (state.active === undefined || (typeof state.active === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/iu.test(state.active)))
     && (state.planPath === undefined || (typeof state.planPath === 'string' && PLAN_PATH.test(state.planPath)))
     && (state.plan === null || (isCount(state.plan?.done) && isCount(state.plan?.total) && state.plan.done <= state.plan.total
+      && (state.plan.blockedRows === undefined || (isCount(state.plan.blockedRows) && state.plan.blockedRows <= state.plan.total - state.plan.done))
       && (state.plan.next === undefined || (typeof state.plan.next === 'string' && [...state.plan.next].length <= MAX_NEXT_CHARACTERS && !/[\u0000-\u001f\u007f-\u009f]/u.test(state.plan.next)))))
     && (state.test === null || (['pass', 'fail'].includes(state.test?.verdict) && (state.test.count === undefined || isCount(state.test.count)) && isTime(state.test.at)))
     && isTime(state.updatedAt);

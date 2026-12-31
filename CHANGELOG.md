@@ -8,6 +8,7 @@
 - The line in the end report that puts your project back now works after an install with `npm exec`: it begins with `npm exec --yes --package @litfamily/litgrok@latest`. Before, it named a command that such an install does not put on your computer.
 - If you use the Tern terminal, its sidebar can now list your Grok chats. A chat that waits for you stands first, with its question and how long it has waited, and a click leads there. The install asks once whether you want the list, and Enter means no. `litgrok tern on`, `off` and `status` do the same later.
 - While the list is on, LitGrok keeps one small file for each open chat in `~/.grok/litgrok-tern`. The file goes when the chat ends, and `litgrok tern off` removes them all. Chats inside tmux, screen, Zellij or herdr are not listed.
+- When open rows of a plan are marked `BLOCKED` or `IMPOSSIBLE`, the framed status card and the list in Tern now say how many, behind the plan's count: `3/22 … 18 blocked`. Before, a run that waited on you could look as if it had hardly begun. Where there is little room the number is left out first, and a plan without such rows looks as before.
 
 ## 1.1.24 — 2026-12-30
 

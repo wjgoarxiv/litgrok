@@ -126,9 +126,10 @@ export function noteTernPane({ event, payload = {}, sessionId, cwd, ledgerFile =
   }
   if (event === 'SubagentStart' || event === 'SubagentStop') next.helpers = helpersOf(records(), now);
   const flow = ledgerFile ? readWorkflowState(workflowStatePath(ledgerFile), sessionId) : null;
-  for (const key of ['stage', 'done', 'total', 'context']) delete next[key];
+  for (const key of ['stage', 'done', 'total', 'blocked', 'context']) delete next[key];
   if (flow?.stage) next.stage = flow.stage;
   if (flow?.plan) Object.assign(next, { done: flow.plan.done, total: flow.plan.total });
+  if (flow?.plan?.blockedRows > 0) next.blocked = flow.plan.blockedRows;
   const context = readContextRecord(sessionId, env)?.usedPercentage;
   if (typeof context === 'number') next.context = Math.round(context);
 

@@ -165,6 +165,22 @@ test('plan progress reads the newest plan that has task rows and ignores fenced 
   assert.deepEqual(planProgress(workspace), { done: 2, total: 2 }, 'a finished plan has no next task');
 });
 
+test('open rows with a BLOCKED or IMPOSSIBLE line under them are counted, and only their number is kept', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'litgrok-workflow-blocked-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  planFile(root, 'a.md', ['- [x] 1. a', '  BLOCKED: gone since', '- [ ] 2. b', '  BLOCKED: needs hunter2', '- [ ] 3. c', '  - IMPOSSIBLE: no such host', '- [ ] 4. d', '  the word BLOCKED: in a sentence', '- [ ] 5. e', ''].join('\n'));
+  assert.deepEqual(planProgress(root), { done: 1, total: 5, next: '2. b', blockedRows: 2 });
+  planFile(root, 'a.md', '- [x] 1. a\n  BLOCKED: gone since\n- [ ] 2. b\n');
+  assert.deepEqual(planProgress(root), { done: 1, total: 2, next: '2. b' }, 'none is no number');
+  planFile(root, 'a.md', '# Plan\n\n  BLOCKED: no rows here\n');
+  assert.equal(planProgress(root), null);
+
+  const file = join(root, 'session.jsonl');
+  updateWorkflowState(file, SESSION, { stage: 'work', plan: { done: 1, total: 5, next: '2. b', blockedRows: 2 } });
+  assert.equal(readWorkflowState(workflowStatePath(file), SESSION).plan.blockedRows, 2);
+  for (const blockedRows of [5, -1, 1.5, 'needs hunter2']) assert.throws(() => updateWorkflowState(file, SESSION, { plan: { done: 1, total: 5, blockedRows } }), /WORKFLOW_STATE_INVALID/u, `${blockedRows}`);
+});
+
 test('the workflow snapshot keeps the stage path, closes a stage at its stop and reaches done only after a finished review', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'litgrok-workflow-state-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));

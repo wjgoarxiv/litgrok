@@ -18,6 +18,8 @@ const TRACK = [42, 36, 64];
 const PILL_STEPS = 4;
 const EDGE_STEPS = 12;
 const GAUGE_CELLS = 7;
+// The blocked rows are named only where this much of the next task's title stays beside them.
+const TITLE_CELLS = 16;
 export { MIN_CARD_CELLS };
 // A wider card would spend Grok's 1024 characters on empty cells.
 const MAX_CARD_CELLS = 200;
@@ -358,8 +360,11 @@ export function cardLines(card) {
     if (plan?.total > 0) {
       const task = [segment(`task ${plan.done}/${plan.total} ${' '.repeat(GAUGE_CELLS + 1)}`, () => (
         `${dim('task ')}${white(`${plan.done}`, true)}${dim(`/${plan.total}`)} ${gauge((plan.done / plan.total) * 100, GAUGE_CELLS + 1, tone === 'turn' ? AMBER : ROLES.accent, round)}`))];
+      const ahead = `next ${glyphs.next} `;
+      const blocked = `${plan.blockedRows} blocked`;
+      const beside = card.next ? 3 + width(ahead) + Math.min(TITLE_CELLS, width(card.next)) : 0;
+      if (plan.blockedRows > 0 && width(`│ ${glyphs.elbow} ${task[0].text} · ${blocked}`) + beside <= W - 2) task.push(segment(blocked, dim, { drop: 5.5 }));
       if (card.next) {
-        const ahead = `next ${glyphs.next} `;
         task.push(segment(`${ahead}${card.next}`, (text) => `${dim(ahead)}${white(text.slice(ahead.length))}`, {
           drop: 5, clip: 6, minCells: width(ahead) + 8, shrink: (cells) => `${ahead}${clipCells(card.next, cells - width(ahead), ellipsis)}`,
         }));

@@ -207,6 +207,23 @@ test('the file names the discipline, the stage and the plan count', (t) => {
   chat.after('Edit');
   assert.equal(chat.read().done, 1);
   assert.equal(chat.read().total, 2);
+  assert.equal('blocked' in chat.read(), false);
+});
+
+test('the file says how many open rows of the plan are blocked, never why, and forgets it with the mark', (t) => {
+  const chat = desk(t);
+  const plan = join(chat.project, 'plans', 'a.md');
+  mkdirSync(dirname(plan));
+  writeFileSync(plan, '# Plan\n\n## Todos\n\n- [x] 1. One\n- [ ] 2. Two\n  BLOCKED: needs hunter2\n- [ ] 3. Three\n');
+  chat.start();
+  chat.prompt('lit plan the export');
+  chat.after('Edit');
+  assert.equal(chat.read().blocked, 1);
+  assert.doesNotMatch(readFileSync(chat.file(), 'utf8'), /hunter2/u);
+  writeFileSync(plan, '# Plan\n\n## Todos\n\n- [x] 1. One\n- [x] 2. Two\n  BLOCKED: needs hunter2\n- [ ] 3. Three\n');
+  chat.after('Edit');
+  assert.equal(chat.read().done, 2);
+  assert.equal('blocked' in chat.read(), false);
 });
 
 test('helpers at work are counted, and a helper that ends does not end the turn', (t) => {
