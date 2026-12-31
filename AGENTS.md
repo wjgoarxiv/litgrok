@@ -12,7 +12,10 @@ font files `SymbolsNerdFontMono-Regular.ttf` and `SymbolsNerdFontMono-LICENSE.tx
 manifest at `~/.grok/litgrok-icon-font.json`, and `~/.grok/litgrok-hud.json` keeps that run's time and the `--glyphs` choice, and the colour depth (`truecolor` or `256`) that `install --user --status-line` positively observed in a real terminal (never from silence, SSH or tmux). The `litgrok auto-handoff`
 command is the one other writer: it saves `.grok/litgrok/auto-handoff.json` in the project on the
 user's request (so does `litgrok start-work autonomy <mode>` with `~/.grok/litgrok-autonomy.json`), the one answer `litgrok install` remembers about the extension pack is `~/.grok/litgrok-extensions-offer.json`, and the opt-in status-line command keeps a per-session context record in the
-temporary HUD state root. The package-owned hooks keep four more kinds of project state under
+temporary HUD state root. The list of chats for the Tern terminal is opt-in too (`bin/tern-list.mjs`): one y/N question at the end of
+an install, or `litgrok tern on|off`, lets Tern copy the plugin in `tern/` and keeps the answer in `~/.grok/litgrok-tern-list.json`.
+Only while that answer is a yes do the hooks write one file for each chat to `~/.grok/litgrok-tern/` (`.grok/hooks/tern-pane.mjs`). A
+linked, edited or foreign plugin of that name is never changed. The package-owned hooks keep four more kinds of project state under
 `.grok/litgrok/`: the session ledger, a handoff packet per session written by `PreCompact` and reloaded
 once by `PreToolUse` (`handoff/`, off with `LITGROK_COMPACT_HANDOFF=0`), `notices.jsonl`, a hash and
 time per notice already printed, and the lit-plan approval records (`goal/owner.json`, `goal/answer.json` and the
@@ -59,7 +62,7 @@ the npm package; `test/cursor-plugin.test.mjs` holds that shape.
 
 The approved product surface includes `package.json`, the bilingual READMEs,
 license, changelog, repository cover sources and curated npm README assets, `docs/`, `AGENTS.md`, `.gitignore`,
-`bin/litgrok.mjs`, `.grok/skills/`, `.grok/rules/`, and `.grok/hooks/`.
+`bin/litgrok.mjs`, `tern/`, `.grok/skills/`, `.grok/rules/`, and `.grok/hooks/`.
 Installer and static-contract tests belong under `test/`.
 
 ## Grok-native contract

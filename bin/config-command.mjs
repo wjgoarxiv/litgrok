@@ -26,6 +26,7 @@ export const CONFIG_SCHEMA = Object.freeze({
   notify: Object.freeze({ choices: ['off', 'finish', 'finish+sound'], defaultValue: 'off' }),
   glyphs: Object.freeze({ choices: ['auto', 'round', 'square'], defaultValue: 'auto' }),
   motion: Object.freeze({ choices: ['full', 'subtle', 'off'], defaultValue: 'full' }),
+  spinner: Object.freeze({ choices: ['on', 'off'], defaultValue: 'on' }),
   look: Object.freeze({ choices: ['on', 'still', 'off'], defaultValue: 'on' }),
   club: Object.freeze({ choices: ['on', 'off'], defaultValue: 'on' }),
   band: Object.freeze({ choices: ['always', 'auto', 'off'], defaultValue: 'always' }),
@@ -36,7 +37,7 @@ export const CONFIG_SCHEMA = Object.freeze({
 export const CONFIG_KEYS = Object.freeze(Object.keys(CONFIG_SCHEMA));
 
 const JSON_STORE_KEYS = new Set([
-  'receiptGate', 'verifyNudge', 'mark', 'attribution', 'notify', 'motion', 'look', 'club', 'band', 'autoUpdate', 'permissionMode',
+  'receiptGate', 'verifyNudge', 'mark', 'attribution', 'notify', 'motion', 'spinner', 'look', 'club', 'band', 'autoUpdate', 'permissionMode',
 ]);
 
 export function configFilePath(env = process.env) {

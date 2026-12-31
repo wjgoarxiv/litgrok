@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // No completion-summary field is documented, so this records only the documented turn-end event and identity.
-import { appendSessionRecord, readLedgerRecords, recordPassiveEvent } from './record-passive-event.mjs';
+import { appendSessionRecord, noteTern, readLedgerRecords, recordPassiveEvent } from './record-passive-event.mjs';
 import { PLAN_GATE_SIGNAL, evaluatePlanGate, evaluateQualityGates } from './plan-gate.mjs';
 import { evaluateAutoHandoff } from './auto-handoff-gate.mjs';
 import { GOAL_SIGNAL, LOOP_SIGNAL, START_SIGNAL, closeGoalOwner, goalTurnEnd } from './lit-goal.mjs';
@@ -156,4 +156,5 @@ let runClosed = false;
       process.stderr.write(`LitGrok workflow state: ${error instanceof Error ? error.message : String(error)}\n`);
     }
   }
+  await noteTern('Stop', observed, { held, parked: () => activeRun(observed.environment.realWorkspaceRoot, observed.environment.sessionId)?.parked?.length ?? 0 });
 }

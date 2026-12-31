@@ -476,6 +476,9 @@ test('the real installer answers keys in a real terminal and then ends', { skip:
     assert.match(screen(), pattern);
   };
   try {
+    // A no that was given before: this run does not ask about Tern on a computer that has it.
+    mkdirSync(join(box.home, '.grok'), { recursive: true });
+    writeFileSync(join(box.home, '.grok', 'litgrok-tern-list.json'), '{"schema":"litgrok.tern-list/v1","answer":"no"}\n');
     const quoted = [process.execPath, BIN].map((part) => `'${part.replaceAll("'", "'\\''")}'`).join(' ');
     const command = `cd '${box.home}' && env -i PATH=/usr/bin:/bin HOME='${box.home}' TERM=xterm-256color COLORTERM=truecolor LANG=en_US.UTF-8 ${quoted} install --user; echo "ENDED $?"; sleep 30`;
     assert.equal(tmux('-f', '/dev/null', 'new-session', '-d', '-x', '80', '-y', '30', command).status, 0);

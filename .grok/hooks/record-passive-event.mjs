@@ -89,6 +89,20 @@ const LIT_PLAN_ROUTE = new RegExp(`${ROUTE_START}lit-plan(?=$|[^\\w-])`, 'imu');
 // run as the prompt's last word, as the workflow row reads them.
 const HUD_DISCIPLINE_PATTERN = new RegExp(`${ROUTE_START}(lit-scientific-visualization|lit-handoff|lit-brainstorm|lit-adhd|lit-now|lit-rewind|autoconference|autoresearch|lit-plan|litwork|review-work|lit)(?=$|[^\\w-])`, 'imu');
 const HUD_TRAILING_RUN = /(?:^|\s)\/?(litwork|lit)[\s.!?。]*$/iu;
+// The folders of .grok/skills; a test keeps the two the same.
+export const SHIPPED_SKILLS = Object.freeze([
+  'autoconference', 'autoresearch', 'browser-drive', 'comment-checker', 'debugging', 'deep-interview', 'frontend-ui-ux',
+  'lit-adhd', 'lit-brainstorm', 'lit-burnoff', 'lit-burnoff-file', 'lit-code', 'lit-commit', 'lit-comprehend', 'lit-crucible',
+  'lit-diagram-drawer', 'lit-docx', 'lit-handoff', 'lit-hijack', 'lit-humanizer', 'lit-init', 'lit-plan', 'lit-pptx',
+  'lit-schematic', 'lit-scientific-visualization', 'lit-team', 'lit-typographic-motion', 'lit-xlsx', 'litgoal', 'litgrok',
+  'litresearch', 'litwork', 'lsp', 'lsp-setup', 'readme-studio', 'refactor', 'review-work', 'rules', 'start-work',
+  'structural-search', 'ultra-brainstorm', 'visual-qa', 'wikify',
+]);
+// A skill called by its slash name at the start of the prompt. Further in, a slash name is mostly a mention, so it
+// counts there only when the prompt also ends in `lit`.
+const SKILL_NAME = String.raw`\/(?:litgrok:)?(${SHIPPED_SKILLS.join('|')})(?=$|[^\w:/-])`;
+const HUD_NAMED_CALL = new RegExp(String.raw`^\s*${SKILL_NAME}`, 'iu');
+const HUD_NAMED_INSIDE = new RegExp(String.raw`\s${SKILL_NAME}`, 'iu');
 
 export function visiblePromptText(prompt) {
   let fence = null;
@@ -112,7 +126,8 @@ export function visiblePromptText(prompt) {
 function hudDisciplineFromPrompt(prompt) {
   if (typeof prompt !== 'string') return null;
   const visible = visiblePromptText(prompt);
-  const match = HUD_DISCIPLINE_PATTERN.exec(visible) ?? HUD_TRAILING_RUN.exec(visible);
+  const trailing = HUD_TRAILING_RUN.exec(visible);
+  const match = HUD_NAMED_CALL.exec(visible) ?? HUD_DISCIPLINE_PATTERN.exec(visible) ?? (trailing && HUD_NAMED_INSIDE.exec(visible)) ?? trailing;
   if (!match) return null;
   const token = match[1].toLowerCase();
   if (token === 'lit') return 'litwork';
@@ -458,6 +473,21 @@ export function appendSessionRecord(ledgerFile, baseRecord, fields) {
 let lastEvent = null;
 export const lastReadEvent = () => lastEvent;
 
+/** The Tern sidebar list's file of this pane (tern-pane.mjs), only inside a Tern pane; a failure changes nothing here. */
+export async function noteTern(event, observed, fields = {}) {
+  if (!process.env.TERN_PANE) return;
+  try {
+    const { noteTernPane } = await import('./tern-pane.mjs');
+    const { environment, ledgerFile } = observed;
+    noteTernPane({
+      event, payload: observed.event, sessionId: environment.sessionId, cwd: environment.eventCwd, ledgerFile, discipline: observed.discipline,
+      records: () => readLedgerRecords(ledgerFile, environment.sessionId), ...fields,
+    });
+  } catch {
+    // The list then shows what it knew before.
+  }
+}
+
 export async function recordPassiveEvent(expectedEvent) {
   try {
     const event = await readEvent();
@@ -540,7 +570,10 @@ export async function recordPassiveEvent(expectedEvent) {
         discipline: hudDiscipline,
       });
     }
-    return { environment, event, ledgerFile, record, entry, before };
+    const observed = { environment, event, ledgerFile, record, entry, before, discipline: hudDiscipline };
+    // These two know only at their end whether the chat works on.
+    if (expectedEvent !== 'UserPromptSubmit' && expectedEvent !== 'Stop') await noteTern(expectedEvent, observed);
+    return observed;
   } catch (error) {
     const code = error instanceof RecorderError ? error.code : 'RECORDER_FAILED';
     process.stderr.write(`LitGrok passive hook recorder: ${code}\n`);

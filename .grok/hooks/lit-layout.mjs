@@ -140,6 +140,8 @@ export function painter(depth) {
     depth,
     fg: (text, role, bold = false) => (depth && text ? `${bold ? '\u001b[1m' : ''}${sgr(ROLES[role], depth)}${text}\u001b[0m` : text),
     hue: (text, rgb, bold = false) => (depth && text ? `${bold ? '\u001b[1m' : ''}${sgr(rgb, depth)}${text}\u001b[0m` : text),
+    // Bold cells, each in its own hue. Bold and the reset stand once, since every escape counts toward Grok's cut.
+    hues: (cells, rgbAt) => (depth && cells.length > 0 ? `\u001b[1m${cells.map((cell, index) => `${sgr(rgbAt(index), depth)}${cell}`).join('')}\u001b[0m` : cells.join('')),
   };
 }
 

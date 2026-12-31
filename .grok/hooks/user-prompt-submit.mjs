@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { HOST_LIMIT, runAutoHandoff } from './auto-handoff.mjs';
 import { noteLitgoalPrompt } from './lit-loop-goal.mjs';
 import { answerGoalPrompt, closeGoalOwner, offerLoopGoal, readGoalOwner, recordGoHint } from './lit-goal.mjs';
-import { appendSessionRecord, lastReadEvent, recordPassiveEvent } from './record-passive-event.mjs';
+import { appendSessionRecord, lastReadEvent, noteTern, recordPassiveEvent } from './record-passive-event.mjs';
 import { recordSkillPlan } from './skill-plan.mjs';
 import { planProgress } from './plan-progress.mjs';
 import { activeRun, applyAnswer, newestPlan, readRun, recordNamedReads, startChoice, startRun } from './start-work-run.mjs';
@@ -67,6 +67,13 @@ function checkBackReport(projectRoot, { now = Date.now() } = {}) {
   return `LitGrok check-back (from saved state; nothing ran):\n${lines.map((line) => `- ${line}`).join('\n')}`;
 }
 
+// A blocked prompt starts no turn; its reason is what the user reads.
+let blocked = false;
+const block = (reason) => {
+  blocked = true;
+  process.stdout.write(`${JSON.stringify({ decision: 'block', reason })}\n`);
+};
+
 const observed = await recordPassiveEvent('UserPromptSubmit');
 let started = null;
 // `lit check-back` (checkBackReport above) and `lit-handoff auto …` are answered by this hook: the answer is the block
@@ -111,7 +118,7 @@ if (answeredHere) {
     } else {
       reason = checkBackReport(root);
     }
-    process.stdout.write(`${JSON.stringify({ decision: 'block', reason })}\n`);
+    block(reason);
   } catch (error) {
     process.stderr.write(`LitGrok check-back: ${error instanceof Error ? error.message : String(error)}\n`);
   }
@@ -129,18 +136,18 @@ if (!answeredHere) try {
       if (owner?.closed?.why === 'lit cancel' && typeof owner.condition === 'string') answer.reason += ` LitGrok goal [lit:${owner.id}] is closed; if you pasted its /goal line, type /goal clear too.`;
     }
     if (answer?.block) {
-      process.stdout.write(`${JSON.stringify({ decision: 'block', reason: answer.reason })}\n`);
+      block(answer.reason);
     } else if (!answer) {
       const choice = started ? null : startChoice(projectRoot, event.prompt);
       const planPath = started?.plan ?? choice?.plan ?? null;
       // No plan named and not exactly one open: the user picks; nothing starts.
-      if (choice?.choose) process.stdout.write(`${JSON.stringify({ decision: 'block', reason: `LitGrok start-work: ${choice.choose.length} plans are open (${choice.choose.join(', ')}). Type \`start-work <plan>\` with the one to run; nothing started.` })}\n`);
-      if (choice?.none) process.stdout.write(`${JSON.stringify({ decision: 'block', reason: 'LitGrok start-work: there is no open plan in plans/ (a plan with an unticked row); nothing started.' })}\n`);
+      if (choice?.choose) block(`LitGrok start-work: ${choice.choose.length} plans are open (${choice.choose.join(', ')}). Type \`start-work <plan>\` with the one to run; nothing started.`);
+      if (choice?.none) block('LitGrok start-work: there is no open plan in plans/ (a plan with an unticked row); nothing started.');
       const run = planPath ? startRun({ projectRoot, sessionId, planPath, approvedScopeHash: started?.scopeHash ?? null }) : null;
       if (run?.run) recordNamedReads({ projectRoot, sessionId, prompt: event.prompt });
       if (run && observed?.ledgerFile) appendSessionRecord(observed.ledgerFile, observed.record, { signal: run.run ? 'start-work-run-started' : 'start-work-run-refused' });
       // A start refused because another session's live run owns the project: one sentence the user sees.
-      if (run?.tellUser) process.stdout.write(`${JSON.stringify({ decision: 'block', reason: run.refused })}\n`);
+      if (run?.tellUser) block(run.refused);
     }
   }
 } catch (error) {
@@ -158,3 +165,6 @@ if (observed?.ledgerFile && !answeredHere) {
     process.stderr.write(`LitGrok skill plan: ${error instanceof Error ? error.message : String(error)}\n`);
   }
 }
+
+if (observed && !blocked) await noteTern('UserPromptSubmit', observed);
+else if (observed) await noteTern('Answered', observed, { parked: () => activeRun(observed.environment.realWorkspaceRoot, observed.environment.sessionId)?.parked?.length ?? 0 });

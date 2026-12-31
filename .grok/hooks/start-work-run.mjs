@@ -1237,7 +1237,7 @@ function skippedText(run, projectRoot) {
 }
 
 const restoreLine = (run) => (run.fileSnapshot?.ok
-  ? `To put the project back as it was when the run started: ${codeSpan(`litgrok start-work restore ${run.workId}`)} (add \`--exact\` to also remove files made since). What it replaces or removes is kept in \`.grok/litgrok/restored-over/\`.${leftOutText(run.fileSnapshot) ? ` The restore point ${leftOutText(run.fileSnapshot)}; a change or a delete in there cannot be undone.` : ''}`
+  ? `To put the project back as it was when the run started: ${codeSpan(`npm exec --yes --package @litfamily/litgrok@latest -- litgrok start-work restore ${run.workId}`)} (add \`--exact\` to also remove files made since). What it replaces or removes is kept in \`.grok/litgrok/restored-over/\`.${leftOutText(run.fileSnapshot) ? ` The restore point ${leftOutText(run.fileSnapshot)}; a change or a delete in there cannot be undone.` : ''}`
   : '');
 
 /** What a zero-touch run says when it stops by itself: rows done, BLOCKED rows with reasons, skipped steps, the restore command. */

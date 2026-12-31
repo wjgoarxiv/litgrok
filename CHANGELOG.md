@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- The status card now lights for every LitGrok skill you call by name, such as `/lit-team` or `/litresearch`, also as `/litgrok:lit-team`, and shows that skill's name. Before, only some names did.
+- In a terminal that draws round ends, the one-line status row keeps the model's name and the whole word `lit-now` while `lit now` runs. Its colours made the row too long for Grok Build, so both were cut.
+- While Grok works and no stage is known, the status card now says a fire word such as `KINDLING` or `BLAZING` where it said `RUNNING`, a new one every ten seconds. Stage names, `YOUR TURN`, `DONE` and `ERROR` stay. `litgrok config spinner off` brings `RUNNING` back.
+- The line in the end report that puts your project back now works after an install with `npm exec`: it begins with `npm exec --yes --package @litfamily/litgrok@latest`. Before, it named a command that such an install does not put on your computer.
+- If you use the Tern terminal, its sidebar can now list your Grok chats. A chat that waits for you stands first, with its question and how long it has waited, and a click leads there. The install asks once whether you want the list, and Enter means no. `litgrok tern on`, `off` and `status` do the same later.
+- While the list is on, LitGrok keeps one small file for each open chat in `~/.grok/litgrok-tern`. The file goes when the chat ends, and `litgrok tern off` removes them all. Chats inside tmux, screen, Zellij or herdr are not listed.
+
 ## 1.1.24 — 2026-12-30
 
 - The writing check now acts in Grok Build. It waited for the event under another name than the one Grok Build sends, so it let every write through. Now a write or edit that adds a drafting leftover such as `**Evidence:** checked output` to a document is refused, and Grok words it again. Text that was already in the file, code, plans and notes are left alone.

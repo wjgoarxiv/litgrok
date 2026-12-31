@@ -697,7 +697,7 @@ test('a wrap-up ends the run with one report: rows done, BLOCKED reasons, skippe
   assert.match(report, /Blocked: 2\. Second row \(BLOCKED: needs the release token\)\./u);
   assert.match(report, /^1\. `git pu[s]h origin main` \(a: forbidden action\)$/mu);
   assert.match(report, /^2\. `bash <<'EOF'` \(4 lines; a: forbidden action\)$/mu, 'a multi-line step reads as its first line and a count');
-  assert.match(report, new RegExp(`litgrok start-work restore ${started.workId}`, 'u'));
+  assert.match(report, new RegExp(`\`npm exec --yes --package @litfamily/litgrok@latest -- litgrok start-work restore ${started.workId}\``, 'u'));
   assert.doesNotMatch(report, /lit approve|lit deny|lit skip-row|Answer with/u, 'it asks nothing');
   const run = current(fx);
   assert.equal(run.status, 'ended');

@@ -513,6 +513,21 @@ The row runs as a status command, so the hook count stays at twelve.
 
 </details>
 
+### Your chats in the sidebar of Tern
+
+With a few Grok chats open in different tabs, it is easy to miss the one that has stopped and waits for you. If you use the Tern terminal, LitGrok can keep a list of them in its sidebar. A chat that asks stands on top with its question and how long it has waited, and a click takes you there.
+
+When an install finds Tern on your computer, it asks once whether you want the list. Enter means no, and LitGrok remembers that. You can change your mind at any time:
+
+```bash
+npm exec --yes --package @litfamily/litgrok@latest -- litgrok tern on
+npm exec --yes --package @litfamily/litgrok@latest -- litgrok tern off
+```
+
+Below the chats that ask stand those that broke off or have finished, then those at work with their skill, stage and plan count, then those at rest. A mark such as `91%` warns that a chat's context is nearly full; LitGrok knows it only while the [status row](#an-optional-status-row) and [automatic handoff](#automatic-handoff-in-detail) are both on. Click the heading to fold the list. The command **Next Grok chat that needs me** in Tern's palette goes from one waiting chat to the next.
+
+The list knows your chats from small files that LitGrok's hooks write, so the hooks must be [trusted](#your-first-session). A chat inside tmux, screen, Zellij or herdr is not in the list. The list is for Tern on this computer, not for Tern on a phone, and an install in WSL cannot add it to Tern for Windows. The [reference](./reference.md#chat-list-in-tern-opt-in) says what the files hold and when they go.
+
 ### Safety and uninstall
 
 To see every destination before anything is written, add `--dry-run`:
@@ -544,7 +559,7 @@ If you installed from a local package, remove it with the same package in the sa
 npm exec --yes --package "$LITGROK_PACK" -- litgrok uninstall
 ```
 
-A user uninstall backs up `~/.grok/config.toml`, then takes out only the status-line keys LitGrok wrote and you left unchanged. Your other settings stay as they are. To update LitGrok, run `install` again.
+A user uninstall backs up `~/.grok/config.toml`, then takes out only the status-line keys LitGrok wrote and you left unchanged. Your other settings stay as they are. An uninstall also takes the [list of chats](#your-chats-in-the-sidebar-of-tern) out of Tern and removes its files; a project uninstall leaves them while LitGrok is still in `~/.grok`. To update LitGrok, run `install` again.
 
 A few things stay with you. Trusting hooks, creating the Git root, signing in and choosing a model all happen in Grok Build, and the installer leaves them, and your API keys, untouched. One hook, the hedge guard, stops vague hedging wording before it is written into a deliverable; if the host has an error, it steps aside and lets the write through (it is fail-open). The package tests check the files we ship. To see what your own session loaded, open it from the repository root and check `/hooks` and `grok inspect --json`. [Host boundaries and verification](./reference.md#verify).
 
@@ -559,7 +574,9 @@ its effort, the session's cost and the Git branch. Once a prompt starts a skill,
 LIT card. Read it from top to bottom:
 
 - **Top edge:** the skill and how long the turn has run, the tool calls and subagents so far, and the turn's state, such as
-  `WORK ●`, `DONE ✓` or `YOUR TURN`. Subagents that are still running stay counted after the turn ends.
+  `WORK ●`, `DONE ✓` or `YOUR TURN`. Subagents that are still running stay counted after the turn ends. With no stage to name,
+  a running turn shows a fire word such as `KINDLING ●`, a new one every ten seconds; `litgrok config spinner off` shows
+  `RUNNING ●` instead.
 - **Map:** the stages of the work, such as `plan ✓ ━━ work 3/7 ━━ review · ── done ·`; stages behind you carry a tick, and
   the one you are in is lit with the plan tasks checked so far. The tool running right now is at the right.
 - **Task:** how far the plan is, as a gauge, and the next open task.
@@ -687,7 +704,7 @@ Most of LitGrok needs no command: you type `lit` and work. These commands look a
 project folder, as `npm exec --yes --package @litfamily/litgrok@latest -- litgrok <command>`, or as plain
 `litgrok <command>` when the package is installed globally.
 
-- `litgrok config [<key> [<value>]]` — lists all LitGrok settings (`autonomy`, `receiptGate`, `verifyNudge`, `mark`, `agentFile`, `attribution`, `notify`, `glyphs`, `motion`, `look`, `club`, `band`, `autoUpdate`, `permissionMode`) or changes one. The choices and defaults are `autonomy` `zero-touch` or `ask`; `receiptGate` `off`, `shadow` (default) or `enforce`; `verifyNudge` `on` or `off` (default); `notify` `off` (default), `finish` or `finish+sound`; `glyphs` `auto`, `round` or `square`; `motion` `full`, `subtle` or `off`; `autoUpdate` `on` or `off`; `permissionMode` `safe`, `balanced` or `yolo`. `attribution` (`keep` or `off`) is a saved preference that nothing reads yet; Grok Build has no documented key for it. `mark`, `look`, `club` and `band` are saved display choices of LitGrok's own that no card reads yet. Everything lives in files under `~/.grok/` that LitGrok owns, and none of it edits Grok Build's own `config.toml`.
+- `litgrok config [<key> [<value>]]` — lists all LitGrok settings (`autonomy`, `receiptGate`, `verifyNudge`, `mark`, `agentFile`, `attribution`, `notify`, `glyphs`, `motion`, `spinner`, `look`, `club`, `band`, `autoUpdate`, `permissionMode`) or changes one. The choices and defaults are `autonomy` `zero-touch` or `ask`; `receiptGate` `off`, `shadow` (default) or `enforce`; `verifyNudge` `on` or `off` (default); `notify` `off` (default), `finish` or `finish+sound`; `glyphs` `auto`, `round` or `square`; `motion` `full`, `subtle` or `off`; `spinner` `on` (default) or `off`, the fire words on the status card; `autoUpdate` `on` or `off`; `permissionMode` `safe`, `balanced` or `yolo`. `attribution` (`keep` or `off`) is a saved preference that nothing reads yet; Grok Build has no documented key for it. `mark`, `look`, `club` and `band` are saved display choices of LitGrok's own that no card reads yet. Everything lives in files under `~/.grok/` that LitGrok owns, and none of it edits Grok Build's own `config.toml`.
 - `litgrok start-work autonomy [ask|zero-touch]` — prints or sets how a plan run behaves; the same switch as `config autonomy`. `litgrok start-work restore <run id> [--exact]` puts the project back as it was when a run began. `litgrok start-work lane-finalize [--session-id <id>]` closes a helper lane whose stop never arrived. [The plan run, step by step](#the-plan-run-no-questions-or-asking).
 - `litgrok why "<prompt>"` — prints the workflow, the rule that chose it, the runner-up, the rung and the skill plan a prompt takes, from the same code the prompt hook uses. It reads and writes no state.
 - `litgrok evidence` — prints each goal criterion with its text and evidence note, the helper lanes `laneState` reads from the session ledger, and the quality-gate signals that ledger already holds. It does not change those files. An empty section says `empty`.
@@ -701,6 +718,7 @@ project folder, as `npm exec --yes --package @litfamily/litgrok@latest -- litgro
 - `litgrok start-work-next [--session-id <id>]` — prints the next active start-work continuation line.
 - `litgrok litgoal create-goals|status|criteria|record-evidence|checkpoint|steer|record-review-blockers|complete|unknown|native-worker` — manages durable goal criteria, evidence, checkpoints, review blockers, steering, and unknowns.
 - `litgrok update [--no-auto-update]` — prints the registry's latest version, then runs the install again with the flags you pass; `--no-auto-update` also saves `autoUpdate off`. A user install also updates itself once a day; `LITGROK_NO_AUTO_UPDATE=1` or `litgrok config autoUpdate off` stops that. `litgrok doctor` names a newer version and the command that installs it, prints an update receipt when one exists, and prints `OFFICIAL_BUILD:` with a warning for a renamed copy.
+- `litgrok tern on|off|status` — puts the list of your chats into the sidebar of the Tern terminal, takes it out, or tells how it stands. [Your chats in the sidebar of Tern](#your-chats-in-the-sidebar-of-tern).
 - `litgrok path` — prints the installed `.grok` folder (the user install first, then this project's); it stops with the install line when nothing is installed.
 - `litgrok run [--dry-run] -- <args>` — starts Grok Build with the given arguments, only after an install exists; `--dry-run` prints the `grok` command and starts nothing.
 - `litgrok extensions prune-versions [--yes] [--dry-run]` — lists old cached extension versions and deletes them only with `--yes`.
@@ -996,6 +1014,8 @@ hooks and the files are the real ones from this repository.
 Once trusted, the hooks log the order of events in `.grok/litgrok/session-ledger/`. To continue in a new session, give it the handoff path.
 
 That ledger records session ids, folders and tool names, so the `.grok/litgrok/` folder that holds it (and the automatic-handoff setting) gets its own `.gitignore` containing `*` the first time LitGrok writes there. Committing your installed `.grok` skills, rules and hooks then leaves this runtime state behind.
+
+Only if you took the [list of chats in Tern](#your-chats-in-the-sidebar-of-tern), the hooks also keep one small file for each open chat in `~/.grok/litgrok-tern/`. It goes when the chat ends.
 
 [Checklist and hook boundaries](../.grok/skills/litwork/SKILL.md) · [Handoff destinations](../.grok/skills/lit-handoff/SKILL.md) · [Install details](./reference.md#install)
 

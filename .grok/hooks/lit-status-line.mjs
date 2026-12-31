@@ -6,7 +6,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolveAutoHandoff } from './auto-handoff.mjs';
 import { drawsRoundCaps, hasIconFont, hudDepth, plainOnAppleTerminal, readHudSettings } from './lit-caps.mjs';
-import { MIN_CARD_CELLS, cardLines, fillOf, gauge, shadeOf } from './lit-card.mjs';
+import { MIN_CARD_CELLS, cardLines, fillOf, fireWord, gauge, shadeOf } from './lit-card.mjs';
 import { rewindCellRgb } from './lit-mark.mjs';
 import { MAX_LINE_CHARACTERS, ROLES, bandOf, brandStop, cellWidth, clipCells, clock, duration, layoutLine, painter, plainText, segment, sgr, toPalette256, toneInk, width } from './lit-layout.mjs';
 import { blend, paintSunset } from './lit-sunset.mjs';
@@ -646,7 +646,7 @@ function ignitionSegment(discipline, glyphs, paint, round, options = {}) {
     const when = options.now ?? Date.now();
     const rainbow = (text) => {
       const cells = [...text];
-      return cells.map((cell, index) => paint.hue(cell, rewindCellRgb(when, motion, index, cells.length), true)).join('');
+      return paint.hues(cells, (index) => rewindCellRgb(when, motion, index, cells.length));
     };
     return segment(build(disciplineName(discipline, glyphs)), (text) => `${brand.painted}${rainbow(text.slice(brand.plain.length))}`, {
       ...options, minCells: frame + 1, shrink: (cells) => build(disciplineName(discipline, glyphs, Math.max(1, cells - frame))),
@@ -784,7 +784,7 @@ function railFor(paint, glyphs) {
 // The card's title: the mark, the pink 🔥 LIT chip and the discipline, then at the right edge the turn's
 // tool calls and subagents beside its state, as the family card's corner reads (● 1m42s running,
 // ✓ complete, ⚠ a warning, idle).
-function titleLine({ discipline, version, glyphs, paint, round, phase, warning, activity, maxCells, rail, now, looks = null }) {
+function titleLine({ discipline, version, glyphs, paint, round, phase, warning, activity, maxCells, rail, now, looks = null, fire = false }) {
   const name = discipline ?? 'workflow';
   const look = looks?.look ?? lookOf(discipline);
   const lanes = look === 'lanes' ? (looks?.lanes ?? laneStates(null)) : null;
@@ -804,7 +804,7 @@ function titleLine({ discipline, version, glyphs, paint, round, phase, warning, 
       const motion = hudMotion();
       const when = now ?? Date.now();
       const cells = [...text];
-      return cells.map((cell, index) => paint.hue(cell, rewindCellRgb(when, motion, index, cells.length), true)).join('');
+      return paint.hues(cells, (index) => rewindCellRgb(when, motion, index, cells.length));
     }
     : lanes
       ? (text) => {
@@ -842,7 +842,7 @@ function titleLine({ discipline, version, glyphs, paint, round, phase, warning, 
     shrink: (cells) => (cells < width(`YOUR TURN · ${looks.waiting.reason}`) ? clipCells('YOUR TURN', Math.max(1, cells), glyphs.ellipsis) : `YOUR TURN · ${looks.waiting.reason}`),
   }));
   else if (warning) right.push(segment(`${glyphs.warn} ${warning[1]}`, (text) => paint.fg(text, 'yellow', true), { drop: 1 }));
-  if (phase.phase === 'running') right.push(segment(`${glyphs.run} ${phase.timer ? `${glyphs.timer}${phase.timer}` : 'running'}`, (text) => paint.fg(text, 'accent', true), { drop: 2 }));
+  if (phase.phase === 'running') right.push(segment(`${glyphs.run} ${phase.timer ? `${glyphs.timer}${phase.timer}` : (fire && !looks?.waiting && look !== 'rewind' && fireWord(now, 'running'.length)?.toLowerCase()) || 'running'}`, (text) => paint.fg(text, 'accent', true), { drop: 2 }));
   else if (phase.phase === 'complete') {
     if (looks?.burst) right.push(segment(`${glyphs.burst} complete ${phase.timer}`, (text) => paint.fg(text, 'pink', true), { drop: 2 }));
     else right.push(segment(`${glyphs.tick} complete ${phase.timer}`, (text) => paint.fg(text, 'green', true), { drop: 2 }));
@@ -1067,7 +1067,7 @@ function renderCard(input) {
   }
   const version = installedVersion();
   const now = Date.now();
-  const shared = { status: input, discipline, version, glyphs, paint, round, handoff, maxCells, now };
+  const shared = { status: input, discipline, version, glyphs, paint, round, handoff, maxCells, now, fire: savedSetting(process.env, 'spinner') !== 'off' };
   let activity = null;
   try {
     activity = turnActivity(readLedgerTail(input), input?.prompt_id);
@@ -1118,7 +1118,7 @@ function renderCard(input) {
   if (framed) {
     const live = turn.running ? activity?.live ?? null : null;
     const card = cardLines({
-      glyphs, round, phase, activity, workflow, live, looks, discipline: shownName(discipline), version, now, maxCells, running: turn.running, motion: hudMotion(),
+      glyphs, round, phase, activity, workflow, live, looks, discipline: shownName(discipline), version, now, maxCells, running: turn.running, motion: hudMotion(), fire: shared.fire,
       warning: warningText(input, activity, handoff), figures: figuresOf(input, glyphs, handoff, quiet),
       others: others.map((row) => ({ ...row, label: plainText(row.label, 'session'), pane: plainText(row.pane, '') })),
       notice: notice ? extensionsSegments(paint) : null,

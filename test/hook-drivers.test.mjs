@@ -760,7 +760,7 @@ const ROUTE_FORMS = [
   ['Use /lit-plan to plan the refactor.', 'plan', true, 'lit-plan'],
   ['Context first.\nlit-plan the cache rewrite', 'plan', true, 'lit-plan'],
   ['start-work', 'work', false, null],
-  ['/start-work', 'work', false, null],
+  ['/start-work', 'work', false, 'start-work'], // called by name, so the card says it; the bare word leaves the title to the stage
   ['review-work the branch', 'review', false, 'review-work'],
   ['lit review work', 'review', false, 'review-work'],
   ['lit review plan', 'review', false, 'review-work'],
@@ -791,6 +791,42 @@ test('a route word inside a sentence sets no card discipline, and every document
     session.turn(prompt);
     assert.equal(await session.hud(), discipline, prompt);
   }
+});
+
+// A skill called by name, and what the card shows for it.
+const NAMED_CALLS = [
+  ['/lit-team fix it', 'lit-team'],
+  ['/litresearch', 'litresearch'],
+  ['/litgrok:lit-team fix it', 'lit-team'],
+  ['  /litgrok:review-work the branch', 'review-work'],
+  ['/lit-team fix it lit', 'lit-team'],
+  ['fix it with /lit-team lit', 'lit-team'],
+  ['compare the parsers, use /litgrok:litresearch for it. lit', 'litresearch'],
+  ['/lit-now', 'lit-adhd'],
+  ['fix it with /lit-team', null],
+  ['what does /litresearch do?', null],
+  ['why did `/lit-team` not light the card?', null],
+  ['fix it with `/lit-team` lit', 'litwork'],
+  ['```\n/lit-team fix it\n```', null],
+  ['"/lit-team" is a skill', null],
+  ['/lit-teams fix it', null],
+  ['/other:lit-team fix it', null],
+  ['/usr/lit-team fix it', null],
+  ['/goal ship it', null],
+];
+
+test('a skill called by name lights the card under its own name; a name that is only mentioned lights nothing', async () => {
+  for (const [index, [prompt, discipline]] of NAMED_CALLS.entries()) {
+    const session = disciplineSession(`hud-named-${index}`);
+    session.turn(prompt);
+    assert.equal(await session.hud(), discipline, prompt);
+  }
+});
+
+test('the card knows every skill LitGrok ships', async () => {
+  const shipped = readdirSync(join(HOOKS_DIRECTORY, '..', 'skills'), { withFileTypes: true }).filter((one) => one.isDirectory()).map((one) => one.name).sort();
+  const { SHIPPED_SKILLS } = await import(join(HOOKS_DIRECTORY, 'record-passive-event.mjs'));
+  assert.deepEqual([...SHIPPED_SKILLS].sort(), shipped);
 });
 
 test('every documented route form still sets its stage, and the plan forms arm the gate', () => {

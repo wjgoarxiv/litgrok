@@ -502,6 +502,21 @@ Grok은 이 설정을 사용자나 관리자 설정에서만 읽고, 프로젝�
 
 </details>
 
+### Tern 사이드바에서 채팅 보기
+
+탭마다 Grok 채팅을 하나씩 열어 두면, 멈춰서 답을 기다리는 채팅을 놓치기 쉽습니다. Tern 터미널을 쓴다면 LitGrok이 사이드바에 채팅 목록을 보여 줄 수 있습니다. 질문이 있는 채팅이 맨 위에 오고, 무엇을 묻는지와 얼마나 기다렸는지가 함께 나옵니다. 누르면 그 채팅으로 갑니다.
+
+설치 프로그램은 이 컴퓨터에서 Tern을 찾으면 목록을 넣을지 한 번 묻습니다. Enter는 넣지 않는다는 뜻이고, LitGrok은 그 답을 기억합니다. 마음이 바뀌면 언제든 다음 명령을 쓰세요.
+
+```bash
+npm exec --yes --package @litfamily/litgrok@latest -- litgrok tern on
+npm exec --yes --package @litfamily/litgrok@latest -- litgrok tern off
+```
+
+질문이 있는 채팅 다음에는 오류로 끊긴 채팅과 끝난 채팅, 그다음에는 스킬과 단계와 계획 수가 붙은 작업 중인 채팅, 마지막에는 쉬는 채팅이 나옵니다. `91%` 같은 표시는 그 채팅의 컨텍스트가 거의 찼다는 경고입니다. LitGrok은 [상태 행](#상태-행-켜기-선택)과 [자동 핸드오프](#자동-핸드오프-자세히)가 둘 다 켜져 있을 때만 이 값을 압니다. 제목을 누르면 목록이 접힙니다. Tern 명령 팔레트의 **Next Grok chat that needs me**는 기다리는 채팅을 차례로 찾아갑니다.
+
+목록은 LitGrok 훅이 쓰는 작은 파일로 채팅을 압니다. 그래서 훅을 [신뢰](#첫-세션)해야 합니다. tmux, screen, Zellij, herdr 안에서 연 채팅은 목록에 나오지 않습니다. 이 목록은 이 컴퓨터의 Tern에서만 나오고 휴대전화의 Tern에는 없으며, WSL에 설치한 LitGrok은 Windows용 Tern에 목록을 넣을 수 없습니다. 파일에 무엇이 들어 있고 언제 사라지는지는 [참고 문서](./reference_ko-KR.md#tern의-채팅-목록-선택)에 있습니다.
+
 ### 안전하게 설치하고 지우기
 
 실제로 쓰기 전에 어느 경로에 파일이 들어가는지 보려면 `--dry-run`을 붙이세요.
@@ -533,7 +548,7 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok uninstall --user
 npm exec --yes --package "$LITGROK_PACK" -- litgrok uninstall
 ```
 
-사용자 범위에서 제거할 때는 먼저 `~/.grok/config.toml`을 백업한 뒤, LitGrok이 넣고 손대지 않은 상태 행 값만 지웁니다. 다른 설정은 건드리지 않습니다. 업데이트는 `install`을 다시 실행하면 됩니다.
+사용자 범위에서 제거할 때는 먼저 `~/.grok/config.toml`을 백업한 뒤, LitGrok이 넣고 손대지 않은 상태 행 값만 지웁니다. 다른 설정은 건드리지 않습니다. 제거하면 [Tern의 채팅 목록](#tern-사이드바에서-채팅-보기)도 Tern에서 빼고 그 파일을 지웁니다. 프로젝트에서만 제거할 때 `~/.grok`에 LitGrok이 남아 있으면 목록은 그대로 둡니다. 업데이트는 `install`을 다시 실행하면 됩니다.
 
 몇 가지는 사용자 몫으로 남겨 둡니다. 훅 신뢰, Git 루트 만들기, 로그인, 모델 선택은 모두 Grok Build에서 하는 일이라 설치 프로그램은 손대지 않고, API 키도 건드리지 않습니다. 훅 가운데 얼버무림 검사는 결과물에 모호하게 둘러대는 표현이 들어가기 전에 막아 줍니다. 다만 호스트 쪽에서 오류가 나면 막지 않고 그대로 통과시킵니다. 패키지 테스트는 배포하는 파일을 검사합니다. 지금 세션이 실제로 무엇을 불러왔는지는 저장소 루트에서 Grok Build를 열고 `/hooks`와 `grok inspect --json`으로 확인하세요. [호스트 경계와 검증](./reference_ko-KR.md#검증)
 
@@ -547,7 +562,8 @@ LitGrok 스킬을 부르는 프롬프트가 나오기 전까지는 컨텍스트 
 아래로 이렇게 읽습니다.
 
 - **윗변:** 스킬 이름과 턴이 돈 시간, 지금까지의 도구 호출과 서브에이전트 수, 그리고 `WORK ●`, `DONE ✓`, `YOUR TURN`
-  같은 턴 상태가 나옵니다. 아직 돌고 있는 서브에이전트는 턴이 끝난 뒤에도 수가 남습니다.
+  같은 턴 상태가 나옵니다. 아직 돌고 있는 서브에이전트는 턴이 끝난 뒤에도 수가 남습니다. 턴이 도는데 보여 줄 단계가
+  없으면 `KINDLING ●` 같은 불꽃 말이 나오고 10초마다 바뀝니다. `litgrok config spinner off`로 끄면 `RUNNING ●`이 나옵니다.
 - **지도:** 작업의 단계를 보여 줍니다. `plan ✓ ━━ work 3/7 ━━ review · ── done ·`처럼 지나온 단계에는 체크가, 지금
   단계에는 불이 들어오고 계획에서 체크한 작업 수가 붙습니다. 오른쪽에는 지금 돌고 있는 도구가 나옵니다.
 - **작업:** 계획이 얼마나 왔는지 보여 주는 게이지와 다음에 할 작업입니다.
@@ -673,7 +689,7 @@ LitGrok은 대부분 명령 없이 씁니다. `lit`을 치고 일하면 됩니�
 폴더에서 `npm exec --yes --package @litfamily/litgrok@latest -- litgrok <명령>`으로 실행하고, 패키지를 전역으로 설치했다면
 그냥 `litgrok <명령>`으로 실행합니다.
 
-- `litgrok config [<key> [<value>]]` — LitGrok 전체 설정(`autonomy`, `receiptGate`, `verifyNudge`, `mark`, `agentFile`, `attribution`, `notify`, `glyphs`, `motion`, `look`, `club`, `band`, `autoUpdate`, `permissionMode`)을 조회하거나 변경합니다. 고를 수 있는 값과 기본값은 `autonomy` `zero-touch` 또는 `ask`, `receiptGate` `off`, `shadow`(기본), `enforce`, `verifyNudge` `on` 또는 `off`(기본), `notify` `off`(기본), `finish`, `finish+sound`, `glyphs` `auto`, `round`, `square`, `motion` `full`, `subtle`, `off`, `autoUpdate` `on` 또는 `off`, `permissionMode` `safe`, `balanced`, `yolo`입니다. `attribution`(`keep` 또는 `off`)은 아직 아무것도 읽지 않는 저장된 선호이며, Grok Build에는 이에 해당하는 문서화된 키가 없습니다. `mark`, `look`, `club`, `band`는 LitGrok 자신의 표시 선택을 저장하며 아직 어떤 카드도 읽지 않습니다. 모두 `~/.grok/` 아래 LitGrok이 소유한 파일에 저장되고, Grok Build 자신의 `config.toml`은 고치지 않습니다.
+- `litgrok config [<key> [<value>]]` — LitGrok 전체 설정(`autonomy`, `receiptGate`, `verifyNudge`, `mark`, `agentFile`, `attribution`, `notify`, `glyphs`, `motion`, `spinner`, `look`, `club`, `band`, `autoUpdate`, `permissionMode`)을 조회하거나 변경합니다. 고를 수 있는 값과 기본값은 `autonomy` `zero-touch` 또는 `ask`, `receiptGate` `off`, `shadow`(기본), `enforce`, `verifyNudge` `on` 또는 `off`(기본), `notify` `off`(기본), `finish`, `finish+sound`, `glyphs` `auto`, `round`, `square`, `motion` `full`, `subtle`, `off`, `spinner` `on`(기본) 또는 `off`(상태 카드의 불꽃 말), `autoUpdate` `on` 또는 `off`, `permissionMode` `safe`, `balanced`, `yolo`입니다. `attribution`(`keep` 또는 `off`)은 아직 아무것도 읽지 않는 저장된 선호이며, Grok Build에는 이에 해당하는 문서화된 키가 없습니다. `mark`, `look`, `club`, `band`는 LitGrok 자신의 표시 선택을 저장하며 아직 어떤 카드도 읽지 않습니다. 모두 `~/.grok/` 아래 LitGrok이 소유한 파일에 저장되고, Grok Build 자신의 `config.toml`은 고치지 않습니다.
 - `litgrok start-work autonomy [ask|zero-touch]` — 계획 실행 방식을 출력하거나 바꿉니다. `config autonomy`와 같은 스위치입니다. `litgrok start-work restore <run id> [--exact]`는 실행이 시작될 때의 모습으로 프로젝트를 되돌리고, `litgrok start-work lane-finalize [--session-id <id>]`는 정지 이벤트가 오지 않은 도우미 레인을 닫습니다. [계획 실행: 묻지 않는 실행과 묻는 실행](#계획-실행-묻지-않는-실행과-묻는-실행)
 - `litgrok why "<프롬프트>"` — 프롬프트가 거치는 워크플로, 그것을 고른 규칙, 차점 후보, 단, 스킬 계획을 프롬프트 훅과 같은 코드로 출력합니다. 상태를 읽거나 쓰지 않습니다.
 - `litgrok evidence` — 목표 기준의 문장과 근거, 세션 원장에서 읽은 도우미 레인, 그 원장에 이미 있는 품질 게이트 신호를 출력합니다. 파일은 바꾸지 않습니다. 비어 있으면 `empty`라고 적습니다.
@@ -687,6 +703,7 @@ LitGrok은 대부분 명령 없이 씁니다. `lit`을 치고 일하면 됩니�
 - `litgrok start-work-next [--session-id <id>]` — 진행 중인 start-work의 다음 이어하기 지시를 출력합니다.
 - `litgrok litgoal create-goals|status|criteria|record-evidence|checkpoint|steer|record-review-blockers|complete|unknown|native-worker` — 목표 기준, 증거, 체크포인트, 리뷰 차단 항목, 스티어링, 미확정 항목을 관리합니다.
 - `litgrok update [--no-auto-update]` — 레지스트리의 최신 버전을 출력한 뒤 넘긴 플래그 그대로 설치를 다시 실행합니다. `--no-auto-update`는 `autoUpdate off`도 저장합니다. 사용자 설치는 하루에 한 번 스스로 업데이트되며, `LITGROK_NO_AUTO_UPDATE=1`이나 `litgrok config autoUpdate off`로 끕니다. `litgrok doctor`가 더 새 버전과 설치 명령을 알려 주고, 업데이트 영수증이 있으면 출력하며, 이름이 바뀐 사본이면 `OFFICIAL_BUILD:`와 경고를 출력합니다.
+- `litgrok tern on|off|status` — Tern 터미널의 사이드바에 채팅 목록을 넣거나 빼고, 지금 상태를 알려 줍니다. [Tern 사이드바에서 채팅 보기](#tern-사이드바에서-채팅-보기)
 - `litgrok path` — 설치된 `.grok` 폴더를 출력합니다(사용자 설치를 먼저, 그다음 이 프로젝트). 설치가 없으면 설치 명령을 알려 주고 멈춥니다.
 - `litgrok run [--dry-run] -- <인자>` — 설치가 있을 때만 주어진 인자로 Grok Build를 시작합니다. `--dry-run`은 `grok` 명령만 출력하고 아무것도 시작하지 않습니다.
 - `litgrok extensions prune-versions [--yes] [--dry-run]` — 오래된 확장 캐시 버전을 나열하고 `--yes`가 있을 때만 삭제합니다.
@@ -978,6 +995,8 @@ GitHub 연결을 요청할 수도 있습니다.
 훅을 신뢰하면 `.grok/litgrok/session-ledger/`에 이벤트가 일어난 순서가 쌓입니다. 새 세션에서 이어 가려면 인수인계 경로를 직접 건네면 됩니다.
 
 이 기록에는 세션 ID, 폴더, 도구 이름이 들어가므로, 기록과 자동 핸드오프 설정을 담는 `.grok/litgrok/` 폴더에는 LitGrok이 처음 쓸 때 `*` 한 줄짜리 `.gitignore`가 함께 생깁니다. 설치한 `.grok` 스킬·규칙·훅을 커밋해도 이 실행 상태는 따라가지 않습니다.
+
+[Tern의 채팅 목록](#tern-사이드바에서-채팅-보기)을 넣은 경우에만 훅이 열린 채팅마다 작은 파일을 하나씩 `~/.grok/litgrok-tern/`에 둡니다. 채팅이 끝나면 그 파일은 사라집니다.
 
 [체크리스트와 훅의 범위](../.grok/skills/litwork/SKILL.md) · [인수인계 경로](../.grok/skills/lit-handoff/SKILL.md) · [설치 상세](./reference_ko-KR.md#설치)
 

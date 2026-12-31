@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { terminalMode, unicodeTerminal } from './lit-mark.mjs';
 import { synthwaveRows } from './lit-synthwave.mjs';
 import { noticeShown, recordNotice } from './notice-record.mjs';
-import { claimSessionIgnition } from './record-passive-event.mjs';
+import { claimSessionIgnition, noteTern } from './record-passive-event.mjs';
 import { adhdSuggestion } from '../skills/lit-adhd/scripts/lib/suggest.mjs';
 import { sweepGoal } from './lit-goal.mjs';
 import { armSessionNote } from './skill-plan.mjs';
@@ -29,6 +29,10 @@ try {
     const mode = colour !== 'none' ? colour : unicodeTerminal(process.env) ? 'mono' : 'plain';
     process.stdout.write(`${synthwaveRows({ columns: 24, mode }).join('\n')}\n`);
   }
+  await noteTern('SessionStart', {
+    event, ledgerFile: null,
+    environment: { sessionId: event.sessionId ?? process.env.GROK_SESSION_ID, eventCwd: event.cwd ?? event.workspaceRoot ?? process.cwd() },
+  });
   // One nudge toward the catch-up brief per day, only when this project has other recent sessions, and never the
   // same sentence twice: a text already in the project's notice record is skipped.
   // Best effort: a broken suggestion never breaks session start.

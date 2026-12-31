@@ -145,7 +145,7 @@ test('each state names itself on the top edge', (t) => {
     return run(sandbox(t, state), { env: { ...state.env, ...ROUND }, running: state.running ?? true, ...options }).plain[0];
   };
   assert.match(word('ready'), /· ready ─+ IDLE ○ ─╮$/u);
-  assert.match(word('running without a skill'), /· session 1m40s ─+ .*RUNNING ● ─╮$/u);
+  assert.match(word('running without a skill'), /· session 1m40s ─+ .* (?!RUNNING)[A-Z][A-Z ]{6,17} ● ─╮$/u, 'a fire word (test/fire-words.test.mjs)');
   assert.match(word('your turn'), /YOUR TURN · question ● ─╮$/u);
   assert.match(word('your turn', { columns: 40 }), /YOUR TURN ● ─╮$/u);
   assert.match(word('review'), /REVIEW ● ─╮$/u);
