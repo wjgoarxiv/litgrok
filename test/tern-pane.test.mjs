@@ -230,13 +230,21 @@ test('helpers at work are counted, and a helper that ends does not end the turn'
   const chat = desk(t);
   chat.start();
   chat.prompt('go');
-  chat.run('subagent-start', 'SubagentStart');
-  chat.run('subagent-start', 'SubagentStart');
+  // Grok names the helper's type in these two events, as in every event that happens inside a helper.
+  chat.run('subagent-start', 'SubagentStart', { subagentType: 'explore' });
+  chat.run('subagent-start', 'SubagentStart', { subagentType: 'explore' });
   assert.equal(chat.read().helpers.length, 2);
+  chat.run('post-tool-use', 'PostToolUse', { subagentType: 'explore', toolName: 'Read', toolInput: {} }, { session: 'the-helper' });
+  assert.equal(chat.read().session, 'session-a', 'the pane stays with the chat');
   chat.run('stop', 'Stop', { reason: 'end_turn', subagentType: 'explore', lastAssistantMessage: 'Done.' });
   assert.equal(chat.read().state, 'working');
-  chat.run('subagent-stop', 'SubagentStop');
+  chat.run('subagent-stop', 'SubagentStop', { subagentType: 'explore' });
   assert.equal(chat.read().helpers.length, 1);
+  const end = (backgroundTasks) => chat.run('stop', 'Stop', { reason: 'end_turn', lastAssistantMessage: 'Done.', backgroundTasks });
+  end([{ id: 'a', type: 'subagent' }, { id: 'b', type: 'shell' }]);
+  assert.equal(chat.read().helpers.length, 1, 'one goes on behind the turn');
+  end([]);
+  assert.equal(chat.read().helpers.length, 0, 'none does, although no end of it was heard');
 });
 
 test('a turn that broke off is marked as failed', (t) => {

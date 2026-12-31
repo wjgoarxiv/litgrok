@@ -2,7 +2,7 @@
 -- Turns the files the LitGrok hooks keep (one per pane, .grok/hooks/tern-pane.mjs) into the rows of the list.
 
 local DAY = 24 * 60 * 60
-local QUIET = 15 * 60 -- a turn that says nothing for this long may have been stopped by hand, which no hook hears
+local QUIET = 15 * 60 -- a turn that says nothing for this long may have been stopped by hand, which no hook of ours hears
 local HELPER = 2 * 60 * 60 -- a helper whose end was never heard is no longer counted after this
 local FULL = 80 -- percent of the context from which on a row warns
 local ORDER = { ask = 1, failed = 2, done = 3, work = 4, rest = 5 }

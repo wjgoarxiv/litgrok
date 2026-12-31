@@ -21,7 +21,7 @@ send('session-start', 'SessionStart');
 if (mood !== 'rest') send('user-prompt-submit', 'UserPromptSubmit', { prompt: mood === 'work' ? 'lit plan the export' : 'look at the parser' });
 if (mood === 'work') {
   send('post-tool-use', 'PostToolUse', { toolName: 'Edit', toolInput: {} });
-  send('subagent-start', 'SubagentStart');
+  send('subagent-start', 'SubagentStart', { subagentType: 'explore' });
 }
 if (mood === 'ask') send('stop', 'Stop', { reason: 'end_turn', lastAssistantMessage: 'Shall I remove the old parser as well?' });
 // A chat with a nearly full context: the status line, which knows the percent, does not run here.

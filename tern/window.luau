@@ -75,7 +75,7 @@ local function collect(cx: any): { chats.Row }
 		open[info.pane] = true
 		if not chats.fresh(record, now) then
 			continue
-		elseif info.at_prompt or info.exited then
+		elseif info.exited or (info.at_prompt and info.kind ~= "agent") then
 			-- Back at the shell's prompt the chat is gone, whatever its last word was. Its file goes too, or a chat that was
 			-- killed would come back with the next program of the pane.
 			forget(info.pane)

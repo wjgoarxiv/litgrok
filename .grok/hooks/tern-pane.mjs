@@ -23,6 +23,8 @@ const PANE = /^\d{1,10}$/u;
 // Inside one of these TERN_PANE is inherited: it names the pane the program was started from, not the chat's own.
 const BETWEEN = /^(?:TMUX|STY|ZELLIJ|HERDR_ENV|HERDR_PANE_ID)$/u;
 const TAKES_OVER = new Set(['SessionStart', 'UserPromptSubmit']);
+// They tell the chat of its helper; every other event that names a helper's type happened inside the helper.
+const OF_HELPERS = new Set(['SubagentStart', 'SubagentStop']);
 const STATES = Object.freeze({ UserPromptSubmit: 'working', PreToolUse: 'working', PostToolUse: 'working', PostToolUseFailure: 'working', Stop: 'done', StopFailure: 'failed' });
 
 function readOwn(path) {
@@ -90,7 +92,7 @@ function helpersOf(records, now) {
  */
 export function noteTernPane({ event, payload = {}, sessionId, cwd, ledgerFile = null, discipline, held = false, parked = () => 0, records = () => [], env = process.env, now = Math.floor(Date.now() / 1000) }) {
   const pane = env.TERN_PANE ?? '';
-  if (!PANE.test(pane) || typeof sessionId !== 'string' || payload.subagentType !== undefined) return;
+  if (!PANE.test(pane) || typeof sessionId !== 'string' || (payload.subagentType !== undefined && !OF_HELPERS.has(event))) return;
   if (Object.keys(env).some((name) => env[name] && BETWEEN.test(name))) return;
   const folder = ternFolder(env);
   if (readTernRecord(env)?.answer !== 'yes' || !lstatSync(folder, { throwIfNoEntry: false })?.isDirectory()) return;
@@ -124,7 +126,12 @@ export function noteTernPane({ event, payload = {}, sessionId, cwd, ledgerFile =
     delete next.discipline;
     if (discipline) next.discipline = discipline;
   }
-  if (event === 'SubagentStart' || event === 'SubagentStop') next.helpers = helpersOf(records(), now);
+  if (OF_HELPERS.has(event)) next.helpers = helpersOf(records(), now);
+  // The end of a turn names the helpers that go on behind it, so one whose end was not heard is not counted any longer.
+  else if (event === 'Stop' && next.helpers && Array.isArray(payload.backgroundTasks)) {
+    const running = payload.backgroundTasks.filter((task) => task?.type === 'subagent').length;
+    next.helpers = next.helpers.slice(Math.max(0, next.helpers.length - running));
+  }
   const flow = ledgerFile ? readWorkflowState(workflowStatePath(ledgerFile), sessionId) : null;
   for (const key of ['stage', 'done', 'total', 'blocked', 'context']) delete next[key];
   if (flow?.stage) next.stage = flow.stage;
