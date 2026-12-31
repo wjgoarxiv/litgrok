@@ -78,14 +78,17 @@ test('both guide pages show every capture with alt text that quotes what it show
   }
 });
 
-test('both GitHub pages show the session film in the demo slot near the top, and the captures live in the guide', () => {
+test('both GitHub pages show the session film between the install section and the first commands, and the captures live in the guide', () => {
   const opening = { 'README.md': 'A silent loop of a Grok Build session with LitGrok', 'README_ko-KR.md': 'LitGrok을 쓰는 Grok Build 세션의 무음 반복 영상입니다' };
   const films = { 'README.md': 'demo.webp', 'README_ko-KR.md': 'demo-ko.webp' };
   for (const file of ['README.md', 'README_ko-KR.md']) {
     const content = read(file);
     const slots = content.split('\n').filter((line) => line.startsWith('<!-- demo-gif -->'));
     assert.equal(slots.length, 1, `${file} has one demo slot`);
-    assert.ok(content.indexOf(slots[0]) < content.indexOf('\n## '), `${file}: the demo slot sits above the first section`);
+    const [install, commands] = file === 'README.md' ? ['## Install', '## Quick start'] : ['## 설치', '## 빠른 시작'];
+    const slot = content.indexOf(slots[0]);
+    assert.ok(slot > content.indexOf(`\n${install}\n`) && slot < content.indexOf(`\n${commands}\n`), `${file}: the film comes after the install section and before the first commands`);
+    assert.match(content.slice(slot, content.indexOf('\n\n**', slot)), /<sub>.*--user --status-line.*<\/sub>/u, `${file}: the note under the film names the switch for the card`);
     const alt = new RegExp(`^<!-- demo-gif --><p align="center"><img src="\\./docs/assets/${films[file]}" width="960" alt="([^"]+)" /></p>$`, 'u').exec(slots[0])?.[1] ?? '';
     assert.ok(alt.startsWith(opening[file]), `${file}: the demo slot shows the session film with an honest alt`);
     for (const quote of ['--shout', 'litwork', 'tests ✗ 1', 'tests ✓ 2', 'DONE ✓', 'HELLO, ADA!']) assert.ok(alt.includes(quote), `${file}: the film alt quotes "${quote}"`);

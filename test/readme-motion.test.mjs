@@ -44,7 +44,8 @@ function assertMotionCover(name, text, cover, still, { liveBadges = false } = {}
     assert.deepEqual(badges, [], `${name}: the npm card shows only artwork shipped in the package`);
     return;
   }
-  // The GitHub landing carries exactly four live badges, between the title and the first section.
+  // The GitHub landing carries exactly four live badges, after the install section and before the next one, so that
+  // nothing stands between the title and the install line.
   assert.deepEqual(badges.map((url) => new URL(url).pathname), [
     '/npm/v/@litfamily/litgrok',
     '/npm/dm/@litfamily/litgrok',
@@ -53,9 +54,39 @@ function assertMotionCover(name, text, cover, still, { liveBadges = false } = {}
   ], `${name}: npm version, npm downloads, license and GitHub stars`);
   for (const url of badges) {
     const at = text.indexOf(url);
-    assert.ok(at > text.indexOf('<h1 align="center">LitGrok') && at < text.indexOf('\n## '), `${name}: badges sit under the title`);
+    assert.ok(at > text.indexOf(INSTALL_LINE) && at < secondSection(text), `${name}: badges sit under the install line and before the second section`);
   }
 }
+
+const INSTALL_LINE = 'npx @litfamily/litgrok@latest install\n';
+const secondSection = (text) => text.indexOf('\n## ', text.indexOf('\n## ') + 4);
+
+test('GitHub READMEs open with name, one pitch and the install line, then look first, take out and the steps after it', () => {
+  for (const [name, heading, look, out, then] of [
+    ['README.md', '## Install', '**Look first:**', '**Take it out:**', '### Then do this'],
+    ['README_ko-KR.md', '## 설치', '**먼저 살펴보기:**', '**다시 빼기:**', '### 그다음 할 일'],
+  ]) {
+    const text = read(name);
+    const title = text.indexOf('<h1 align="center">LitGrok</h1>');
+    const section = text.indexOf(`\n${heading}\n`);
+    assert.equal(section, text.indexOf('\n## '), `${name}: install is the first section`);
+    const pitch = text.slice(title, section);
+    assert.match(pitch, /Grok Build/u, `${name}: the pitch names the host`);
+    assert.equal([...pitch.matchAll(/<p\b/gu)].length, 1, `${name}: one paragraph stands between the name and the install section`);
+    assert.doesNotMatch(pitch, /<img\b/u, `${name}: no picture pushes the install line down`);
+    const order = [INSTALL_LINE, look, '`--dry-run`', out, '`uninstall`', then, '`/hooks-trust`', 'install --user --status-line\n'].map((part) => text.indexOf(part, section));
+    assert.ok(order.every((at, index) => at > 0 && (index === 0 || at > order[index - 1])), `${name}: install, look first, take out, then do this, card switch: ${order}`);
+    assert.ok(order.at(-1) < text.indexOf('<!-- demo-gif -->') && order.at(-1) < text.indexOf('assets/showcase/'), `${name}: the card switch is named before any picture of the card`);
+  }
+});
+
+test('GitHub README tables have at most two columns, so a phone shows them whole', () => {
+  for (const name of ['README.md', 'README_ko-KR.md']) {
+    const text = read(name);
+    for (const row of text.match(/^\|.*\|$/gmu)) assert.equal(row.split(/(?<!\\)\|/u).length - 2, 2, `${name}: ${row}`);
+    for (const [row] of text.matchAll(/<tr>.*<\/tr>/gu)) assert.ok([...row.matchAll(/<t[dh]\b/gu)].length <= 2, `${name}: ${row.slice(0, 80)}`);
+  }
+});
 
 test('GitHub READMEs lead with the motion cover from repository-relative assets and keep the exact copyable rows', () => {
   for (const [name, reference, install] of GITHUB_PAGES) {
@@ -206,8 +237,8 @@ test('README artwork retains approved bytes, notices and static release metadata
 });
 
 const SHOWCASE = 'docs/assets/showcase';
-// The README shows the first row; the guide's "More screens" section shows every capture.
-const README_SHOTS = ['hud-working', 'hud-your-turn', 'end-report'];
+// The README shows the end report as its "after", then the two cards; the guide's "More screens" section shows every capture.
+const README_SHOTS = ['end-report', 'hud-working', 'hud-your-turn'];
 const GUIDE_SHOTS = ['install-banner', 'install-done', 'hud-working', 'hud-your-turn', 'hud-handoff', 'hud-done', 'end-report', 'goal-question', 'inbox', 'done'];
 const SHOWCASE_SHOTS = [...GUIDE_SHOTS, 'adhd-verdict-en', 'adhd-verdict-ko'];
 const SHOWCASE_EXTENSION_ROW = ['pid-reactor-feed', 'deck-night', 'docx-report', 'page', '3d-lab-rig'];
@@ -280,7 +311,7 @@ test('the skills pages give every packaged skill one shipped 240 px snapshot in 
     const text = read(name);
     const guide = read(page.replace('skills', 'guide'));
     const navLink = text.indexOf(`href="./${page}"`);
-    assert.ok(navLink > 0 && navLink < text.indexOf('\n## '), `${name}: the top nav links the skills page`);
+    assert.ok(navLink > 0 && navLink < secondSection(text), `${name}: the nav after the install section links the skills page`);
     assert.ok(guide.includes(motion), `${name}: the cover note in the guide names the motion skill`);
     assert.equal([...text.matchAll(/assets\/skills\//gu)].length, 0, `${name}: the gallery lives on its own page`);
     const section = read(page);
@@ -406,12 +437,11 @@ test('the guide pages place the promo after the screen captures with a reduced-m
     const landing = read(readme);
     assert.doesNotMatch(landing, /assets\/promo\//u, `${readme}: the film lives in the guide`);
     assert.ok(landing.includes(`href="./${name}#${slug(heading.slice(3))}"`), `${readme}: the top nav links the film`);
-    assert.equal([...landing.matchAll(/<picture>/gu)].length, 2, `${readme}: the pictures are the cover and the mascot under it; the demo slot plays the session film and the drawings live in the guide`);
+    assert.equal([...landing.matchAll(/<picture>/gu)].length, 2, `${readme}: the pictures are the cover and the mascot; the demo slot plays the session film and the drawings live in the guide`);
     const mascot = landing.indexOf('<picture><source media="(prefers-reduced-motion: reduce)" srcset="./docs/assets/readme/mascot-still.webp" />');
-    assert.ok(mascot > landing.indexOf('cover-motion.webp') && mascot < landing.indexOf('<h1 '), `${readme}: the mascot loop sits directly under the cover, still first`);
-    const card = landing.lastIndexOf('<table>', mascot);
-    assert.ok(card > landing.indexOf('cover-motion.webp') && landing.indexOf('</table>', card) > mascot, `${readme}: the mascot sits in a table card under the cover`);
-    assert.match(landing.slice(card, mascot), /<th colspan="2">LitGrok Bot · (the )?Grok Bot (cover|커버)<\/th>/u, `${readme}: the card names the mascot as the Grok Bot cover`);
+    assert.ok(mascot > landing.indexOf(INSTALL_LINE) && mascot < secondSection(landing), `${readme}: the mascot loop sits below the name, the pitch and the install line, still first`);
+    assert.equal(landing.lastIndexOf('<table>', mascot), -1, `${readme}: the mascot stands alone, since a table beside it squeezes its text on a phone`);
+    assert.match(landing.slice(landing.indexOf('</picture>', mascot), secondSection(landing)), /LitGrok Bot/u, `${readme}: the line under the mascot names it`);
     assert.match(landing.slice(mascot, landing.indexOf('</picture>', mascot)), /<img src="\.\/docs\/assets\/readme\/mascot\.webp" width="(\d{3})" alt="[^"]{60,}" \/>/u, `${readme}: mascot img with a fixed width and a descriptive alt`);
     assert.equal([...landing.matchAll(/width="100%"/gu)].length, 1, `${readme}: the cover stays the only full-width image`);
   }

@@ -3,7 +3,15 @@
 <h1 align="center">LitGrok</h1>
 <p align="center"><strong>Keep the work lit.</strong></p>
 
-LitGrok은 xAI Grok Build에 붙이는 추가 기능입니다. Grok이 "다 됐어요"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 이어서 시작할 수 있도록 기록을 남기게 합니다. npm 명령 한 줄이면 스킬과 프로젝트 규칙, 훅이 프로젝트에 들어갑니다.
+LitGrok은 xAI의 코딩 에이전트 Grok Build에 붙이는 추가 기능으로, 요청 앞에 `lit`을 붙이면 Grok이 자기 작업을 확인한 뒤 무엇을 확인했고 무엇을 확인하지 못했는지 알려 줍니다.
+
+LitGrok을 쓸 프로젝트 폴더에서 실행하세요.
+
+```bash
+npx @litfamily/litgrok@latest install
+```
+
+먼저 살펴보려면 끝에 `--dry-run`을 붙이세요. 아무것도 쓰지 않습니다. 다시 빼려면 `install` 자리에 `uninstall`을 쓰세요. 설치한 뒤에는 프로젝트의 Git 루트에서 Grok Build를 다시 열고, `/hooks-trust`를 입력해 LitGrok 훅을 허용합니다. 그 전에도 스킬은 동작하지만, 긴 실행 중에 push를 막아 주지는 못합니다.
 
 **[GitHub에서 README 전체 보기](https://github.com/wjgoarxiv/litgrok/blob/main/README_ko-KR.md)** · [안내서](https://github.com/wjgoarxiv/litgrok/blob/main/docs/guide_ko-KR.md) · [전체 스킬](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills_ko-KR.md) · [English](https://github.com/wjgoarxiv/litgrok#readme) · [설치](#30초-설치) · [상세 안내](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.24/docs/reference_ko-KR.md)
 
@@ -16,9 +24,9 @@ LitGrok은 xAI Grok Build에 붙이는 추가 기능입니다. Grok이 "다 됐�
 
 Grok Build에게 기능을 하나 부탁하면 코드를 쓰고 끝났다고 말합니다. 그런데 다음 날 보니 테스트는 한 번도 돌지 않았습니다. 새 세션을 열면 프로젝트 설명을 처음부터 다시 해야 합니다.
 
-LitGrok을 쓰면 같은 요청 앞에 `lit`만 붙이면 됩니다. Grok은 먼저 이 작업에서 "끝났다"가 무슨 뜻인지 적고, 실패하는 테스트를 추가해 통과시킨 뒤, 무엇을 확인했고 무엇을 확인하지 못했는지 알려 줍니다. 작업을 멈출 때 `handoff`라고 치면 Grok이 기록을 남기고, 다음 세션은 그 기록부터 읽고 이어서 합니다.
+LitGrok을 쓰면 같은 요청 앞에 `lit`만 붙이면 됩니다. Grok은 먼저 이 작업에서 "끝났다"가 무슨 뜻인지 적고, 실패하는 테스트를 추가해 통과시킨 뒤, 무엇을 확인했고 무엇을 확인하지 못했는지 알려 줍니다. 작업을 멈출 때 `handoff`라고 치면 Grok이 한 일과 다음 할 일을 파일로 남깁니다. 다시 돌아오면 `lit now`로 지금 할 일을 보거나, 그 파일을 읽고 이어서 하라고 부탁하세요.
 
-LitGrok에는 스킬 43개, 에이전트 11개, 프로젝트 규칙 하나, 훅 등록 열두 개가 들어 있고, 세션 실행과 모델 선택은 계속 Grok Build가 맡습니다. 며칠에 걸쳐 만드는 기능이나 다른 사람이 읽을 보고서처럼, 한 번 앉은 자리에서 끝나지 않는 일에 잘 맞습니다.
+LitGrok에는 스킬 43개, 에이전트 11개, 프로젝트 규칙 하나, 세션의 열두 순간에 동작하는 훅이 들어 있고, 세션 실행과 모델 선택은 계속 Grok Build가 맡습니다.
 
 ## 두 가지 사용법
 
@@ -45,15 +53,9 @@ Grok Build에서는 시작하는 방식이 조금 다릅니다. Grok Build는 �
 | 5. 검토 | `/review-work` | 파일을 고치지 않는 여러 갈래로 검토하고, 발견한 문제부터 알려 줍니다 |
 | 6. 넘겨주기 | `handoff` 또는 `/lit-handoff` | 만든 것, 확인한 것, 남은 것을 `.handoff/HANDOFF.md`에 남깁니다 |
 
-설치는 프로젝트 폴더에서 한 줄입니다. 그다음 Git 루트에서 Grok Build를 다시 열고 `/hooks-trust`에서 훅을 신뢰해 주세요(처음 써 보는 전체 과정은 [처음 입력해 볼 것](#처음-입력해-볼-것)에 있습니다).
-
-```bash
-npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
-```
-
 ## 30초 설치
 
-Node.js와 Grok Build가 있으면 됩니다. 써 보고 싶은 프로젝트에서 대화형 터미널을 열고 실행하세요.
+Node.js 18 이상과 Grok Build가 있으면 됩니다. 아래는 맨 위 명령의 긴 형태입니다. 써 보고 싶은 프로젝트에서 대화형 터미널을 열고 실행하세요.
 
 ```bash
 npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
@@ -88,7 +90,7 @@ npm exec --yes --package "$LITGROK_PACK" -- litgrok install
 
 다음 세션에서는 돌려받은 경로를 Grok Build에 알려 주고, 그 문서를 읽은 뒤 현재 파일 상태부터 확인하고 이어 가라고 요청하세요.
 
-긴 세션은 핸드오프를 스스로 쓰게 할 수 있습니다. `litgrok auto-handoff on <percent>`나 `litgrok install`의 다이얼로 원하는 퍼센트를 직접 정해 자동 핸드오프를 켜면, 컨텍스트가 그 퍼센트에 닿을 때 LitGrok이 모델에게 핸드오프를 요청합니다. 켜기 전까지는 꺼져 있고, 컨텍스트 퍼센트는 선택 사항인 상태 행에서 읽습니다. [자동으로 되는 일과 직접 할 일](https://github.com/wjgoarxiv/litgrok/blob/main/docs/guide_ko-KR.md#자동-핸드오프-자세히)
+긴 세션은 인계 메모를 스스로 쓰게 할 수 있습니다. `litgrok auto-handoff on <percent>`를 쓰거나 `litgrok install`에서 비율을 고르는 화면이 나올 때 직접 정하면, 컨텍스트가 그 퍼센트에 닿을 때 LitGrok이 모델에게 자동 인계 메모를 요청합니다. 켜기 전까지는 꺼져 있고, 허용한 훅과 `install --user --status-line`으로 켠 상태 카드가 있어야 동작합니다. [자동으로 되는 일과 직접 할 일](https://github.com/wjgoarxiv/litgrok/blob/main/docs/guide_ko-KR.md#자동-핸드오프-자세히)
 
 ## 자주 쓰는 명령
 
@@ -103,7 +105,7 @@ npm exec --yes --package "$LITGROK_PACK" -- litgrok install
 | `lit now 자세히` | 최근 세션 전부를 한 보드로 보여 줍니다. |
 | `lit crucible` | 계획을 돌리기 전에는 어디서 실패할 수 있고 어디서 내 답을 기다릴지 짚고, 실행 중에는 `CONTINUE`, `FIX`, `STOP` 가운데 하나로 답합니다. |
 | `/review-work` | 작업 전에는 계획을, 작업 후에는 변경 사항을 근거와 함께 검토합니다. |
-| `/litresearch` | 출처를 따라갈 수 있는 범위 안에서 조사하고, 근거보다 크게 말하지 않습니다. |
+| `/litresearch` | 출처를 따라갈 수 있는 범위 안에서 조사하고, 근거가 있는 만큼만 말합니다. |
 
 세션이 불러온 전체 목록은 `/skills`에서 보입니다. [GitHub의 스킬 갤러리](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills_ko-KR.md)에서는 43개 스킬을 결과 그림과 함께 볼 수 있습니다.
 
@@ -111,7 +113,7 @@ npm exec --yes --package "$LITGROK_PACK" -- litgrok install
 
 ## 설치하면 달라지는 것
 
-설치 프로그램이 스킬, 에이전트, 프로젝트 규칙, 훅을 `.grok/`에 복사합니다. [`hooks/hooks.json`](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.24/hooks/hooks.json)에 있는 훅 등록 열두 개는 신뢰한 Git 루트에서만 동작하고, `.grok/litgrok/session-ledger/`에 이벤트 순서를 남깁니다. 모든 작업은 Grok 세션 안에서 돌고 백그라운드 작업은 없습니다. 세션이 끝나면 다음 세션이 이어받을 때까지 그 자리에 멈춰 있습니다.
+설치 프로그램이 스킬, 에이전트, 프로젝트 규칙, 훅을 `.grok/`에 복사합니다. [`hooks/hooks.json`](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.24/hooks/hooks.json)에 있는 훅은 신뢰한 Git 루트에서만 동작하고, `.grok/litgrok/session-ledger/`에 이벤트 순서를 남깁니다. 모든 작업은 Grok 세션 안에서 돌고 백그라운드 작업은 없습니다. 세션이 끝나면 다음 세션이 이어받을 때까지 그 자리에 멈춰 있습니다.
 
 지금 어떤 LitGrok 스킬이 동작 중인지, 어떤 모델을 쓰는지, 컨텍스트를 얼마나 썼는지 보고 싶으면 `install --user --status-line`으로 상태 행을 켜세요. `~/.grok/config.toml`에 `[ui.status_line]`을 넣고, 파일이 이미 있으면 먼저 백업합니다. 프롬프트가 작업 흐름 스킬을 시작하면 지금 단계, 돌고 있는 도구, 마지막 테스트 결과도 함께 보입니다. 턴이 끝날 때 Grok의 터미널 알림을 받으려면 `--notify`를 붙이세요. 어두운 배경의 truecolor나 256색 터미널에서는 상태 행이 테두리 하나로 묶인 카드가 되어 설치된 버전이 적힌 불꽃 알약, 단계 지도, 작업 게이지를 담고 아랫변에 컨텍스트 게이지를 둡니다. 게이지는 1퍼센트마다 움직입니다. 글자가 쓰지 않는 자리에는 노을이 그려지며, 턴이 도는 동안 화면을 다시 그릴 때마다 한 단계씩 움직이고 턴 사이에는 멈춰 있습니다. 끝은 기본으로 둥글고, 같은 설치가 아이콘 글꼴이 없을 때 작은 글꼴을 추가합니다. `LITGROK_HUD_GLYPHS=square`는 끝을 네모로 바꿉니다. `LITGROK_HUD_MOTION=off`는 움직임을 멈추고 `LITGROK_HUD_COLOR=16`은 테두리 없는 줄을 씁니다.
 

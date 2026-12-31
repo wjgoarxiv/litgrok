@@ -3,7 +3,15 @@
 <h1 align="center">LitGrok</h1>
 <p align="center"><strong>Keep the work lit.</strong></p>
 
-LitGrok is an add-on for xAI's Grok Build. It makes Grok check its own work before it says "done", and leaves a note so the next session starts where this one stopped. One npm command adds its skills, project rule and hooks to your project.
+LitGrok is an add-on for Grok Build, xAI's coding agent: start a request with `lit`, and Grok checks its own work, then tells you what it checked and what it could not.
+
+Run this in the folder of the project you want to use it in:
+
+```bash
+npx @litfamily/litgrok@latest install
+```
+
+To look first, add `--dry-run`; it writes nothing. To take it out, write `uninstall` in place of `install`. Then restart Grok Build from the project's Git root, type `/hooks-trust` and trust the LitGrok hooks. Until you do, the skills work, but nothing stops a push during a long run.
 
 **[Full README on GitHub](https://github.com/wjgoarxiv/litgrok#readme)** · [Guide](https://github.com/wjgoarxiv/litgrok/blob/main/docs/guide.md) · [All skills](https://github.com/wjgoarxiv/litgrok/blob/main/docs/skills.md) · [한국어](https://github.com/wjgoarxiv/litgrok/blob/main/README_ko-KR.md) · [Install](#install-in-30-seconds) · [Reference](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.24/docs/reference.md)
 
@@ -16,9 +24,9 @@ LitGrok is an add-on for xAI's Grok Build. It makes Grok check its own work befo
 
 You ask Grok Build for a feature. It writes the code and says it is finished, and a day later you find the tests never ran. You open a new session and explain the whole project again.
 
-With LitGrok you start the same request with `lit`. Grok first writes down what "finished" means for this task, adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not. When you stop, type `handoff`. Grok saves a note, and the next session reads it before it carries on.
+With LitGrok you start the same request with `lit`. Grok first writes down what "finished" means for this task, adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not. When you stop, type `handoff`, and Grok saves what was done and the next step to a file. When you come back, `lit now` tells you what to do next, or you ask Grok to read that file and carry on.
 
-It ships 43 skills, 11 agents, one project rule, and twelve hook registrations. Grok Build still runs the session and chooses the model. It suits work that runs longer than one sitting, such as a feature spread over a few days or a report someone else will read.
+It ships 43 skills, 11 agents, one project rule, and hooks for twelve moments of a session. Grok Build still runs the session and chooses the model.
 
 ## Two ways to use it
 
@@ -45,15 +53,9 @@ The word can also come last, as in `fix the date parsing bug in src/dates.js lit
 | 5. Review | `/review-work` | Read-only review lanes, findings first |
 | 6. Hand off | `handoff` or `/lit-handoff` | What was built, checked and left, saved to `.handoff/HANDOFF.md` |
 
-Install with one line from your project's folder, then restart Grok Build from the Git root and trust the hooks in `/hooks-trust` ([The first thing to type](#the-first-thing-to-type) has the full first run):
-
-```bash
-npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
-```
-
 ## Install in 30 seconds
 
-You need Node.js and Grok Build. In an interactive terminal, from the project you want to try:
+You need Node.js 18 or later and Grok Build. This is the long form of the line at the top. In an interactive terminal, from the project you want to try:
 
 ```bash
 npm exec --yes --package @litfamily/litgrok@latest -- litgrok install
@@ -88,7 +90,7 @@ For a larger change, start with `/lit-plan`, read the plan it saves, and answer 
 
 Next time, give Grok Build the path it returned and ask it to read the handoff and check the current files before it continues.
 
-Long sessions can write their own handoff. Turn on automatic handoff with `litgrok auto-handoff on <percent>` or with the dial in `litgrok install`, choosing the percent yourself, and LitGrok asks the model for a handoff when the context reaches it. It stays off until you do, and it reads the context percent from the optional status row. [What runs by itself and what you run](https://github.com/wjgoarxiv/litgrok/blob/main/docs/guide.md#automatic-handoff-in-detail)
+Long sessions can write their own handoff. Turn on automatic handoff with `litgrok auto-handoff on <percent>` or with the dial in `litgrok install`, choosing the percent yourself, and LitGrok asks the model for a handoff when the context reaches it. It stays off until you do, and it needs trusted hooks and the status card from `install --user --status-line`. [What runs by itself and what you run](https://github.com/wjgoarxiv/litgrok/blob/main/docs/guide.md#automatic-handoff-in-detail)
 
 ## Routes people use
 
@@ -111,7 +113,7 @@ Beyond code, seventeen extension skills on the [wjgoarxiv-skills](https://github
 
 ## What changes after install
 
-The installer copies the skills, agents, project rule, and hooks into `.grok/`. The twelve hook registrations in [`hooks/hooks.json`](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.24/hooks/hooks.json) run only in a trusted Git root, and they log the order of events in `.grok/litgrok/session-ledger/`. Everything runs inside your Grok session, and nothing runs in the background; when the session ends, the work waits for the next one.
+The installer copies the skills, agents, project rule, and hooks into `.grok/`. The hooks in [`hooks/hooks.json`](https://cdn.jsdelivr.net/npm/@litfamily/litgrok@1.1.24/hooks/hooks.json) run only in a trusted Git root, and they log the order of events in `.grok/litgrok/session-ledger/`. Everything runs inside your Grok session, and nothing runs in the background; when the session ends, the work waits for the next one.
 
 If you'd like a status row showing the active LitGrok skill, the model and how much context is used, add it with `install --user --status-line`. It writes `[ui.status_line]` into `~/.grok/config.toml` and backs up an existing file first. Once a prompt starts a workflow skill, the row also shows the workflow stage, the tool running now and the last test result. Add `--notify` for Grok's terminal notification when a turn finishes. In a truecolor or 256-colour terminal on a dark background the row is one framed card with a flame pill that carries the installed version, a stage map, a task gauge and the context gauge, which moves at every percent, on its bottom edge, and a sunset fills the part no text uses: it moves a step at each redraw while a turn runs and stands still between turns. Ends are round by default, and the same install adds a small icon font when none is here. `LITGROK_HUD_GLYPHS=square` makes them square. `LITGROK_HUD_MOTION=off` holds the scene still and `LITGROK_HUD_COLOR=16` draws the plain unframed rows.
 

@@ -963,7 +963,9 @@ test('landing docs link the repository cover and retain the complete lifecycle i
     assert.match(readme, /\.grok\/rules\/00-litgrok\.md/);
     assert.match(readme, /SessionStart/);
     assert.match(readme, /PreToolUse/);
-    assert.match(readme, /twelve hook registrations|(?:hook|훅) 등록 열두 개/);
+    // Twelve is the number of events; hooks.json binds more commands than that, so the npm cards count the moments.
+    assert.equal(Object.keys(JSON.parse(readFileSync(join(PRODUCT_ROOT, 'hooks/hooks.json'), 'utf8')).hooks).length, 12);
+    assert.match(readme, prefix === './' ? /twelve hook registrations|(?:hook|훅) 등록 열두 개/ : /hooks for twelve moments of a session|세션의 열두 순간에 동작하는 훅/);
     assert.match(readme, /\/hooks[^\n]*(?:twelve|열두)[^\n]*hook/i);
     assert.match(readme, /UserPromptSubmit/);
     assert.match(readme, /PostToolUseFailure/);

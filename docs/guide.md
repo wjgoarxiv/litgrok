@@ -62,7 +62,7 @@ prove fixed, a refactor you want reviewed before it merges. It also cleans up st
 prose. Slide decks, Word reports and drawings come from the [extensions](#extensions). LitGrok itself needs no account or
 sign-in.
 
-The loop near the top of the [README](../README.md) is one request from start to finish: you type a line, Grok does the
+The film in the [README](../README.md#what-you-see) is one request from start to finish: you type a line, Grok does the
 work, and the status row follows along. Stripped down to three lines, it goes like this:
 
 ```text
@@ -126,9 +126,9 @@ finish line. A trailing `litwork` or `lit-loop` works the same way, and `lit-loo
 too. A bare `lit`, or `lit.` with only punctuation after it, asks nothing. The project rule still looks for `lit` at the
 start when it picks the skill, so put it first, or use `/litwork`, when you want to be sure which skill runs.
 
-A prompt without `lit` stays an ordinary Grok Build turn, and LitGrok adds nothing to it. The one exception is a
-request to make a diagram, a data figure, an equipment drawing or a film: the turn's first tool call then offers that
-skill beside "none", and nothing loads until you choose. The offer waits for a tool call because Grok Build drops the
+A prompt without `lit` stays an ordinary Grok Build turn, and LitGrok adds nothing to it, with two exceptions. A prompt
+that only asks where things stand, such as "What's next?", gets the `lit now` answer. And after a request to make a
+diagram, a data figure, an equipment drawing or a film, the turn's first tool call offers that skill beside "none", and nothing loads until you choose. The offer waits for a tool call because Grok Build drops the
 prompt hook's output.
 
 **The full workflow.** For a bigger job, go one step at a time. Each step hands its result to the next, and you can
@@ -428,6 +428,9 @@ The plain install in the [README](../README.md#install) is enough for most peopl
 ### The switches
 
 A global `npm install -g @litfamily/litgrok` only downloads the package and sets nothing up; its postinstall prints the `litgrok install` line, but a default npm run hides postinstall output (add `--foreground-scripts` to see it), so run the line above yourself.
+
+`npx @litfamily/litgrok@latest install` and `npm exec --yes --package @litfamily/litgrok@latest -- litgrok install` start the
+same installer. The README uses the short one; the long one never stops to ask whether npm may download the package.
 
 The installer copies LitGrok's skills, agents, project rule and hooks into `<project>/.grok/` and changes nothing else.
 Its last card should say `LitGrok <version> is installed` (`Status: Ready` with `--yes`) and names the two steps only you can take, which
