@@ -19,7 +19,7 @@ const MAX_QUESTION = 80;
 const MAX_HELPERS = 20;
 const REPEAT_SECONDS = 30;
 const HELPER_SECONDS = 2 * 60 * 60;
-const PANE = /^\d{1,10}$/u;
+const PANE = /^\d{1,15}$/u;
 // Inside one of these TERN_PANE is inherited: it names the pane the program was started from, not the chat's own.
 const BETWEEN = /^(?:TMUX|STY|ZELLIJ|HERDR_ENV|HERDR_PANE_ID)$/u;
 const TAKES_OVER = new Set(['SessionStart', 'UserPromptSubmit']);

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // The names tern-pane.mjs gives its files, whole and half-written.
-const OWN_FILE = /^(?:\d{1,10}\.json|\.\d{1,10}\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp)$/u;
+const OWN_FILE = /^(?:\d{1,15}\.json|\.\d{1,15}\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp)$/u;
 
 const grokHome = (env) => join(env.HOME || env.USERPROFILE || homedir(), '.grok');
 export const ternFolder = (env = process.env) => join(grokHome(env), 'litgrok-tern');

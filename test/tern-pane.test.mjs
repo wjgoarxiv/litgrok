@@ -48,6 +48,19 @@ function desk(t, { answer = 'yes' } = {}) {
   };
 }
 
+// The second window of Tern counts its panes from 2^33 on, and a later one higher still.
+test('a pane with a long number has its file too, and a file left there goes like any other', (t) => {
+  const chat = desk(t);
+  for (const pane of ['8589934745', '115964116994', '999999999999999']) {
+    chat.start({ pane });
+    assert.equal(chat.read(pane).pane, Number(pane));
+    utimesSync(chat.file(pane), 1, 1);
+  }
+  chat.start();
+  chat.start({ pane: '1234567890123456' });
+  assert.deepEqual(readdirSync(chat.folder), ['7.json'], 'old files go, and a number that long is no pane');
+});
+
 test('a chat in a Tern pane keeps one file from its start to its end', (t) => {
   const chat = desk(t);
   chat.start();

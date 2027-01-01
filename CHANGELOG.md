@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The list in Tern's sidebar now also shows chats in Tern's second and later windows. Their panes have long numbers, which LitGrok did not take.
+
 ## 1.1.25 — 2027-01-01
 
 - The status card now lights for every LitGrok skill you call by name, such as `/lit-team` or `/litresearch`, and shows that skill's name. Before, only some names did.
