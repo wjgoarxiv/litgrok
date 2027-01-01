@@ -11,7 +11,7 @@ import { basename, join } from 'node:path';
 import { makeRedactor } from '../skills/lit-adhd/scripts/lib/redact.mjs';
 import { readContextRecord } from './litgrok-hud-state.mjs';
 import { readTernRecord, sweepTernFolder, ternFolder } from './tern-files.mjs';
-import { readWorkflowState, workflowStatePath } from './workflow-stage.mjs';
+import { openHelpers, readWorkflowState, workflowStatePath } from './workflow-stage.mjs';
 
 const VERSION = 1;
 const MAX_BYTES = 4096;
@@ -75,14 +75,8 @@ function askedByReply({ lastAssistantMessage }) {
 const parkedSteps = (count) => (count > 0 ? `${count === 1 ? '1 step waits' : `${count} steps wait`} for you: lit approve` : null);
 const PARKED = /^\d+ steps? waits? for you: lit approve$/u;
 
-// Grok names no helper in its events, so the ledger's starts and ends are paired in order, oldest first.
 function helpersOf(records, now) {
-  const open = [];
-  for (const { event, recordedAt } of records) {
-    if (event === 'SubagentStart') open.push(Math.floor(Date.parse(recordedAt) / 1000));
-    else if (event === 'SubagentStop') open.shift();
-  }
-  return open.filter((since) => now - since < HELPER_SECONDS).slice(-MAX_HELPERS).map((since) => ({ since }));
+  return openHelpers(records).map(({ since }) => ({ since: Math.floor(since / 1000) })).filter(({ since }) => now - since < HELPER_SECONDS).slice(-MAX_HELPERS);
 }
 
 /**
@@ -126,12 +120,8 @@ export function noteTernPane({ event, payload = {}, sessionId, cwd, ledgerFile =
     delete next.discipline;
     if (discipline) next.discipline = discipline;
   }
-  if (OF_HELPERS.has(event)) next.helpers = helpersOf(records(), now);
-  // The end of a turn names the helpers that go on behind it, so one whose end was not heard is not counted any longer.
-  else if (event === 'Stop' && next.helpers && Array.isArray(payload.backgroundTasks)) {
-    const running = payload.backgroundTasks.filter((task) => task?.type === 'subagent').length;
-    next.helpers = next.helpers.slice(Math.max(0, next.helpers.length - running));
-  }
+  // The end of a turn names the helpers that go on behind it, so it can end one too.
+  if (OF_HELPERS.has(event) || (event === 'Stop' && next.helpers)) next.helpers = helpersOf(records(), now);
   const flow = ledgerFile ? readWorkflowState(workflowStatePath(ledgerFile), sessionId) : null;
   for (const key of ['stage', 'done', 'total', 'blocked', 'context']) delete next[key];
   if (flow?.stage) next.stage = flow.stage;

@@ -26,7 +26,7 @@ import { lintCondition, scopeLinesHash } from '../skills/lit-plan/scripts/goal-c
 import { GIT_READS, classifyCommand, editRefusal, gitHead, hostRoots, isOutward, lsRemoteRead, protectedHomes, protectedReason, readsOnly, realish, remoteRead, sessionReadRoots, splitOperators, statusLabel, words } from './start-work-shell.mjs';
 import { livenessPath, readLivenessRecord } from './session-liveness.mjs';
 import { readLedgerRecords } from './record-passive-event.mjs';
-import { LEAD_END, WORD_END, rowNote } from './workflow-stage.mjs';
+import { LEAD_END, WORD_END, openHelpers, rowNote } from './workflow-stage.mjs';
 import { leftOutDirsOf, leftOutText, takeSnapshot } from './start-work-snapshot.mjs';
 import { driveWords, plainForms, hereNamed, withFoundFiles } from './start-work-plain-forms.mjs';
 import { newToolCall } from './start-work-started-commands.mjs';
@@ -519,7 +519,7 @@ function leftOpenFinished(projectRoot, run, now) {
   try {
     const key = createHash('sha256').update(String(run.sessionId)).digest('hex').slice(0, 32);
     const records = readLedgerRecords(join(projectRoot, '.grok', 'litgrok', 'session-ledger', `${key}.jsonl`), run.sessionId);
-    const finalized = Array.isArray(run.finalizedLanes) ? run.finalizedLanes.length : 0;
+    const finalized = Array.isArray(run.finalizedLanes) ? run.finalizedLanes : [];
     return laneState(records, Date.parse(run.startedAt), now, finalized).active === 0;
   } catch {
     return false;
@@ -1032,17 +1032,16 @@ function runCheck(plan, projectRoot, env) {
 
 // ---- lanes ------------------------------------------------------------------------------------------
 
-/** Subagent lanes still running in this session's ledger since `since`, with those running 30+ minutes. */
-export function laneState(records, since, now = Date.now(), finalized = 0) {
-  const open = [];
-  for (const record of records) {
-    if (Date.parse(record.recordedAt) < since) continue;
-    if (record.event === 'SubagentStart' && record.signal === undefined) open.push(Date.parse(record.recordedAt));
-    if (record.event === 'SubagentStop' && record.signal === undefined) open.shift();
-  }
-  // Each `lane-finalize` closes the oldest lane still open: one whose stop event never came.
-  open.splice(0, finalized);
-  return { active: open.length, stuck: open.filter((started) => now - started >= STUCK_LANE_MS).length };
+/**
+ * Subagent lanes still running in this session's ledger since `since`, with those running 30+ minutes. Each time in
+ * `finalized` is a `lane-finalize`, which closed the oldest lane open then: one whose stop event never came.
+ */
+export function laneState(records, since, now = Date.now(), finalized = []) {
+  const events = [...records, ...finalized.map((recordedAt) => ({ event: 'lane-finalize', recordedAt }))]
+    .filter(({ recordedAt }) => !(Date.parse(recordedAt) < since))
+    .sort((left, right) => Date.parse(left.recordedAt) - Date.parse(right.recordedAt));
+  const open = openHelpers(events);
+  return { active: open.length, stuck: open.filter(({ since: started }) => now - started >= STUCK_LANE_MS).length };
 }
 
 /**
@@ -1055,7 +1054,7 @@ export function finalizeLane({ projectRoot, sessionId, records = [], now = new D
     if (!run || run.status !== 'active') return { ok: false, reason: 'no start-work run is active in this project' };
     if (typeof sessionId !== 'string' || run.sessionId !== sessionId) return { ok: false, reason: 'only the session that owns the run can close its helper lanes (pass --session-id with that session\'s id)' };
     const finalized = Array.isArray(run.finalizedLanes) ? run.finalizedLanes : [];
-    if (laneState(records, Date.parse(run.startedAt), now.getTime(), finalized.length).active === 0) return { ok: false, reason: 'no helper lane is open in this run' };
+    if (laneState(records, Date.parse(run.startedAt), now.getTime(), finalized).active === 0) return { ok: false, reason: 'no helper lane is open in this run' };
     run.finalizedLanes = [...finalized, now.toISOString()];
     writeRun(projectRoot, run);
     return { ok: true, closed: run.finalizedLanes.length };
@@ -1309,7 +1308,7 @@ function driveActiveTurnEnd({ projectRoot, sessionId, event = {}, records = [], 
   if (!run || run.paused) return none;
   const plan = readPlan(projectRoot, run.plan);
   if (!plan) return none;
-  const lanes = laneState(records, Date.parse(run.startedAt), now.getTime(), Array.isArray(run.finalizedLanes) ? run.finalizedLanes.length : 0);
+  const lanes = laneState(records, Date.parse(run.startedAt), now.getTime(), Array.isArray(run.finalizedLanes) ? run.finalizedLanes : []);
   const fp = fingerprint(plan, run, lanes);
   if (run.budget?.fp !== fp) run.budget = { fp, nudges: 0, spoke: false };
   const unchanged = run.lastStopFp === fp;

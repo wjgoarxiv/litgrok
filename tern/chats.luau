@@ -64,7 +64,18 @@ local function doing(record: any, now: number): string?
 	return if #parts > 0 then table.concat(parts, " · ") else nil
 end
 
---- The title of the pane. A program that sets none shows its command line there, and that is no name for a chat.
+--- Whether the shell of a pane has no program running any more. A shell that reports its commands to Tern has one running or
+--- a last one. Where it reports none, only the prompt tells; but Grok asks the terminal something at its start that makes
+--- Tern see a prompt while Grok runs, so there a title of Grok's keeps the chat.
+function chats.left(info: any): boolean
+	local own = text(info.title) or ""
+	local titled = own == "grok" or string.find(own, " %- grok$") ~= nil
+	return info.running == nil and (info.last ~= nil or (info.at_prompt == true and not titled))
+end
+
+--- The name of the chat in the title Grok gives the pane: "<name> - grok" at rest and "<turning sign> - <phase> - <name> - grok"
+--- at work, both at first without the name. The phase ends at the first " - "; what follows is the name, dashes and all.
+--- A program that sets no title shows its command line there, and that is no name for a chat.
 local function title(info: any): string?
 	local own = string.match(text(info.title) or "", "^%s*(.-)%s*$")
 	local line = if type(info.running) == "table" then text(info.running.line) else nil
@@ -72,7 +83,12 @@ local function title(info: any): string?
 	if own == "" or own == "grok" or own == info.program or own == typed or own == string.match(typed or "", "^%S+") then
 		return nil
 	end
-	return own
+	local told = string.match(own or "", "^(.+) %- grok$")
+	-- The turning sign is one of the braille letters U+2800 to U+28FF.
+	if told and string.find(told, "^\226[\160-\163][\128-\191] %- ") then
+		return string.match(told, "^.- %- .- %- (.+)$")
+	end
+	return told or own
 end
 
 --- One row. `seen` is the end of a turn the user has already looked at.

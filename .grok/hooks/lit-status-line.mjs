@@ -12,7 +12,7 @@ import { MAX_LINE_CHARACTERS, ROLES, bandOf, brandStop, cellWidth, clipCells, cl
 import { blend, paintSunset } from './lit-sunset.mjs';
 import { readHudRecordForCwd, rememberedIconFont, writeContextRecord } from './litgrok-hud-state.mjs';
 import { readOtherSessions } from './session-rows.mjs';
-import { STAGES, readWorkflowState, rowNote } from './workflow-stage.mjs';
+import { STAGES, openHelpers, readWorkflowState, rowNote } from './workflow-stage.mjs';
 
 const MAX_INPUT_BYTES = 64 * 1024;
 // Truecolor only: the 🔥 LIT chip runs from orange to pink, the current-stage chip from violet to the accent, and
@@ -396,7 +396,8 @@ function turnActivity(records, promptId) {
   const start = (matching.length > 0 ? matching : prompts).at(-1);
   if (start === undefined) return null;
   const turn = records.slice(start + 1);
-  const count = (event) => turn.filter((record) => record.event === event).length;
+  // A helper can go on into the next turn. Without an id its end may never be known, so then only this turn's own count.
+  const helpers = [...openHelpers(records).filter(({ id }) => id !== undefined), ...openHelpers(turn).filter(({ id }) => id === undefined)];
   const held = (record) => record.signal === 'plan-gate-block' || record.signal === 'skill-plan-check' || record.signal === 'auto-handoff-directive'
     || (record.signal === 'auto-handoff-reload' && record.outcome === 'loaded');
   // A subagent that stops after the main turn's Stop does not reopen the turn, and its own Stop (marked by the
@@ -418,22 +419,17 @@ function turnActivity(records, promptId) {
     failed,
     // A file edit also leaves a PostToolUse record that carries a signal (post-tool-use.mjs); it is not a second call.
     tools: turn.filter((record) => TOOL_EVENTS.has(record.event) && !record.signal).length,
-    agents: Math.max(0, count('SubagentStart') - count('SubagentStop')),
+    agents: helpers.length,
     planGate: !ended && turn.some((record) => record.signal === 'plan-gate-block'),
     handoffAsked: !ended && turn.some((record) => record.signal === 'auto-handoff-directive'),
     // Steps a start-work run parked this turn, each counted once; they wait for the user once the turn ends.
     parked: ended ? new Set(turn.filter((record) => record.signal === 'start-work-parked').map((record) => record.step)).size : 0,
-    quietMs: quietAge(turn),
+    quietMs: quietAge(helpers),
   };
 }
 
-function quietAge(turn) {
-  const open = [];
-  for (const record of turn) {
-    if (record.event === 'SubagentStart' && record.signal === undefined) open.push(Date.parse(record.recordedAt));
-    if (record.event === 'SubagentStop' && record.signal === undefined) open.shift();
-  }
-  const oldest = open.filter((value) => Number.isFinite(value)).sort((left, right) => left - right)[0];
+function quietAge(helpers) {
+  const oldest = helpers.map(({ since }) => since).filter((value) => Number.isFinite(value)).sort((left, right) => left - right)[0];
   return oldest === undefined ? 0 : Math.max(0, Date.now() - oldest);
 }
 

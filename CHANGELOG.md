@@ -2,13 +2,15 @@
 
 ## Unreleased
 
-- The status card now lights for every LitGrok skill you call by name, such as `/lit-team` or `/litresearch`, also as `/litgrok:lit-team`, and shows that skill's name. Before, only some names did.
+- The status card now lights for every LitGrok skill you call by name, such as `/lit-team` or `/litresearch`, and shows that skill's name. Before, only some names did.
 - In a terminal that draws round ends, the one-line status row keeps the model's name and the whole word `lit-now` while `lit now` runs. Its colours made the row too long for Grok Build, so both were cut.
 - While Grok works and no stage is known, the status card now says a fire word such as `KINDLING` or `BLAZING` where it said `RUNNING`, a new one every ten seconds. Stage names, `YOUR TURN`, `DONE` and `ERROR` stay. `litgrok config spinner off` brings `RUNNING` back.
 - The line in the end report that puts your project back now works after an install with `npm exec`: it begins with `npm exec --yes --package @litfamily/litgrok@latest`. Before, it named a command that such an install does not put on your computer.
 - If you use the Tern terminal, its sidebar can now list your Grok chats. A chat that waits for you stands first, with its question and how long it has waited, and a click leads there. The install asks once whether you want the list, and Enter means no. `litgrok tern on`, `off` and `status` do the same later.
 - While the list is on, LitGrok keeps one small file for each open chat in `~/.grok/litgrok-tern`. The file goes when the chat ends, and `litgrok tern off` removes them all. Chats inside tmux, screen, Zellij or herdr are not listed.
-- When open rows of a plan are marked `BLOCKED` or `IMPOSSIBLE`, the framed status card and the list in Tern now say how many, behind the plan's count: `3/22 … 18 blocked`. Before, a run that waited on you could look as if it had hardly begun. Where there is little room the number is left out first, and a plan without such rows looks as before.
+- When open rows of a plan are marked `BLOCKED` or `IMPOSSIBLE`, the framed status card and the list in Tern now say how many, such as `18 blocked`. Before, a run that waited on you could look as if it had hardly begun. Where the card has little room it leaves the number out first, and a plan without such rows looks as before.
+- The status card no longer shows `1 agent` after a helper has finished. Grok Build sends the end of a helper under another session than its start, so LitGrok never saw it. Each end now finds its own start, also with several helpers at once or one in the background.
+- For the same reason a `start-work` run with a finished helper could say that lanes are still running, and stop without being marked as done. It now sees that the helper has ended.
 
 ## 1.1.24 — 2026-12-30
 

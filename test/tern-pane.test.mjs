@@ -247,6 +247,56 @@ test('helpers at work are counted, and a helper that ends does not end the turn'
   assert.equal(chat.read().helpers.length, 0, 'none does, although no end of it was heard');
 });
 
+// What Grok 2.0.9 sends: the start of a helper comes from the chat, its end from the helper's own session.
+const CHAT = '8f1b65a4-6f11-44da-ae70-a8ecf5a43c1c';
+const [ONE, TWO] = ['e4ec5714-f6c0-486d-b471-458cd9c3288c', '6a31809f-5682-4043-998c-9e7382a6b577'];
+const transcript = (chat, helper) => `/home/u/.grok/agent-host/projects/p/agent-transcripts/${chat}/subagents/${helper}/${helper}.jsonl`;
+
+test('a helper is counted from its start to its own end, in the chat it belongs to', (t) => {
+  const chat = desk(t);
+  const session = { session: CHAT };
+  const ledgers = () => readdirSync(join(chat.project, '.grok', 'litgrok', 'session-ledger')).filter((name) => name.endsWith('.jsonl'));
+  const begin = (subagentId) => chat.run('subagent-start', 'SubagentStart', { subagentId, subagentType: 'general-purpose' }, session);
+  const finish = (subagentId, transcriptPath = transcript(CHAT, subagentId), as = subagentId) => chat.run('subagent-stop', 'SubagentStop', { subagentId, subagentType: 'general-purpose', transcriptPath }, { session: as });
+  const end = (...ids) => chat.run('stop', 'Stop', { reason: 'end_turn', lastAssistantMessage: 'Done.', backgroundTasks: ids.map((id) => ({ id, type: 'subagent', status: 'running' })) }, session);
+  const count = () => chat.read().helpers.length;
+  chat.start(session);
+  chat.prompt('go', session);
+  begin(ONE);
+  begin(TWO);
+  assert.equal(count(), 2);
+  assert.equal(ledgers().length, 1);
+  // The later one ends first: the one that goes on keeps its own time.
+  const [first] = chat.read().helpers;
+  finish(TWO);
+  assert.deepEqual(chat.read().helpers, [first]);
+  assert.equal(ledgers().length, 1, 'its end stands in the ledger of the chat');
+  finish(TWO);
+  assert.equal(count(), 1, 'an end that is told twice counts once');
+  // What does not name a helper of this chat in the form Grok uses takes nothing away.
+  const other = '00000000-0000-4000-8000-000000000000';
+  finish(ONE, transcript(CHAT, TWO));
+  finish(ONE, transcript(other, ONE));
+  finish(ONE, transcript('../../../x', ONE));
+  finish('../../../x', transcript(CHAT, '../../../x'), 'somebody');
+  finish(ONE, transcript(CHAT, ONE), 'somebody');
+  finish(ONE, 7);
+  assert.equal(count(), 1);
+  // One goes on behind the turn, and ends before the next prompt.
+  end(ONE);
+  assert.equal(count(), 1);
+  finish(ONE);
+  assert.equal(count(), 0);
+  // The end of one was never heard: the next end of a turn does not name it.
+  chat.prompt('again', session);
+  begin(ONE);
+  begin(TWO);
+  end(TWO);
+  assert.equal(count(), 1);
+  end();
+  assert.equal(count(), 0);
+});
+
 test('a turn that broke off is marked as failed', (t) => {
   const chat = desk(t);
   chat.start();

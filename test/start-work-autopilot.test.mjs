@@ -226,6 +226,19 @@ test('S-A1-10 a ticked run does not close while a lane is still running', (t) =>
   assert.match(stop(fx, { stopHookActive: true }).json.reason, /is complete/u);
 });
 
+test('S-A1-10b a helper that ended as Grok tells it, under its own session, holds no run; one behind the turn does', (t) => {
+  const fx = project(t);
+  const [chat, helper] = ['8f1b65a4-6f11-44da-ae70-a8ecf5a43c1c', 'e4ec5714-f6c0-486d-b471-458cd9c3288c'];
+  const as = { sessionId: chat };
+  const of = { subagentId: helper, subagentType: 'general-purpose' };
+  hook(fx, 'user-prompt-submit', { hookEventName: 'UserPromptSubmit', prompt: 'start-work plans/p.md', promptId: 'own-ids', ...as });
+  hook(fx, 'subagent-start', { hookEventName: 'SubagentStart', ...as, ...of });
+  writePlan(fx.root, ['First row', 'Second row'], { ticked: ['1', '2'] });
+  assert.match(stop(fx, { ...as, backgroundTasks: [{ id: helper, type: 'subagent', status: 'running' }] }).json.reason, /its lanes are still running \(1\)/u);
+  hook(fx, 'subagent-stop', { hookEventName: 'SubagentStop', sessionId: helper, ...of, transcriptPath: `/x/agent-transcripts/${chat}/subagents/${helper}/${helper}.jsonl` });
+  assert.match(stop(fx, { ...as, stopHookActive: true }).json.reason, /is complete/u);
+});
+
 test('S-A1-11 every open row IMPOSSIBLE and nothing parked: one message names lit skip-row', (t) => {
   const fx = project(t);
   start(fx);
@@ -1430,6 +1443,17 @@ test('S-A6-01 no message the run writes suggests lit cancel', () => {
 test('S-A6-06 a lane running for 30+ minutes is counted as stuck', () => {
   const now = Date.parse('2026-11-27T12:00:00Z');
   assert.deepEqual(laneState([{ event: 'SubagentStart', recordedAt: '2026-11-27T11:00:00Z' }], 0, now), { active: 1, stuck: 1 });
+});
+
+test('a lane closed by hand stays the one that was open then, and takes no later one away', () => {
+  const at = (minute) => `2026-11-27T11:${minute}:00Z`;
+  const began = (helper, minute) => ({ event: 'SubagentStart', helper, recordedAt: at(minute) });
+  const turnEnd = (helpers, minute) => ({ event: 'Stop', signal: 'turn-ended', helpers, recordedAt: at(minute) });
+  const now = Date.parse(at(59));
+  const lost = [began('a', '00')];
+  assert.equal(laneState(lost, 0, now, [at(40)]).active, 0);
+  assert.equal(laneState([...lost, turnEnd([], '45'), began('b', '50')], 0, now, [at(40)]).active, 1);
+  assert.equal(laneState([...lost, began('b', '50')], 0, now, [at(40)]).active, 1);
 });
 
 test('a typed lit cancel closes the run, which then stays out of every hook', (t) => {

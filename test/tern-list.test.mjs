@@ -15,7 +15,7 @@ const missing = process.platform === 'win32' || spawnSync(tern, ['--version']).s
 const real = { skip: missing ? 'Tern is not installed' : false, timeout: 120_000 };
 const NOT_OURS = /^(?:TERN_|GROK_|TMUX|STY$|ZELLIJ|HERDR_)/u;
 
-/** Plays a scene. CHAT(mood, pane) or CHAT(mood, pane, title) in it starts a stand-in chat. */
+/** Plays a scene. CHAT(mood, pane) or CHAT(mood, pane, name) in it starts a stand-in chat. */
 function play(t, name, scene, { before, edit, homes, plan = '# Plan\n\n## Todos\n\n- [x] 1. One\n- [ ] 2. Two\n' } = {}) {
   const dir = mkdtempSync('/tmp/lg-tern-');
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -29,8 +29,8 @@ function play(t, name, scene, { before, edit, homes, plan = '# Plan\n\n## Todos\
   const plugin = join(dir, 'plugin');
   cpSync(join(ROOT, 'tern'), plugin, { recursive: true });
   edit?.(plugin);
-  const start = (_, mood, pane, title) => {
-    const words = [process.execPath, join(ROOT, 'test', 'fixtures', 'tern-chat.mjs'), home, project, mood, pane, ...(title ? [title] : [])];
+  const start = (_, mood, pane, name) => {
+    const words = [process.execPath, join(ROOT, 'test', 'fixtures', 'tern-chat.mjs'), home, project, mood, pane, ...(name ? [name] : [])];
     return `run "${words.map((word) => `'${word}'`).join(' ')}"\nexpect "chat ${pane} is up, file true"`;
   };
   writeFileSync(join(dir, 'scenes', `${name}.txt`), `size 1200 780\nready\ntabs vertical\n${scene.replace(/CHAT\((\w+), (\d+)(?:, ([^)]+))?\)/gu, start)}`);
@@ -63,7 +63,7 @@ function change(plugin, name, from, to) {
 }
 
 test('the sidebar lists the Grok chats of every tab, who asks first, and names, folds and leads to them', real, (t) => {
-  const { rows } = play(t, 'chats', `CHAT(rest, 2)
+  const { rows } = play(t, 'chats', `CHAT(rest, 2, Login - part two)
 ${TAB}CHAT(done, 4)
 ${TAB}CHAT(failed, 6)
 ${TAB}CHAT(work, 8, Export of the invoices)
@@ -74,7 +74,7 @@ expect-node ".chat.ask[title='parser waits for you: Shall I remove the old parse
 expect-node ".chat.failed[title^='parser broke off']"
 expect-node ".chat.done[title^='parser has finished']"
 expect-node ".chat.work[title='Export of the invoices works: lit-plan · plan · 1 helper']"
-expect-node ".chat.rest[title^='parser rests']"
+expect-node ".chat.rest[title^='Login - part two rests']"
 plugins run plugin.litgrok.next
 wait 1500
 shot next
@@ -87,8 +87,7 @@ appearance light
 wait 1500
 shot light
 key Control+c
-ready
-wait 2500
+${REAL_PAUSE}wait 2500
 shot left
 `);
   assert.deepEqual(moods(rows('list')), ['ask', 'failed', 'done', 'work', 'rest']);
@@ -129,8 +128,8 @@ expect-node ".chat.ask + .chat.ask + .chat.ask + .chat.rest"
 `);
 });
 
-test('a row says how many open rows of the plan are blocked, and leaves it out before it cuts the name', real, (t) => {
-  const { boxes } = play(t, 'blocked', `CHAT(work, 2, Export)
+test('a row says under its count how many open rows of the plan are blocked, however long its name is', real, (t) => {
+  const { boxes } = play(t, 'blocked', `CHAT(work, 2, That is all for now.)
 ${TAB}CHAT(work, 4, Export of the invoices and all of the letters)
 ${TAB}${REAL_PAUSE}wait 2500
 shot list
@@ -143,13 +142,14 @@ run "cp with.json home/.grok/litgrok-tern/2.json"
 wait 2500
 shot back
 `, { plan: '# Plan\n\n## Todos\n\n- [x] 1. One\n- [ ] 2. Two\n  BLOCKED: a key is missing\n- [ ] 3. Three\n' });
-  const [short, long] = ['name', 'count', 'blocked', 'words'].map((part) => boxes('list', part)).reduce(([a, b], found) => [[...a, found[0]], [...b, found[1]]], [[], []]);
-  const [name, count, blocked, words] = short;
-  assert.ok(blocked.left >= count.right - 1 && blocked.width > 40 && Math.abs(words.top - count.top) < 1, `beside the count: ${JSON.stringify(short)}`);
-  assert.ok(name.right <= count.left);
-  assert.ok(long[3].top >= long[2].top + 17, `out of sight: ${JSON.stringify(long)}`);
-  assert.ok(long[0].width > name.width);
+  for (const at of [0, 1]) {
+    const [name, facts, line, blocked] = ['name', 'facts', 'line', 'blocked'].map((part) => boxes('list', part)[at]);
+    const seen = JSON.stringify({ name, facts, line, blocked });
+    assert.ok(blocked.width > 40 && Math.abs(blocked.right - facts.right) < 1, `at the right edge: ${seen}`);
+    assert.ok(blocked.top > name.top + 10 && blocked.left >= line.right && line.width > 60, `beside the line under the name: ${seen}`);
+  }
   assert.deepEqual([boxes('gone', 'blocked').length, boxes('gone', 'name').length], [1, 2], 'the mark went from one row');
+  assert.deepEqual(boxes('gone', 'name'), boxes('list', 'name'), 'the mark takes no room from the name');
   for (const part of ['name', 'count', 'blocked', 'line']) assert.deepEqual(boxes('back', part), boxes('list', part), `${part}: back in its place`);
   for (const [at, { top }] of boxes('gone', 'line').entries()) assert.ok(boxes('gone', 'name')[at].top < top);
 });
@@ -162,8 +162,7 @@ ${TAB}CHAT(rest, 4)
 wait 2500
 expect-node ".chat.work + .chat.rest"
 key Control+c
-ready
-wait 2500
+${REAL_PAUSE}wait 2500
 run "sleep 60"
 wait 2500
 expect-node ".list > .chat.work:only-child"
@@ -174,6 +173,15 @@ wait 70000
     writeFileSync(join(folder, 'notes.json'), left(1, 0));
   } });
   assert.deepEqual(files, ['2.json', '901.json', 'notes.json'], 'a fresh file may belong to another window, and another name to someone else');
+});
+
+test('a chat that was killed while it drew on the other screen leaves the list before another command runs', real, (t) => {
+  const { files } = play(t, 'killed', `CHAT(killed, 2, Login)
+${TAB}CHAT(rest, 4)
+${TAB}${REAL_PAUSE}wait 2500
+expect-node ".list > .chat.rest:only-child"
+`);
+  assert.deepEqual(files, ['4.json']);
 });
 
 test('where Tern cannot read what it kept, the list stands all the same, and folding and marks work until a reload', real, (t) => {
@@ -213,8 +221,7 @@ wait 18000
 expect-node ".chat.ask + .chat.work"
 wait 60000
 key Control+c
-ready
-wait 2500
+${REAL_PAUSE}wait 2500
 ${TAB}CHAT(rest, 6)
 wait 18000
 expect-node ".chat.work + .chat.rest"

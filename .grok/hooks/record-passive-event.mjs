@@ -391,6 +391,28 @@ export function readLedgerRecords(ledgerFile, sessionId) {
   return records;
 }
 
+const UUID = String.raw`[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}`;
+const HELPER_ID = new RegExp(`^${UUID}$`, 'iu');
+// A helper's transcript is filed under the one of its chat.
+const HELPER_TRANSCRIPT = new RegExp(String.raw`[\\/]agent-transcripts[\\/](${UUID})[\\/]subagents[\\/](${UUID})[\\/]\2\.jsonl$`, 'iu');
+const MAX_HELPERS_NAMED = 100;
+const isHelperId = (id) => typeof id === 'string' && HELPER_ID.test(id);
+
+// Grok sends the end of a helper under the helper's own session and names the chat only in the transcript's path. The path
+// is read as text and never opened; the end is recorded in the chat's ledger only when this project has one.
+function withChatOfHelper(event, environment) {
+  const [, chat, helper] = HELPER_TRANSCRIPT.exec(typeof event.transcriptPath === 'string' ? event.transcriptPath : '') ?? [];
+  if (!chat || helper !== event.subagentId || helper !== environment.sessionId) return environment;
+  return existsSync(ledgerPath(environment.realWorkspaceRoot, chat)) ? { ...environment, sessionId: chat } : environment;
+}
+
+// The ids of the helpers that go on behind the end of a turn, or undefined when Grok did not tell them in a known form.
+function helpersBehind({ backgroundTasks }) {
+  if (!Array.isArray(backgroundTasks)) return undefined;
+  const ids = backgroundTasks.filter((task) => task?.type === 'subagent').map((task) => task.id);
+  return ids.length <= MAX_HELPERS_NAMED && ids.every(isHelperId) ? ids : undefined;
+}
+
 function toolRecord(event, expectedEvent) {
   // A call that is starting keeps only its tool name, for the status line's live step.
   if (expectedEvent === 'PreToolUse') return { name: requireString(event.toolName, 'TOOL_NAME_MISSING') };
@@ -492,7 +514,8 @@ export async function recordPassiveEvent(expectedEvent) {
   try {
     const event = await readEvent();
     lastEvent = event;
-    const environment = verifiedEnvironment(event, expectedEvent);
+    const verified = verifiedEnvironment(event, expectedEvent);
+    const environment = expectedEvent === 'SubagentStop' ? withChatOfHelper(event, verified) : verified;
     if (environment.sessionId !== null && environment.sessionId.length > 512) throw new RecorderError('SESSION_ID_INVALID');
     const record = {
       schema: RECORD_SCHEMA,
@@ -544,7 +567,9 @@ export async function recordPassiveEvent(expectedEvent) {
     // Only the verdict and one count of a test run are kept, never the command or its output.
     const test = TOOL_EVENTS.has(expectedEvent) ? testVerdict(event, expectedEvent === 'PostToolUseFailure') : null;
     if (test !== null) record.test = test;
+    if ((expectedEvent === 'SubagentStart' || expectedEvent === 'SubagentStop') && isHelperId(event.subagentId)) record.helper = event.subagentId;
     if (expectedEvent === 'Stop') record.signal = 'turn-ended';
+    if (expectedEvent === 'Stop' && event.subagentType === undefined) record.helpers = helpersBehind(event);
     // A Stop that names a subagent type ends that subagent, not the main turn; only the mark is kept, never the type.
     if (expectedEvent === 'Stop' && event.subagentType !== undefined) record.subagent = true;
     // A helper's compaction is kept apart the same way, so the automatic-handoff resume counts only the main one.

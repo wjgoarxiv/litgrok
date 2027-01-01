@@ -204,6 +204,15 @@ test('the agent count stays on the card while subagents run after the turn, and 
   const gone = stripVTControlCharacters(top([...start, ...lanes(2), ['Stop', 5], ['SubagentStop', 4], ['SubagentStop', 3]]));
   assert.doesNotMatch(gone, /agent/u, 'the count goes with the last subagent');
   assert.match(gone, /DONE ✓ ─╮$/u, 'a subagent stopping after the turn does not restart it');
+  // With the ids Grok sends, one that goes on behind a turn is counted in the next one too, until its own end.
+  const [one, two] = [{ helper: 'a' }, { helper: 'b' }];
+  const next = [...start, ['SubagentStart', 60, one], ['SubagentStart', 59, two], ['Stop', 50, { signal: 'turn-ended', helpers: ['a'] }], ['UserPromptSubmit', 40, { promptId: 'p1' }]];
+  const said = (ledger) => stripVTControlCharacters(top(ledger, true)).match(/\d+ agents?/u)?.[0];
+  assert.equal(said(next), '1 agent');
+  assert.equal(said([...next, ['SubagentStart', 30, two]]), '2 agents');
+  assert.equal(said([...next, ['SubagentStart', 30, two], ['SubagentStop', 20, one]]), '1 agent');
+  assert.equal(said([...next, ['SubagentStop', 20, one]]), undefined);
+  assert.equal(said([...start, ...lanes(1), ['UserPromptSubmit', 40, { promptId: 'p1' }]]), undefined, 'without ids only the turn\'s own count');
 });
 
 test('other sessions and the review lanes keep their words inside the card', (t) => {

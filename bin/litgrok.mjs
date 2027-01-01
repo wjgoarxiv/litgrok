@@ -71,6 +71,8 @@ const PRE_MANIFEST_PAYLOAD_HASHES = Object.freeze({
   'hooks/session-start.mjs': '5706ccce58340e78e435b9c1fd2224e101872ce1d0f51a9d187feb31b67c3b5d',
   'hooks/stop.mjs': 'c796f02ac3dc99716d0c2f478bf93ec35cd8a9c725de18d12895957ee261b9c3',
   'hooks/stop.json': '0ca6ae63d5966a08237f17f5ae2c264ba08695e3f7a8022134fedc711dc41ec8',
+  'hooks/subagent-start.mjs': '6b07863e711c9b5c084598bfe74ce3853bf2c295944f41044bdaa82c6ce8f273',
+  'hooks/subagent-stop.mjs': 'c9bd8b38c69502d66df344f06783694cc5b9cf9eeb8df3647cb1c7ebc0ff6624',
   'hooks/user-prompt-submit.json': '5ce94387d4638aaff41ee4f420bb7176380fbb9ebd86311065aadd6e2d7baba7',
   'rules/00-litgrok.md': 'd46d1672e80250c8748458afa9b0fc1a46c2a318d31c4d58ab1ebc3f8f2eb804',
   'skills/autoconference/SKILL.md': '025e9420ed9986b0466a8d660a4ed7f3e2d2243051ed3622be8ca87cbeba9458',
@@ -1622,7 +1624,7 @@ export async function run(args, context = {}) {
         records = readLedgerRecords(join(cwd, '.grok', 'litgrok', 'session-ledger', `${sessionKey}.jsonl`), run.sessionId);
       } catch { /* a missing ledger is an empty lane list */ }
       const since = Date.parse(run.startedAt);
-      const state = laneState(records, Number.isFinite(since) ? since : 0, Date.now(), Array.isArray(run.finalizedLanes) ? run.finalizedLanes.length : 0);
+      const state = laneState(records, Number.isFinite(since) ? since : 0, Date.now(), Array.isArray(run.finalizedLanes) ? run.finalizedLanes : []);
       if (state.active > 0 || state.stuck > 0) lanes = [`active ${state.active} · stuck ${state.stuck}`];
       gates = records.filter((record) => GATE_SIGNALS.has(record.signal)).map((record) => record.signal);
     }
