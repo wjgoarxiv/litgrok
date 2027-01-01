@@ -36,7 +36,7 @@ test('C15 case 1: bare config on a fresh home lists every key with default and w
   const fx = makeEnv(t);
   const res = await cli(fx, ['config']);
   assert.equal(res.status, 0, res.stderr);
-  for (const key of ['autonomy', 'receiptGate', 'verifyNudge', 'mark', 'agentFile', 'attribution', 'notify', 'glyphs', 'motion', 'look', 'club', 'band', 'autoUpdate', 'permissionMode']) {
+  for (const key of ['autonomy', 'receiptGate', 'verifyNudge', 'mark', 'agentFile', 'attribution', 'notify', 'glyphs', 'motion', 'spinner', 'look', 'club', 'band', 'autoUpdate', 'permissionMode']) {
     assert.match(res.stdout, new RegExp(`^${key}\\s+`, 'mu'), `missing key ${key} in:\n${res.stdout}`);
   }
   assert.match(res.stdout, /litgrok config <key> <value>/u);

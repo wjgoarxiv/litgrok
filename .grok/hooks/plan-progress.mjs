@@ -15,8 +15,9 @@ const MAX_PLAN_ENTRIES = 500;
  * Checkbox progress of `planPath` when the start path recorded one (a finished plan reads finished even
  * when a newer plan is open), otherwise of the newest plan in `<workspace>/plans/` with column-zero task rows:
  * { done, total, next }, or null, where `next` is the first unchecked row without its checkbox
- * (`4. README demo GIF`) and is left out once every row is checked. Symlinks, oversized files and
- * fenced rows are skipped. With `waiting`, it adds `blocked` (open rows under an indented BLOCKED: or IMPOSSIBLE: line)
+ * (`4. README demo GIF`) and is left out once every row is checked. `blockedRows` is the number of open rows with an
+ * indented BLOCKED: or IMPOSSIBLE: line under them, left out when there are none. Symlinks, oversized files and
+ * fenced rows are skipped. With `waiting`, it adds the titles of those rows as `blocked`
  * and `current` (the first open row that is not waiting), for the compaction note.
  */
 export function planProgress(workspaceRoot, planPath = undefined, { waiting = false } = {}) {
@@ -56,8 +57,7 @@ function progressOf(path, waiting = false) {
   const open = rows.filter(({ line }) => line.startsWith('- [ ] '));
   if (open.length > 0) {
     progress.next = titleOf(open[0]);
-    if (!waiting) return progress;
-    // With `waiting` (the compaction note): an open row with a BLOCKED: or IMPOSSIBLE: line under it (rowNote) waits; the current row is the first that does not.
+    // An open row with a BLOCKED: or IMPOSSIBLE: line under it (rowNote) waits; the current row is the first that does not.
     const waits = (row) => {
       for (const { line } of visible.slice(visible.indexOf(row) + 1)) {
         if (IMPLEMENTATION_ROW.test(line) || /^\S/u.test(line)) return false;
@@ -65,7 +65,10 @@ function progressOf(path, waiting = false) {
       }
       return false;
     };
-    progress.blocked = open.filter(waits).map(titleOf);
+    const blocked = open.filter(waits);
+    if (blocked.length > 0) progress.blockedRows = blocked.length;
+    if (!waiting) return progress;
+    progress.blocked = blocked.map(titleOf);
     const current = open.find((row) => !waits(row));
     if (current) progress.current = titleOf(current);
   }

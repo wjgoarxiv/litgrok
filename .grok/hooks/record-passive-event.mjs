@@ -89,6 +89,20 @@ const LIT_PLAN_ROUTE = new RegExp(`${ROUTE_START}lit-plan(?=$|[^\\w-])`, 'imu');
 // run as the prompt's last word, as the workflow row reads them.
 const HUD_DISCIPLINE_PATTERN = new RegExp(`${ROUTE_START}(lit-scientific-visualization|lit-handoff|lit-brainstorm|lit-adhd|lit-now|lit-rewind|autoconference|autoresearch|lit-plan|litwork|review-work|lit)(?=$|[^\\w-])`, 'imu');
 const HUD_TRAILING_RUN = /(?:^|\s)\/?(litwork|lit)[\s.!?。]*$/iu;
+// The folders of .grok/skills; a test keeps the two the same.
+export const SHIPPED_SKILLS = Object.freeze([
+  'autoconference', 'autoresearch', 'browser-drive', 'comment-checker', 'debugging', 'deep-interview', 'frontend-ui-ux',
+  'lit-adhd', 'lit-brainstorm', 'lit-burnoff', 'lit-burnoff-file', 'lit-code', 'lit-commit', 'lit-comprehend', 'lit-crucible',
+  'lit-diagram-drawer', 'lit-docx', 'lit-handoff', 'lit-hijack', 'lit-humanizer', 'lit-init', 'lit-plan', 'lit-pptx',
+  'lit-schematic', 'lit-scientific-visualization', 'lit-team', 'lit-typographic-motion', 'lit-xlsx', 'litgoal', 'litgrok',
+  'litresearch', 'litwork', 'lsp', 'lsp-setup', 'readme-studio', 'refactor', 'review-work', 'rules', 'start-work',
+  'structural-search', 'ultra-brainstorm', 'visual-qa', 'wikify',
+]);
+// A skill called by its slash name at the start of the prompt. Further in, a slash name is mostly a mention, so it
+// counts there only when the prompt also ends in `lit`.
+const SKILL_NAME = String.raw`\/(?:litgrok:)?(${SHIPPED_SKILLS.join('|')})(?=$|[^\w:/-])`;
+const HUD_NAMED_CALL = new RegExp(String.raw`^\s*${SKILL_NAME}`, 'iu');
+const HUD_NAMED_INSIDE = new RegExp(String.raw`\s${SKILL_NAME}`, 'iu');
 
 export function visiblePromptText(prompt) {
   let fence = null;
@@ -112,7 +126,8 @@ export function visiblePromptText(prompt) {
 function hudDisciplineFromPrompt(prompt) {
   if (typeof prompt !== 'string') return null;
   const visible = visiblePromptText(prompt);
-  const match = HUD_DISCIPLINE_PATTERN.exec(visible) ?? HUD_TRAILING_RUN.exec(visible);
+  const trailing = HUD_TRAILING_RUN.exec(visible);
+  const match = HUD_NAMED_CALL.exec(visible) ?? HUD_DISCIPLINE_PATTERN.exec(visible) ?? (trailing && HUD_NAMED_INSIDE.exec(visible)) ?? trailing;
   if (!match) return null;
   const token = match[1].toLowerCase();
   if (token === 'lit') return 'litwork';
@@ -376,6 +391,28 @@ export function readLedgerRecords(ledgerFile, sessionId) {
   return records;
 }
 
+const UUID = String.raw`[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}`;
+const HELPER_ID = new RegExp(`^${UUID}$`, 'iu');
+// A helper's transcript is filed under the one of its chat.
+const HELPER_TRANSCRIPT = new RegExp(String.raw`[\\/]agent-transcripts[\\/](${UUID})[\\/]subagents[\\/](${UUID})[\\/]\2\.jsonl$`, 'iu');
+const MAX_HELPERS_NAMED = 100;
+const isHelperId = (id) => typeof id === 'string' && HELPER_ID.test(id);
+
+// Grok sends the end of a helper under the helper's own session and names the chat only in the transcript's path. The path
+// is read as text and never opened; the end is recorded in the chat's ledger only when this project has one.
+function withChatOfHelper(event, environment) {
+  const [, chat, helper] = HELPER_TRANSCRIPT.exec(typeof event.transcriptPath === 'string' ? event.transcriptPath : '') ?? [];
+  if (!chat || helper !== event.subagentId || helper !== environment.sessionId) return environment;
+  return existsSync(ledgerPath(environment.realWorkspaceRoot, chat)) ? { ...environment, sessionId: chat } : environment;
+}
+
+// The ids of the helpers that go on behind the end of a turn, or undefined when Grok did not tell them in a known form.
+function helpersBehind({ backgroundTasks }) {
+  if (!Array.isArray(backgroundTasks)) return undefined;
+  const ids = backgroundTasks.filter((task) => task?.type === 'subagent').map((task) => task.id);
+  return ids.length <= MAX_HELPERS_NAMED && ids.every(isHelperId) ? ids : undefined;
+}
+
 function toolRecord(event, expectedEvent) {
   // A call that is starting keeps only its tool name, for the status line's live step.
   if (expectedEvent === 'PreToolUse') return { name: requireString(event.toolName, 'TOOL_NAME_MISSING') };
@@ -458,11 +495,27 @@ export function appendSessionRecord(ledgerFile, baseRecord, fields) {
 let lastEvent = null;
 export const lastReadEvent = () => lastEvent;
 
+/** The Tern sidebar list's file of this pane (tern-pane.mjs), only inside a Tern pane; a failure changes nothing here. */
+export async function noteTern(event, observed, fields = {}) {
+  if (!process.env.TERN_PANE) return;
+  try {
+    const { noteTernPane } = await import('./tern-pane.mjs');
+    const { environment, ledgerFile } = observed;
+    noteTernPane({
+      event, payload: observed.event, sessionId: environment.sessionId, cwd: environment.eventCwd, ledgerFile, discipline: observed.discipline,
+      records: () => readLedgerRecords(ledgerFile, environment.sessionId), ...fields,
+    });
+  } catch {
+    // The list then shows what it knew before.
+  }
+}
+
 export async function recordPassiveEvent(expectedEvent) {
   try {
     const event = await readEvent();
     lastEvent = event;
-    const environment = verifiedEnvironment(event, expectedEvent);
+    const verified = verifiedEnvironment(event, expectedEvent);
+    const environment = expectedEvent === 'SubagentStop' ? withChatOfHelper(event, verified) : verified;
     if (environment.sessionId !== null && environment.sessionId.length > 512) throw new RecorderError('SESSION_ID_INVALID');
     const record = {
       schema: RECORD_SCHEMA,
@@ -514,7 +567,9 @@ export async function recordPassiveEvent(expectedEvent) {
     // Only the verdict and one count of a test run are kept, never the command or its output.
     const test = TOOL_EVENTS.has(expectedEvent) ? testVerdict(event, expectedEvent === 'PostToolUseFailure') : null;
     if (test !== null) record.test = test;
+    if ((expectedEvent === 'SubagentStart' || expectedEvent === 'SubagentStop') && isHelperId(event.subagentId)) record.helper = event.subagentId;
     if (expectedEvent === 'Stop') record.signal = 'turn-ended';
+    if (expectedEvent === 'Stop' && event.subagentType === undefined) record.helpers = helpersBehind(event);
     // A Stop that names a subagent type ends that subagent, not the main turn; only the mark is kept, never the type.
     if (expectedEvent === 'Stop' && event.subagentType !== undefined) record.subagent = true;
     // A helper's compaction is kept apart the same way, so the automatic-handoff resume counts only the main one.
@@ -540,7 +595,10 @@ export async function recordPassiveEvent(expectedEvent) {
         discipline: hudDiscipline,
       });
     }
-    return { environment, event, ledgerFile, record, entry, before };
+    const observed = { environment, event, ledgerFile, record, entry, before, discipline: hudDiscipline };
+    // These two know only at their end whether the chat works on.
+    if (expectedEvent !== 'UserPromptSubmit' && expectedEvent !== 'Stop') await noteTern(expectedEvent, observed);
+    return observed;
   } catch (error) {
     const code = error instanceof RecorderError ? error.code : 'RECORDER_FAILED';
     process.stderr.write(`LitGrok passive hook recorder: ${code}\n`);

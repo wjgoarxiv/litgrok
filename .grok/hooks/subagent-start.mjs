@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// No subagent identifier or type field is documented, so this records only the lifecycle boundary and session identity.
+// Records the start of a helper with its id (`subagentId`), in the ledger of the chat that started it.
 import { recordPassiveEvent } from './record-passive-event.mjs';
 
 await recordPassiveEvent('SubagentStart');

@@ -6,7 +6,7 @@
 import { MIN_CARD_CELLS } from './lit-caps.mjs';
 import { rewindCellRgb } from './lit-mark.mjs';
 import { BRAND_STOPS, MAX_LINE_CHARACTERS, ROLES, bandOf, cellWidth, clipCells, clock, layoutLine, segment, sgr, toneInk, width } from './lit-layout.mjs';
-import { blend, paintSunset } from './lit-sunset.mjs';
+import { blend, paintSunset, sunShape } from './lit-sunset.mjs';
 
 const RESET = '\u001b[0m';
 const VIOLET = [180, 140, 255];
@@ -18,6 +18,8 @@ const TRACK = [42, 36, 64];
 const PILL_STEPS = 4;
 const EDGE_STEPS = 12;
 const GAUGE_CELLS = 7;
+// The blocked rows are named only where this much of the next task's title stays beside them.
+const TITLE_CELLS = 16;
 export { MIN_CARD_CELLS };
 // A wider card would spend Grok's 1024 characters on empty cells.
 const MAX_CARD_CELLS = 200;
@@ -177,7 +179,33 @@ function mapRow({ mapAt, round, running, now, turn, room }) {
   return null;
 }
 
-const stateWord = ({ looks, phase, activity, workflow, glyphs, rainbow }) => {
+// What the card says in place of the general word "running" (`config spinner on|off`). No word is shorter than that one
+// and none has a flame sign: the brand pill has one.
+export const FIRE_WORDS = Object.freeze([
+  'KINDLING', 'BLAZING', 'SPARKING', 'STOKING', 'IGNITING', 'GLOWING', 'CRACKLING', 'BURNING', 'SMOLDERING', 'FLARING', 'FLICKERING',
+  'SEARING', 'TORCHING', 'FLAMING', 'ROASTING', 'FORGING', 'SMELTING', 'SIMMERING', 'COMBUSTING', 'WARMING UP', 'CATCHING FIRE',
+  'FEEDING THE FIRE', 'FANNING THE FLAMES', 'STRIKING A MATCH', 'LIGHTING THE FUSE', 'RAKING THE EMBERS', 'BURNING BRIGHT',
+]);
+
+/** The fire word of this moment among those of at most `room` cells, a new one every ten seconds; null when none fits. */
+export function fireWord(now, room) {
+  const fitting = FIRE_WORDS.filter((word) => word.length <= room);
+  return fitting[Math.floor(now / 10_000) % fitting.length] ?? null;
+}
+
+const GENERAL_WORD = 'running';
+const SUN_CELLS = sunShape(3)[0].length;
+
+// The cells a word may take on the card without moving anything: the edge gives up its rule, and the session's row ends
+// before the sun (62% of the width, or its last place on a narrow card) and before the tool in flight.
+function wordRoom({ top, W, name, flight }) {
+  const rule = / (─+) [^─]*─╮$/u.exec(plainOf(top))?.[1].length ?? 0;
+  const sun = Math.min(Math.round(W * 0.62), W - SUN_CELLS - CARD_RIGHT_EDGE) - 3;
+  const tool = W - 4 - flight.reduce((total, item) => total + width(item.text), 0);
+  return Math.max(GENERAL_WORD.length, Math.min(GENERAL_WORD.length + rule - 2, Math.min(sun, tool) - width(`│ ● ${name ? `${name} ` : ''}`)));
+}
+
+const stateWord = ({ looks, phase, activity, workflow, glyphs, rainbow, general }) => {
   if (looks.waiting) {
     const full = `YOUR TURN · ${looks.waiting.reason} ${glyphs.run}`;
     return segment(full, (text) => fg(text, AMBER, true), { clip: 1, minCells: width('YOUR TURN'), shrink: () => `YOUR TURN ${glyphs.run}` });
@@ -187,7 +215,7 @@ const stateWord = ({ looks, phase, activity, workflow, glyphs, rainbow }) => {
   }
   if (phase.phase === 'running') {
     if (looks.look === 'rewind') return segment(`REWIND ${glyphs.run}`, rainbow);
-    const word = (workflow?.stage ?? 'running').toUpperCase();
+    const word = (workflow?.stage ?? general).toUpperCase();
     return segment(`${word} ${glyphs.run}`, (text) => fg(text, ROLES.accent, true));
   }
   if (activity?.failed) return segment(`ERROR ${glyphs.cross}`, (text) => fg(text, ROLES.red, true));
@@ -257,9 +285,9 @@ function otherSegment({ label, pane, state }, glyphs, options = {}) {
 }
 
 // What stands in for a map while the session has no stage: the session's name and whether it runs.
-function sessionSegment({ name, phase, failed, glyphs }) {
+function sessionSegment({ name, phase, failed, glyphs, general }) {
   const running = phase.phase === 'running';
-  const word = running ? 'running' : phase.phase === 'complete' ? 'complete' : failed ? 'stopped with an error' : name ? 'idle' : 'ready';
+  const word = running ? general.toLowerCase() : phase.phase === 'complete' ? 'complete' : failed ? 'stopped with an error' : name ? 'idle' : 'ready';
   const build = (text) => `${glyphs.run} ${text ? `${text} ` : ''}${word}`;
   const tint = running ? ROLES.green : failed ? ROLES.red : ROLES.dim;
   return segment(build(name), (text) => `${fg(glyphs.run, tint)}${white(text.slice(glyphs.run.length, text.length - word.length), true)}${fg(word, tint)}`, {
@@ -273,7 +301,7 @@ function sessionSegment({ name, phase, failed, glyphs }) {
  * blank lines under it tell the next run whether the terminal has grown.
  */
 export function cardLines(card) {
-  const { glyphs, round, phase, activity, workflow, live, looks, discipline, version, warning, others, figures, notice, now, motion, running, shownLines, spinner, toolName } = card;
+  const { glyphs, round, phase, activity, workflow, live, looks, discipline, version, warning, others, figures, notice, now, motion, running, shownLines, spinner, toolName, fire } = card;
   const W = Math.min(MAX_CARD_CELLS, card.maxCells);
   if (W < MIN_CARD_CELLS) return null;
   const ellipsis = glyphs.ellipsis;
@@ -311,22 +339,32 @@ export function cardLines(card) {
   }
   if (warning && !looks.waiting) status.push(segment(`${glyphs.warn} ${warning[1]}`, (text) => fg(text, AMBER, true), { drop: 1 }));
   if (looks.finish) status.push(segment(looks.finish, (text) => fg(text, ROLES.pink, true), { drop: 1 }));
-  status.push(stateWord({ looks, phase, activity, workflow, glyphs, rainbow }));
-  const top = edgeLine({ ...base, open: '╭', close: '╮', left: title, right: status });
+  const topWith = (general) => edgeLine({ ...base, open: '╭', close: '╮', left: title, right: [...status, stateWord({ looks, phase, activity, workflow, glyphs, rainbow, general })] });
   const bottom = edgeLine({ ...base, open: '╰', close: '╯', left: bottomSegments({ figures, round, glyphs }), right: [] });
 
   const flight = live ? [segment(`${spinner} ${toolName} · ${clock(now - live.startedAt)}`, (text) => (
     `${fg(spinner, ROLES.accent, true)} ${white(toolName, true)}${dim(text.slice(`${spinner} ${toolName}`.length))}`), { drop: 1 })] : [];
+  // Only where the edge has nothing better to say than "running" does a fire word stand in, on the edge and in the
+  // session's row alike.
+  let general = GENERAL_WORD;
+  let top = topWith(general);
+  if (fire && tone === 'work' && !rewind && !workflow?.stage) {
+    general = fireWord(now, wordRoom({ top, W, name: working ? crumb : '', flight })) ?? general;
+    top = topWith(general);
+  }
   const body = [];
   if (working) {
     const map = workflow?.stage ? mapRow({ mapAt: card.mapAt, round, running, now, turn: tone === 'turn', room: W - 4 }) : null;
-    body.push(bodyLine({ ...base, left: [map ?? sessionSegment({ name: crumb, phase, failed: activity?.failed, glyphs })], right: flight }));
+    body.push(bodyLine({ ...base, left: [map ?? sessionSegment({ name: crumb, phase, failed: activity?.failed, glyphs, general })], right: flight }));
     const plan = workflow?.plan;
     if (plan?.total > 0) {
       const task = [segment(`task ${plan.done}/${plan.total} ${' '.repeat(GAUGE_CELLS + 1)}`, () => (
         `${dim('task ')}${white(`${plan.done}`, true)}${dim(`/${plan.total}`)} ${gauge((plan.done / plan.total) * 100, GAUGE_CELLS + 1, tone === 'turn' ? AMBER : ROLES.accent, round)}`))];
+      const ahead = `next ${glyphs.next} `;
+      const blocked = `${plan.blockedRows} blocked`;
+      const beside = card.next ? 3 + width(ahead) + Math.min(TITLE_CELLS, width(card.next)) : 0;
+      if (plan.blockedRows > 0 && width(`│ ${glyphs.elbow} ${task[0].text} · ${blocked}`) + beside <= W - 2) task.push(segment(blocked, dim, { drop: 5.5 }));
       if (card.next) {
-        const ahead = `next ${glyphs.next} `;
         task.push(segment(`${ahead}${card.next}`, (text) => `${dim(ahead)}${white(text.slice(ahead.length))}`, {
           drop: 5, clip: 6, minCells: width(ahead) + 8, shrink: (cells) => `${ahead}${clipCells(card.next, cells - width(ahead), ellipsis)}`,
         }));
@@ -338,7 +376,7 @@ export function cardLines(card) {
     // A card always takes Grok's five lines, so the row never changes height while work runs.
     while (body.length < MAX_LINES - 2) body.push(bodyLine({ ...base, left: [] }));
   } else {
-    body.push(bodyLine({ ...base, left: [sessionSegment({ name: '', phase, failed: activity?.failed, glyphs })], right: flight }));
+    body.push(bodyLine({ ...base, left: [sessionSegment({ name: '', phase, failed: activity?.failed, glyphs, general })], right: flight }));
     // The card's two rows below hold every other session, and the extensions row takes one of them.
     const each = Math.ceil(others.length / (notice ? 1 : 2));
     for (let at = 0; at < others.length; at += each) body.push(bodyLine({ ...base, left: others.slice(at, at + each).map((other, index) => otherSegment(other, glyphs, { drop: index })) }));

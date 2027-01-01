@@ -762,6 +762,8 @@
     ".grok/hooks/subagent-start.mjs",
     ".grok/hooks/subagent-stop.json",
     ".grok/hooks/subagent-stop.mjs",
+    ".grok/hooks/tern-files.mjs",
+    ".grok/hooks/tern-pane.mjs",
     ".grok/hooks/user-prompt-submit.json",
     ".grok/hooks/user-prompt-submit.mjs",
     ".grok/hooks/workflow-stage.mjs",
@@ -1131,6 +1133,7 @@
     "bin/round-ends.mjs",
     "bin/sessions-cli.mjs",
     "bin/status-line-config.mjs",
+    "bin/tern-list.mjs",
     "bin/wikify.mjs",
     "bin/workflow-cli.mjs",
     "docs/assets/cover-motion-still.webp",
@@ -1193,6 +1196,11 @@
     "docs/reference_ko-KR.md",
     "hooks/hooks.json",
     "package.json",
-    "plugin.json"
+    "plugin.json",
+    "tern/chats.luau",
+    "tern/list.css",
+    "tern/list.luau",
+    "tern/plugin.toml",
+    "tern/window.luau"
   ]
 }

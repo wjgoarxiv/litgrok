@@ -46,6 +46,7 @@
     ".grok/hooks",
     "hooks",
     "bin",
+    "tern",
     "README.md",
     "README_ko-KR.md",
     "CHANGELOG.md",

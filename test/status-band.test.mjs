@@ -183,7 +183,7 @@ test('the card leaves out what LitGrok does not know instead of guessing', (t) =
   // A turn start Grok did not send, or one in the future, gives no timer.
   seedLedger(sb.workspace, busyTurn());
   assert.match(title(runStatus(sb, { env: PLAIN, extra: { turn: {} } })), / idle$/u);
-  assert.equal(title(runStatus(sb, { env: PLAIN, turnAgoMs: -600_000, promptId: 'p1' })), '[🔥LIT] | · litwork  3 tools · 1 agent ● running');
+  assert.match(title(runStatus(sb, { env: PLAIN, turnAgoMs: -600_000, promptId: 'p1' })), /^\[🔥LIT\] \| · litwork {2}3 tools · 1 agent ● (?!running)[a-z]{7}$/u, 'a fire word (test/fire-words.test.mjs)');
   // Torn lines and other sessions' records are skipped; a ledger reached through a symlink is not read.
   const file = seedLedger(sb.workspace, busyTurn());
   writeFileSync(file, `${JSON.stringify({ schema: 'litgrok.hook-event/v1', event: 'PostToolUse', sessionId: 'other', recordedAt: new Date().toISOString() })}\n{"torn`, { flag: 'a' });
@@ -341,7 +341,7 @@ test('Nerd glyphs are opt-in and need colour for the rounded caps; ascii glyphs 
   const nerd = runStatus(sb, { env: { LITGROK_HUD_GLYPHS: 'nerd', ...LIGHT }, turnAgoMs: 100_000, promptId: 'p1' });
   assert.doesNotMatch(nerd.raw, /[\ue0b4\ue0b6]/u, 'caps belong to the truecolor card on a dark background');
   const dark = runStatus(sb, { env: { LITGROK_HUD_GLYPHS: 'nerd' }, turnAgoMs: 100_000, promptId: 'p1' });
-  assert.match(dark.plain[0], /^╭─ \ue0b6🔥 LIT\ue0b4 · litwork 1m4\ds ─+ \uf0ad 3 · \uf111 \uf0c0 1 · RUNNING \uf111 ─╮$/u);
+  assert.match(dark.plain[0], /^╭─ \ue0b6🔥 LIT\ue0b4 · litwork 1m4\ds ─+ \uf0ad 3 · \uf111 \uf0c0 1 · (?!RUNNING)[A-Z][A-Z ]{6,17} \uf111 ─╮$/u);
   assert.match(title(nerd), /^▎ {2}🔥LIT {2}\| · litwork {2}\uf0ad 3 · \uf0c0 1 \uf111 \uf017 1m4\ds$/u);
 
   const nerdPlain = runStatus(sb, { env: { LITGROK_HUD_GLYPHS: 'nerd', LITGROK_HUD_COLOR: '0' }, turnAgoMs: 100_000, promptId: 'p1' });

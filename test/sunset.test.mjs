@@ -141,6 +141,9 @@ function run(sb, { env = {}, later = 0, running = true, columns = 120, extra = {
 test('the card keeps every word and column whatever the scene does, and the one-line row keeps its own', (t) => {
   for (const [name, options] of Object.entries({ work: { ledger: TURN }, quiet: { discipline: null, stage: null }, skill: { stage: null, ledger: TURN }, review: { discipline: 'review-work', ledger: TURN }, rewind: { discipline: 'lit-adhd', ledger: TURN } })) {
     const sb = sandbox(t, options);
+    // The fire word changes with the clock (test/fire-words.test.mjs); here only the scene may.
+    mkdirSync(join(sb.home, '.grok'));
+    writeFileSync(join(sb.home, '.grok', 'litgrok-config.json'), '{"spinner":"off"}\n');
     for (const columns of [36, 40, 60, 80, 100, 120, 160, 260, 400]) {
       const frames = [0, 300, 2600, 6200, 9400].map((later) => run(sb, { columns, later }));
       for (const lines of frames) {

@@ -17,6 +17,7 @@ import { cardTerminal, colorCode, colorDepth, createCards } from './install-card
 import { EXTENSION_IDS, THREE_D_IDS, competingSummary, extensionPack, extensionsDoctorLine, interactiveTerminal, offerPack, runExtensions } from './extensions.mjs';
 import { ARCHIVE_VARIABLE, ICON_FONT, addIconFont, grokOnPath, hudNote, observeDepth, planIconFont, removableFont, removeHudSettings, removeIconFont, roundEnds, saveDepth, saveGlyphs, statusLineNote, unsafeSettings } from './round-ends.mjs';
 import { installNotifications, installStatusLine, removeNotifications, removeStatusLine, statusLineOn } from './status-line-config.mjs';
+import { runTern, ternAtInstall, ternAtUninstall } from './tern-list.mjs';
 
 const PACKAGE_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PAYLOAD_ROOT = join(PACKAGE_ROOT, '.grok');
@@ -70,6 +71,8 @@ const PRE_MANIFEST_PAYLOAD_HASHES = Object.freeze({
   'hooks/session-start.mjs': '5706ccce58340e78e435b9c1fd2224e101872ce1d0f51a9d187feb31b67c3b5d',
   'hooks/stop.mjs': 'c796f02ac3dc99716d0c2f478bf93ec35cd8a9c725de18d12895957ee261b9c3',
   'hooks/stop.json': '0ca6ae63d5966a08237f17f5ae2c264ba08695e3f7a8022134fedc711dc41ec8',
+  'hooks/subagent-start.mjs': '6b07863e711c9b5c084598bfe74ce3853bf2c295944f41044bdaa82c6ce8f273',
+  'hooks/subagent-stop.mjs': 'c9bd8b38c69502d66df344f06783694cc5b9cf9eeb8df3647cb1c7ebc0ff6624',
   'hooks/user-prompt-submit.json': '5ce94387d4638aaff41ee4f420bb7176380fbb9ebd86311065aadd6e2d7baba7',
   'rules/00-litgrok.md': 'd46d1672e80250c8748458afa9b0fc1a46c2a318d31c4d58ab1ebc3f8f2eb804',
   'skills/autoconference/SKILL.md': '025e9420ed9986b0466a8d660a4ed7f3e2d2243051ed3622be8ca87cbeba9458',
@@ -459,7 +462,7 @@ const PRE_MANIFEST_LEGACY_PAYLOAD_HASHES = Object.freeze({
 export const INSTALL_FLAGS = Object.freeze(['--user', '--project', '--status-line', '--notify', '--round', '--glyphs', '--permission-mode', '--yolo', '--dry-run', '--no-color', '--yes', '--no-ground', '--agent', '--auto-handoff', '--allow-downgrade']);
 // Same three choices as config-command.mjs. Kept here so install can parse without loading that module.
 const PERMISSION_MODES = Object.freeze(['safe', 'balanced', 'yolo']);
-const USAGE = 'Usage: litgrok [install|uninstall] [--user|--project] [--status-line] [--notify] [--auto-handoff <percent>|off] [--permission-mode safe|balanced|yolo|--yolo] [--dry-run] [--no-color] [--yes] [--no-ground] [--allow-downgrade]\n       litgrok install --agent\n       litgrok update [--no-auto-update] [install flags...]\n       litgrok config [<key> [<value>]]\n       litgrok evidence\n       litgrok style eli5|eli5-ko|off\n       litgrok prune [--json] [--root <dir>]\n       litgrok sessions [--json]\n       litgrok invite [@<github-id>] [--json]\n       litgrok public-read <url> [--json]\n       litgrok wikify capture|save|review|query|config [...args]\n       litgrok workflow-check [--json]\n       litgrok workflow-stage <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]\n       litgrok ground on|off|status\n       litgrok ground project [--dir <path>] [--remove] [--dry-run]\n       litgrok auto-handoff on [percent]|off|status\n       litgrok start-work restore <run id> [--exact]|autonomy [ask|zero-touch]|lane-finalize [--session-id <id>]\n       litgrok start-work-next [--session-id <id>]\n       litgrok why "<prompt>"\n       litgrok litgoal create-goals|status|criteria|record-evidence|checkpoint|steer|record-review-blockers|complete|unknown add|resolve|list|native-worker\n       litgrok doctor [--no-color]\n       litgrok path\n       litgrok run [--dry-run] -- <grok args>\n       litgrok --version|-v\n       litgrok extensions list|check|install|update|remove|prune-backups|prune-versions (litgrok extensions --help)\n';
+const USAGE = 'Usage: litgrok [install|uninstall] [--user|--project] [--status-line] [--notify] [--auto-handoff <percent>|off] [--permission-mode safe|balanced|yolo|--yolo] [--dry-run] [--no-color] [--yes] [--no-ground] [--allow-downgrade]\n       litgrok install --agent\n       litgrok update [--no-auto-update] [install flags...]\n       litgrok config [<key> [<value>]]\n       litgrok evidence\n       litgrok style eli5|eli5-ko|off\n       litgrok prune [--json] [--root <dir>]\n       litgrok sessions [--json]\n       litgrok invite [@<github-id>] [--json]\n       litgrok public-read <url> [--json]\n       litgrok wikify capture|save|review|query|config [...args]\n       litgrok workflow-check [--json]\n       litgrok workflow-stage <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]\n       litgrok ground on|off|status\n       litgrok ground project [--dir <path>] [--remove] [--dry-run]\n       litgrok tern on|off|status\n       litgrok auto-handoff on [percent]|off|status\n       litgrok start-work restore <run id> [--exact]|autonomy [ask|zero-touch]|lane-finalize [--session-id <id>]\n       litgrok start-work-next [--session-id <id>]\n       litgrok why "<prompt>"\n       litgrok litgoal create-goals|status|criteria|record-evidence|checkpoint|steer|record-review-blockers|complete|unknown add|resolve|list|native-worker\n       litgrok doctor [--no-color]\n       litgrok path\n       litgrok run [--dry-run] -- <grok args>\n       litgrok --version|-v\n       litgrok extensions list|check|install|update|remove|prune-backups|prune-versions (litgrok extensions --help)\n';
 const BRAILLE_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const SPINNER_INTERVAL_MS = 80;
 const CLEAR_LINE = '\r\u001b[2K';
@@ -1569,6 +1572,12 @@ async function laneFinalize(args, context) {
   return 0;
 }
 
+// Where the Tern list looks. A caller with an environment of its own gets no app folder of this computer either.
+function ternPlace(context) {
+  const env = context.env ?? process.env;
+  return { env, home: env.HOME || env.USERPROFILE || homedir(), platform: context.platform, ...(context.env ? { apps: [] } : {}) };
+}
+
 export async function run(args, context = {}) {
   if (args.includes('--agent') && (args[0] === 'install' || args[0].startsWith('-'))) {
     (context.stdout ?? process.stdout).write(agentGuide());
@@ -1615,7 +1624,7 @@ export async function run(args, context = {}) {
         records = readLedgerRecords(join(cwd, '.grok', 'litgrok', 'session-ledger', `${sessionKey}.jsonl`), run.sessionId);
       } catch { /* a missing ledger is an empty lane list */ }
       const since = Date.parse(run.startedAt);
-      const state = laneState(records, Number.isFinite(since) ? since : 0, Date.now(), Array.isArray(run.finalizedLanes) ? run.finalizedLanes.length : 0);
+      const state = laneState(records, Number.isFinite(since) ? since : 0, Date.now(), Array.isArray(run.finalizedLanes) ? run.finalizedLanes : []);
       if (state.active > 0 || state.stuck > 0) lanes = [`active ${state.active} · stuck ${state.stuck}`];
       gates = records.filter((record) => GATE_SIGNALS.has(record.signal)).map((record) => record.signal);
     }
@@ -1786,6 +1795,7 @@ export async function run(args, context = {}) {
     return runStartWork(args.slice(1), { env: context.env ?? process.env, stdout: context.stdout ?? process.stdout, stderr: context.stderr ?? process.stderr, cwd: context.cwd ?? process.cwd() });
   }
   if (args[0] === 'ground') return runGround(args.slice(1), context);
+  if (args[0] === 'tern') return runTern(args.slice(1), { ...ternPlace(context), stdout: context.stdout ?? process.stdout, stderr: context.stderr ?? process.stderr });
   if (args[0] === 'extensions') {
     return runExtensions(args.slice(1), {
       stdin: context.stdin ?? process.stdin,
@@ -1940,6 +1950,12 @@ export async function run(args, context = {}) {
     return 1;
   }
 
+  // The Tern list is one per user, so taking LitGrok out of a project leaves it to a user install that is still there.
+  const ternListGoes = () => {
+    const userRoot = join(home, '.grok');
+    return options.scope === 'user' || resolve(root) === resolve(userRoot) || !lstatSync(ownershipManifestPath(userRoot), { throwIfNoEntry: false });
+  };
+
   const reasons = [];
   if (options.dryRun) reasons.push('DRY RUN');
   // With --yes the environment variable only takes the colour away.
@@ -1971,6 +1987,8 @@ export async function run(args, context = {}) {
         stdout.write(`would remove the saved choice of ends, if any, ${hudSettingsPath({ ...env, HOME: home })}\n`);
         stdout.write(`would remove the saved auto handoff default, if any, ${await whereKept({ options, cwd, home, env })}\n`);
       }
+      const list = ternListGoes() ? ternAtUninstall({ ...ternPlace(context), preview: true }) : null;
+      if (list) stdout.write(`${list}\n`);
     }
     if (host) stdout.write(`Host: ${host}\n`);
     printHookTrustRequirement(files);
@@ -2059,6 +2077,15 @@ export async function run(args, context = {}) {
     const quiet = pack !== null && pack.declined && !options.yes && interactiveTerminal({ env, stdin, stdout });
     const mode = pack === null ? 'line' : asking ? 'ask' : pack.allInstalled ? 'installed' : quiet ? 'quiet' : 'line';
     const offer = () => (asking ? offerPack({ pack, env, cwd, home, stdin, stdout, stderr, cards }) : null);
+    // LitGrok's own --yes is no answer to the question about Tern either.
+    const ternList = async () => {
+      const line = options.command === 'uninstall'
+        ? (ternListGoes() ? ternAtUninstall(ternPlace(context)) : null)
+        : await ternAtInstall({ ...ternPlace(context), asking: !options.yes && interactiveTerminal({ env, stdin, stdout }), stdin, stdout, cards });
+      if (!line) return;
+      if (cards) cards.line(line);
+      else stdout.write(`${line}\n`);
+    };
     if (!cards) {
       stdout.write(receiptCard(options, displayRoot, colors, { ...result, host }));
       if (caches) stdout.write(extensionsCard(colors, caches, competingSummary({ env, cwd }), mode));
@@ -2067,6 +2094,7 @@ export async function run(args, context = {}) {
       if (statusNote) stdout.write(`${statusNote}\n`);
       if (hudLine) stdout.write(`${hudLine}\n`);
       if (ends) stdout.write(`${ends}\n`);
+      await ternList();
       await offer();
       return;
     }
@@ -2081,6 +2109,7 @@ export async function run(args, context = {}) {
       if (statusNote) cards.line(statusNote);
       if (hudLine) cards.line(hudLine);
       if (ends) cards.line(ends);
+      await ternList();
       return;
     }
     const lines = extensionLines(caches, competingSummary({ env, cwd }), mode);
@@ -2090,6 +2119,7 @@ export async function run(args, context = {}) {
     if (statusNote) cards.line(statusNote);
     if (hudLine) cards.line(hudLine);
     cards.line(ends);
+    await ternList();
     await offer();
   }
 

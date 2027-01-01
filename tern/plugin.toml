@@ -1,0 +1,11 @@
+schema = 1
+id = "litgrok"
+name = "LitGrok"
+version = "1"
+description = "A sidebar list of the Grok chats in this window: which one asks, which one works, how far its plan is."
+icon = "sparkle"
+window = "window.luau"
+
+[ui.chats]
+entry = "list.luau"
+styles = ["list.css"]

@@ -62,6 +62,26 @@ const RESULT_TAIL_CHARACTERS = 64 * 1024;
 const STAGE_PATTERN = new RegExp(String.raw`(?:^[\t ]*\/?|\s\/)(deep-interview|lit-plan|start-work|review-work|review-plan|litwork|lit)${WORD_END}`, 'imu');
 const STAGE_OF = { 'deep-interview': 'interview', 'lit-plan': 'plan', 'start-work': 'work', litwork: 'work', lit: 'work', 'review-work': 'review', 'review-plan': 'review' };
 
+/**
+ * The helpers a session's ledger leaves open, oldest first, as { id, since }. A start and an end belong together by the
+ * helper's id; records without one pair in order. The end of a turn names every helper that goes on behind it, so one it
+ * does not name has ended, even when its own end was never heard. `lane-finalize` closes the oldest one open at its time.
+ */
+export function openHelpers(records) {
+  let open = [];
+  for (const { event, signal, helper, helpers, recordedAt } of records) {
+    if (event === 'Stop' && signal === 'turn-ended' && Array.isArray(helpers)) open = open.filter(({ id }) => helpers.includes(id));
+    else if (event === 'lane-finalize') open.shift();
+    else if (signal !== undefined) continue;
+    else if (event === 'SubagentStart') open.push({ id: helper, since: Date.parse(recordedAt) });
+    else if (event === 'SubagentStop') {
+      const at = open.findIndex(({ id }) => id === helper);
+      if (at >= 0) open.splice(at, 1);
+    }
+  }
+  return open;
+}
+
 // A command counts as a test run when it calls a test runner; the command text itself is never stored.
 const TEST_COMMAND = /(?:^|[\s;&|(])(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b|node\s+(?:[^;&|\n]*\s)?--test\b|(?:npx\s+|bunx\s+)?(?:vitest|jest|mocha)\b|(?:python3?\s+-m\s+)?(?:pytest|unittest)\b|cargo\s+(?:test|nextest)\b|go\s+test\b|deno\s+test\b|make\s+(?:test|check)\b|(?:\.\/)?gradlew?\s+test\b|mvn\s+(?:-\S+\s+)*test\b|rspec\b|ctest\b|swift\s+test\b|dotnet\s+test\b)/u;
 const TAP_PASS = /^\s*[#ℹ]\s*pass\s+(\d+)\s*$/gmu;
@@ -223,6 +243,7 @@ function validState(state, sessionId) {
     && (state.active === undefined || (typeof state.active === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/iu.test(state.active)))
     && (state.planPath === undefined || (typeof state.planPath === 'string' && PLAN_PATH.test(state.planPath)))
     && (state.plan === null || (isCount(state.plan?.done) && isCount(state.plan?.total) && state.plan.done <= state.plan.total
+      && (state.plan.blockedRows === undefined || (isCount(state.plan.blockedRows) && state.plan.blockedRows <= state.plan.total - state.plan.done))
       && (state.plan.next === undefined || (typeof state.plan.next === 'string' && [...state.plan.next].length <= MAX_NEXT_CHARACTERS && !/[\u0000-\u001f\u007f-\u009f]/u.test(state.plan.next)))))
     && (state.test === null || (['pass', 'fail'].includes(state.test?.verdict) && (state.test.count === undefined || isCount(state.test.count)) && isTime(state.test.at)))
     && isTime(state.updatedAt);

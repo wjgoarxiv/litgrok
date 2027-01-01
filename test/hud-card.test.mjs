@@ -139,13 +139,36 @@ test('the anatomy: title and state on the top edge, map, task, skills, and the c
   for (const row of plain.slice(1, 4)) assert.match(row, /[▁▂▃▄▅▆▇]/u, 'the sun stands over the three rows');
 });
 
+test('open rows marked as blocked stand behind the count, and go before anything else on the card is cut', (t) => {
+  const card = (plan) => sandbox(t, { ledger: TURN, stage: [...WORK.slice(0, 2), { stage: 'work', plan: { done: 3, total: 22, ...plan } }, WORK[3]] });
+  for (const next of ['4. Document the flag', '4. Show a clear error under each field of the sign-up form', undefined]) {
+    const [plain, marked] = [card({ next }), card({ next, blockedRows: 18 })];
+    let shown = 0;
+    for (let columns = 36; columns <= 124; columns += 8) {
+      const options = { columns, env: ROUND };
+      const [before, after] = [run(plain, options), run(marked, options)];
+      assertFramed(after, columns, `${next} ${columns}`);
+      assert.equal(after.lines.length, before.lines.length);
+      if (!after.plain.join('\n').includes('blocked')) {
+        assert.deepEqual(after.lines, before.lines, `${next} ${columns}: without room the card is as before`);
+        continue;
+      }
+      shown += 1;
+      const [, title = ''] = /^│ └ task 3\/22 \ue0b6.{6}\ue0b4 · 18 blocked(?: · next ▸ (.*?))?(?: {2,}.*)?│$/u.exec(after.plain[2]) ?? assert.fail(after.plain[2]);
+      assert.ok(title === (next ?? '') || cells(title) >= 15, `${columns}: "${title}"`);
+      for (const row of [0, 1, 3, 4]) assert.equal(after.plain[row].replace(/[▁-█~.*+-]/gu, ' '), before.plain[row].replace(/[▁-█~.*+-]/gu, ' '), `${columns}: only the light on the other rows may change`);
+    }
+    assert.ok(shown >= 5, `${next}: shown at ${shown} widths`);
+  }
+});
+
 test('each state names itself on the top edge', (t) => {
   const word = (name, options = {}) => {
     const state = STATES[name];
     return run(sandbox(t, state), { env: { ...state.env, ...ROUND }, running: state.running ?? true, ...options }).plain[0];
   };
   assert.match(word('ready'), /· ready ─+ IDLE ○ ─╮$/u);
-  assert.match(word('running without a skill'), /· session 1m40s ─+ .*RUNNING ● ─╮$/u);
+  assert.match(word('running without a skill'), /· session 1m40s ─+ .* (?!RUNNING)[A-Z][A-Z ]{6,17} ● ─╮$/u, 'a fire word (test/fire-words.test.mjs)');
   assert.match(word('your turn'), /YOUR TURN · question ● ─╮$/u);
   assert.match(word('your turn', { columns: 40 }), /YOUR TURN ● ─╮$/u);
   assert.match(word('review'), /REVIEW ● ─╮$/u);
@@ -181,6 +204,15 @@ test('the agent count stays on the card while subagents run after the turn, and 
   const gone = stripVTControlCharacters(top([...start, ...lanes(2), ['Stop', 5], ['SubagentStop', 4], ['SubagentStop', 3]]));
   assert.doesNotMatch(gone, /agent/u, 'the count goes with the last subagent');
   assert.match(gone, /DONE ✓ ─╮$/u, 'a subagent stopping after the turn does not restart it');
+  // With the ids Grok sends, one that goes on behind a turn is counted in the next one too, until its own end.
+  const [one, two] = [{ helper: 'a' }, { helper: 'b' }];
+  const next = [...start, ['SubagentStart', 60, one], ['SubagentStart', 59, two], ['Stop', 50, { signal: 'turn-ended', helpers: ['a'] }], ['UserPromptSubmit', 40, { promptId: 'p1' }]];
+  const said = (ledger) => stripVTControlCharacters(top(ledger, true)).match(/\d+ agents?/u)?.[0];
+  assert.equal(said(next), '1 agent');
+  assert.equal(said([...next, ['SubagentStart', 30, two]]), '2 agents');
+  assert.equal(said([...next, ['SubagentStart', 30, two], ['SubagentStop', 20, one]]), '1 agent');
+  assert.equal(said([...next, ['SubagentStop', 20, one]]), undefined);
+  assert.equal(said([...start, ...lanes(1), ['UserPromptSubmit', 40, { promptId: 'p1' }]]), undefined, 'without ids only the turn\'s own count');
 });
 
 test('other sessions and the review lanes keep their words inside the card', (t) => {
