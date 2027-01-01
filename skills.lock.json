@@ -754,6 +754,8 @@
     ".grok/hooks/start-work-snapshot.mjs",
     ".grok/hooks/start-work-started-commands.mjs",
     ".grok/hooks/start-work-zero-touch.mjs",
+    ".grok/hooks/stop-cancelled.json",
+    ".grok/hooks/stop-cancelled.mjs",
     ".grok/hooks/stop-failure.json",
     ".grok/hooks/stop-failure.mjs",
     ".grok/hooks/stop.json",

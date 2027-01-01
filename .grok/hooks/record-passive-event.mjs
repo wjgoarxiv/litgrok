@@ -32,7 +32,7 @@ const KEPT_SEGMENTS = 2;
 const ROTATION_LOCK_STALE_MS = 30 * 1000;
 const TOOL_EVENTS = new Set(['PostToolUse', 'PostToolUseFailure']);
 const RECORD_SCHEMA = 'litgrok.hook-event/v1';
-const LIVENESS_BY_EVENT = Object.freeze({ PostToolUse: 'alive', PostToolUseFailure: 'alive', Stop: 'idle', SessionEnd: 'ended' });
+const LIVENESS_BY_EVENT = Object.freeze({ PostToolUse: 'alive', PostToolUseFailure: 'alive', Stop: 'idle', StopCancelled: 'idle', SessionEnd: 'ended' });
 // A finished call by one of these tools cannot have changed a plan file, so it skips the plan reread.
 const READ_ONLY_TOOLS = /^(?:read_file|grep|list_dir|glob|todo_write|web_search|web_fetch|read|ls)$/iu;
 // The skill also runs from bare words, the rule and the catalog, where no prompt names it. Its
@@ -571,7 +571,7 @@ export async function recordPassiveEvent(expectedEvent) {
     if (expectedEvent === 'Stop') record.signal = 'turn-ended';
     if (expectedEvent === 'Stop' && event.subagentType === undefined) record.helpers = helpersBehind(event);
     // A Stop that names a subagent type ends that subagent, not the main turn; only the mark is kept, never the type.
-    if (expectedEvent === 'Stop' && event.subagentType !== undefined) record.subagent = true;
+    if ((expectedEvent === 'Stop' || expectedEvent === 'StopCancelled') && event.subagentType !== undefined) record.subagent = true;
     // A helper's compaction is kept apart the same way, so the automatic-handoff resume counts only the main one.
     if ((expectedEvent === 'PreCompact' || expectedEvent === 'PostCompact') && (event.subagentType !== undefined || event.agentId !== undefined)) record.subagent = true;
     if (ledgerFile !== null) {
@@ -596,8 +596,8 @@ export async function recordPassiveEvent(expectedEvent) {
       });
     }
     const observed = { environment, event, ledgerFile, record, entry, before, discipline: hudDiscipline };
-    // These two know only at their end whether the chat works on.
-    if (expectedEvent !== 'UserPromptSubmit' && expectedEvent !== 'Stop') await noteTern(expectedEvent, observed);
+    // These know only at their end whether the chat works on or waits.
+    if (!['UserPromptSubmit', 'Stop', 'StopCancelled'].includes(expectedEvent)) await noteTern(expectedEvent, observed);
     return observed;
   } catch (error) {
     const code = error instanceof RecorderError ? error.code : 'RECORDER_FAILED';

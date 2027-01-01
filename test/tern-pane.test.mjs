@@ -318,6 +318,66 @@ test('a turn that broke off is marked as failed', (t) => {
   assert.equal(chat.read().state, 'failed');
 });
 
+// What Grok 2.0.9 sends after Ctrl+C and after a declined permission; the normal Stop does not come then.
+test('a turn the user stopped leaves the chat at rest', (t) => {
+  const chat = desk(t);
+  const cancelled = (fields) => chat.run('stop-cancelled', 'StopCancelled', fields);
+  chat.start();
+  chat.prompt('go');
+  cancelled({ reason: 'user_interrupt', cancelledBy: 'user', lastAssistantMessage: 'Shall I go' });
+  assert.equal(chat.read().state, 'idle');
+  chat.prompt('go');
+  chat.before('run_terminal_command', { command: 'make' });
+  const result = cancelled({ reason: 'permission_rejected', cancelledBy: 'user', lastAssistantMessage: 'Shall I run it?' });
+  assert.equal(chat.read().state, 'idle');
+  assert.equal(chat.read().question, undefined, 'the user has just answered it');
+  assert.equal(result.stdout, '', 'nothing holds the turn or sends it on');
+  chat.prompt('go');
+  chat.before('ask_user_question', { question: 'Which columns?' });
+  cancelled({ reason: 'user_interrupt' });
+  assert.equal(chat.read().state, 'idle');
+  assert.equal(chat.read().question, undefined);
+  chat.prompt('go');
+  cancelled({ reason: 'max_turns', subagentType: 'explore' });
+  assert.equal(chat.read().state, 'working', 'a helper that was stopped is not the chat');
+
+  const env = { HOME: chat.home, TERN_PANE: '7' };
+  noteTernPane({ event: 'StopCancelled', sessionId: 'session-a', cwd: chat.project, env, parked: () => 1 });
+  assert.match(chat.read().question, /^1 step waits for you/u);
+});
+
+test('a prompt that a hook blocked takes no waiting question away', (t) => {
+  const chat = desk(t);
+  const blocked = () => chat.run('stop-cancelled', 'StopCancelled', { reason: 'hook_blocked', cancelledBy: 'runtime' });
+  chat.start();
+  chat.prompt('look at the parser');
+  chat.stop('Shall I go on?');
+  chat.prompt('lit check-back');
+  blocked();
+  assert.equal(chat.read().state, 'waiting');
+  assert.equal(chat.read().question, 'Shall I go on?');
+  chat.prompt('blocked by a hook of the user');
+  blocked();
+  assert.equal(chat.read().state, 'idle');
+});
+
+// With a message in the queue, Grok 2.0.9 sends the next prompt 11 ms after the stop, so the two hooks run side by side.
+test('a stop that is told after the next prompt does not end the new turn', (t) => {
+  const chat = desk(t);
+  const prompt = (promptId) => chat.run('user-prompt-submit', 'UserPromptSubmit', { prompt: 'go', promptId });
+  const cancelled = (promptId) => chat.run('stop-cancelled', 'StopCancelled', { reason: 'user_interrupt', promptId });
+  chat.start();
+  prompt('one');
+  prompt('two');
+  cancelled('one');
+  assert.equal(chat.read().state, 'working');
+  cancelled('two');
+  assert.equal(chat.read().state, 'idle');
+  prompt('three');
+  cancelled('never-seen');
+  assert.equal(chat.read().state, 'idle', 'an end whose start was not heard still ends the turn');
+});
+
 test('the file is small and for the user only, and a link in its place is left alone', { skip: process.platform === 'win32' }, (t) => {
   const chat = desk(t);
   chat.start();

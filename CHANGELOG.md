@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- After Ctrl+C or a declined permission, the list in Tern and the status card now say at once that the chat rests. Before, the chat counted as at work until your next prompt, and after 15 minutes the list said `no sign for 15m`.
+- The card also no longer shows `WORK` after a command that LitGrok answers itself, such as `lit check-back`.
+
 ## 1.1.26 — 2027-01-01
 
 - The list in Tern's sidebar now also shows chats in Tern's second and later windows. Their panes have long numbers, which LitGrok did not take.

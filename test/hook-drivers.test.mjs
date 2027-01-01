@@ -21,6 +21,7 @@ const PASSIVE_HOOKS = [
   ['PostToolUseFailure', 'post-tool-use-failure'],
   ['Stop', 'stop'],
   ['StopFailure', 'stop-failure'],
+  ['StopCancelled', 'stop-cancelled'],
   ['SubagentStart', 'subagent-start'],
   ['SubagentStop', 'subagent-stop'],
   ['PreCompact', 'pre-compact'],

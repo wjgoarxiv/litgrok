@@ -400,11 +400,15 @@ function turnActivity(records, promptId) {
   const helpers = [...openHelpers(records).filter(({ id }) => id !== undefined), ...openHelpers(turn).filter(({ id }) => id === undefined)];
   const held = (record) => record.signal === 'plan-gate-block' || record.signal === 'skill-plan-check' || record.signal === 'auto-handoff-directive'
     || (record.signal === 'auto-handoff-reload' && record.outcome === 'loaded');
+  // A stopped turn can be recorded after the next prompt: then it is not this turn that ended.
+  const late = (record) => record.event === 'StopCancelled' && record.promptId !== undefined
+    && prompts.some((index) => index < start && records[index].promptId === record.promptId);
   // A subagent that stops after the main turn's Stop does not reopen the turn, and its own Stop (marked by the
   // recorder) does not end it.
-  const last = turn.filter((record) => record.event !== 'SubagentStart' && record.event !== 'SubagentStop' && record.subagent !== true).at(-1);
+  const last = turn.filter((record) => record.event !== 'SubagentStart' && record.event !== 'SubagentStop' && record.subagent !== true && !late(record)).at(-1);
   const failed = last?.event === 'StopFailure';
-  const ended = (last?.event === 'Stop' && !held(last)) || failed;
+  const cancelled = last?.event === 'StopCancelled';
+  const ended = (last?.event === 'Stop' && !held(last)) || failed || cancelled;
   // A call is in flight while its PreToolUse is the turn's newest tool record. Parallel calls can hide
   // one that is still running; that shows less, never a finished call as running.
   const lastTool = turn.filter((record) => record.event === 'PreToolUse' || TOOL_EVENTS.has(record.event)).at(-1);
@@ -417,6 +421,7 @@ function turnActivity(records, promptId) {
     lastAt: Date.parse((turn.at(-1) ?? records[start]).recordedAt),
     endedAt: ended ? Date.parse(last.recordedAt) : null,
     failed,
+    cancelled,
     // A file edit also leaves a PostToolUse record that carries a signal (post-tool-use.mjs); it is not a second call.
     tools: turn.filter((record) => TOOL_EVENTS.has(record.event) && !record.signal).length,
     agents: helpers.length,
@@ -448,7 +453,7 @@ function warningText(status, activity, handoff) {
 // Whether a turn runs and since when. Grok's turn field decides when Grok sends one. Grok Build 1.0.13
 // sends none and, during a turn, re-runs the command with the payload of the last state change; then a
 // turn runs while the ledger's newest prompt has nothing that ended it and the ledger heard from it
-// recently. A cancel that records no stop shows as running until the ledger has been quiet that long.
+// recently. A cancel that an older Grok does not tell of shows as running until the ledger has been quiet that long.
 function turnState(status, activity, now) {
   if (status !== null && typeof status === 'object' && Object.hasOwn(status, 'turn')) {
     const started = status.turn?.started_at_ms;
@@ -463,7 +468,7 @@ function turnState(status, activity, now) {
 // running, complete (for twenty seconds after a clean stop) or idle, with the turn's timer.
 function phaseOf(now, activity, turn) {
   if (turn.running) return { phase: 'running', timer: turn.startedAt === null ? null : duration(Math.max(0, now - turn.startedAt)) };
-  if (activity?.endedAt && !activity.failed && now - activity.endedAt <= COMPLETE_SHOWN_MS && activity.endedAt <= now + CLOCK_SKEW_MS) {
+  if (activity?.endedAt && !activity.failed && !activity.cancelled && now - activity.endedAt <= COMPLETE_SHOWN_MS && activity.endedAt <= now + CLOCK_SKEW_MS) {
     return { phase: 'complete', timer: duration(Math.max(0, activity.endedAt - activity.startedAt)) };
   }
   return { phase: 'idle', timer: null };

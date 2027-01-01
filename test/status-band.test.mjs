@@ -166,6 +166,12 @@ test('without a turn field, an unended recent turn in the ledger runs, and a sto
   assert.match(title(runStatus(sb, { env: PLAIN })), / idle$/u, 'a stop ends the turn');
   seedLedger(sb.workspace, [...busyTurn(), ['StopFailure', 5]]);
   assert.match(title(runStatus(sb, { env: PLAIN })), / idle$/u, 'a failed turn has ended and is not shown as complete');
+  seedLedger(sb.workspace, [...busyTurn(), ['PreToolUse', 9, { tool: { name: 'run_terminal_command' } }], ['StopCancelled', 5]]);
+  assert.match(title(runStatus(sb, { env: PLAIN })), / idle$/u, 'a turn the user stopped has ended, is not complete, and shows no call at work');
+  seedLedger(sb.workspace, [...busyTurn(), ['StopCancelled', 99, { promptId: 'old' }]]);
+  assert.match(title(runStatus(sb, { env: PLAIN })), /● 1m4\ds$/u, 'the late end of the turn before does not end this one');
+  seedLedger(sb.workspace, [...busyTurn(), ['StopCancelled', 5, { subagent: true }]]);
+  assert.match(title(runStatus(sb, { env: PLAIN })), /● 1m4\ds$/u, 'the end of a helper\'s turn is not the end of this one');
   seedLedger(sb.workspace, busyTurn(700));
   assert.match(title(runStatus(sb, { env: PLAIN })), / idle$/u, 'a turn whose ledger has been quiet for ten minutes is not shown as running');
   seedLedger(sb.workspace, [...busyTurn(), ['Stop', 30, { signal: 'turn-ended' }], ['Stop', 30, { signal: 'plan-gate-block' }]]);

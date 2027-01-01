@@ -101,7 +101,7 @@ function runHook(script, eventName, workspaceRoot, extraEnv = {}) {
   });
 }
 
-test('the hooks write liveness: PostToolUse and its failure alive, Stop idle, SessionEnd ended', () => {
+test('the hooks write liveness: PostToolUse and its failure alive, Stop and StopCancelled idle, SessionEnd ended', () => {
   const workspaceRoot = scratch('hooks');
   const key = createHash('sha256').update('session-live').digest('hex').slice(0, 32);
   const record = join(workspaceRoot, '.grok', 'litgrok', 'liveness', `${key}.json`);
@@ -120,6 +120,10 @@ test('the hooks write liveness: PostToolUse and its failure alive, Stop idle, Se
   const failure = runHook('post-tool-use-failure.mjs', 'PostToolUseFailure', workspaceRoot);
   assert.equal(failure.status, 0, failure.stderr);
   assert.equal(read().state, 'alive');
+
+  const cancelled = runHook('stop-cancelled.mjs', 'StopCancelled', workspaceRoot);
+  assert.equal(cancelled.status, 0, cancelled.stderr);
+  assert.equal(read().state, 'idle');
 
   const end = runHook('session-end.mjs', 'SessionEnd', workspaceRoot);
   assert.equal(end.status, 0, end.stderr);

@@ -25,7 +25,7 @@ const BETWEEN = /^(?:TMUX|STY|ZELLIJ|HERDR_ENV|HERDR_PANE_ID)$/u;
 const TAKES_OVER = new Set(['SessionStart', 'UserPromptSubmit']);
 // They tell the chat of its helper; every other event that names a helper's type happened inside the helper.
 const OF_HELPERS = new Set(['SubagentStart', 'SubagentStop']);
-const STATES = Object.freeze({ UserPromptSubmit: 'working', PreToolUse: 'working', PostToolUse: 'working', PostToolUseFailure: 'working', Stop: 'done', StopFailure: 'failed' });
+const STATES = Object.freeze({ UserPromptSubmit: 'working', PreToolUse: 'working', PostToolUse: 'working', PostToolUseFailure: 'working', Stop: 'done', StopCancelled: 'idle', StopFailure: 'failed' });
 
 function readOwn(path) {
   const status = lstatSync(path, { throwIfNoEntry: false });
@@ -107,6 +107,8 @@ export function noteTernPane({ event, payload = {}, sessionId, cwd, ledgerFile =
   if (event === 'PreToolUse') question = askedByCall(payload);
   else if (event === 'Stop' && held) state = 'working';
   else if (event === 'Stop') question = askedByReply(payload) ?? parkedSteps(parked());
+  // A blocked prompt began no turn, so what waited before it still waits. Of a stopped turn no question of the reply is left.
+  else if (event === 'StopCancelled') question = (payload.reason === 'hook_blocked' ? own?.question : null) ?? parkedSteps(parked());
   else if (event === 'Answered' && PARKED.test(own?.question ?? '')) {
     question = parkedSteps(parked());
     if (!question) state = 'idle';

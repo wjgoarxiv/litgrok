@@ -147,7 +147,7 @@ skip any step you do not need. Every step is a skill you call by name with a sla
 
 ## The routes you will use most
 
-It ships 43 skills, 11 agents, one project rule, and twelve hook registrations, and most days you type a handful of
+It ships 43 skills, 11 agents, one project rule, and thirteen hook registrations, and most days you type a handful of
 the routes below.
 
 | Type this | What happens |
@@ -285,7 +285,7 @@ that uses no tool goes without them.
 
 ### Project hooks
 
-The twelve hook registrations live in [`hooks/hooks.json`](../hooks/hooks.json). They keep the optional status row current, check deliverable wording before it is written, and log the order of events. Like any project hook, they run only in a trusted Git root (see [Quick start](#your-first-session)).
+The thirteen hook registrations live in [`hooks/hooks.json`](../hooks/hooks.json). They keep the optional status row current, check deliverable wording before it is written, and log the order of events. Like any project hook, they run only in a trusted Git root (see [Quick start](#your-first-session)).
 
 ### The first line of an activated reply
 
@@ -512,7 +512,7 @@ A few switches change how it draws. For a row with no color at all, set `NO_COLO
 
 Once a prompt names a workflow skill, the card adds a map of where the session is in the LIT workflow, such as `plan ✓ ━━ work 3/7 ━━ review · ── done ·` with `⠹ Bash · 0:31` at its right edge, and under it a line like `└ task 3/7` with a gauge and `next ▸ 4. README demo GIF`. In the unframed rows the current stage is `[work 3/7]`, the gauge `▮▮▮▯▯▯▯`, and the test verdict and the tool stand on that second line. `deep-interview` starts the interview stage, `lit-plan` (or `lit plan` as the first words) the plan, `start-work`, `litwork` or a bare `lit` the work, and `review-work` (or `lit review`) the review; interview appears only when the session went through it. `lit brainstorm`, `lit ideation` and `lit idea` open `lit-brainstorm`, which shows on the status row and leaves the stage where it was. A later bare `lit` in the same session keeps the stage it is in, the task count and the test badge; only a named skill moves the stage, and `lit new` or `lit restart` as the first words of a prompt starts the line over. Stages behind are grey with a tick, the current stage is the filled block, and while working it counts the checked tasks of the newest plan in `plans/` and names the first one still open. When open tasks are marked `BLOCKED` or `IMPOSSIBLE`, the framed card says how many, such as `18 blocked`, where there is room. Done lights up when a review turn ends with every task in that plan checked. While a turn runs, the rail into the current stage carries a pink cell that moves one step at each redraw, and the tool in flight is named with its time so far. The test badge is the verdict of the last command that called a test runner, with the passing count, or the failing count when it failed. LitGrok keeps only stage names, task counts, the open task's title and that verdict; never the prompt, a command or its output. On a narrow screen the rails get shorter first, then the stage names give way, and the current stage always stays.
 
-The row runs as a status command, so the hook count stays at twelve.
+The row runs as a status command, so the hook count stays at thirteen.
 
 </details>
 
@@ -958,7 +958,7 @@ you add the skill's folder from wjgoarxiv-skills the way that app adds a skill.
 | --- | --- | --- |
 | Skills | The install copies the 43 folders into `.grok/skills`, and you call one by name. | The plugin points at those folders, and you call one by its folder name in the message. |
 | Agents | Eleven definitions in `.grok/agents` take a bounded job, such as a plan or a review. | No agent definitions load; the bot does the work with the tools it already has. |
-| Hooks | The twelve registrations run after you trust the project with `/hooks-trust`. | None run: the plugin declares skills only, and hook commands are started by Grok Build. |
+| Hooks | The thirteen registrations run after you trust the project with `/hooks-trust`. | None run: the plugin declares skills only, and hook commands are started by Grok Build. |
 | Project rule | `.grok/rules/00-litgrok.md` is the guidance the session reads. | The working habits are written into the skill files, so the bot reads them there. |
 | Status row and LIT mark | `--status-line` on a user install draws the row, and the installer draws the LIT mark. | Neither appears; Connect apps lists the plugin's skills. |
 

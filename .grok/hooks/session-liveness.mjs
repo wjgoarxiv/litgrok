@@ -1,6 +1,6 @@
 // Liveness: one small record per session under `.grok/litgrok/liveness/<key>.json`, so the status line
 // and lit-adhd can tell a session that is working (`alive`, from PostToolUse and its failure hook)
-// from one waiting at a turn end (`idle`, from Stop) and one that is gone (`ended`, from SessionEnd).
+// from one waiting at a turn end (`idle`, from Stop and StopCancelled) and one that is gone (`ended`, from SessionEnd).
 // A session that dies without SessionEnd leaves its last record behind; a reader treats a record older
 // than fifteen minutes as ended. The herdr pane id is kept only when it is a plain short token.
 

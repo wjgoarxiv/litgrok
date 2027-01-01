@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "StopCancelled": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "stop-cancelled.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -26,7 +26,7 @@ You ask Grok Build for a feature. It writes the code and says it is finished, an
 
 With LitGrok you start the same request with `lit`. Grok first writes down what "finished" means for this task, adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not. When you stop, type `handoff`, and Grok saves what was done and the next step to a file. When you come back, `lit now` tells you what to do next, or you ask Grok to read that file and carry on.
 
-It ships 43 skills, 11 agents, one project rule, and hooks for twelve moments of a session. Grok Build still runs the session and chooses the model.
+It ships 43 skills, 11 agents, one project rule, and hooks for thirteen moments of a session. Grok Build still runs the session and chooses the model.
 
 ## Two ways to use it
 

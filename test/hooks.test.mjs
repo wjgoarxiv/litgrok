@@ -17,6 +17,7 @@ const DOCUMENTED_EVENTS = new Set([
   'PermissionDenied',
   'Stop',
   'StopFailure',
+  'StopCancelled',
   'Notification',
   'SubagentStart',
   'SubagentStop',
@@ -33,6 +34,7 @@ const EXPECTED_HOOK_EVENTS = new Set([
   'PostToolUseFailure',
   'Stop',
   'StopFailure',
+  'StopCancelled',
   'SubagentStart',
   'SubagentStop',
   'PreCompact',
@@ -54,8 +56,8 @@ function commandPath(command, label) {
   return resolved;
 }
 
-test('hook event allowlist is the documented fourteen', () => {
-  assert.equal(DOCUMENTED_EVENTS.size, 14);
+test('hook event allowlist is the documented fifteen', () => {
+  assert.equal(DOCUMENTED_EVENTS.size, 15);
 });
 
 test('package allowlist includes the documented hooks tree', () => {

@@ -57,6 +57,7 @@ test('uses the native plugin hook manifest form', () => {
       'SessionEnd',
       'SessionStart',
       'Stop',
+      'StopCancelled',
       'StopFailure',
       'SubagentStart',
       'SubagentStop',

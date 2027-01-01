@@ -52,7 +52,7 @@ Three skill scripts write there when the user runs them: `goal-propose.mjs` (`go
 lit-adhd collector (`adhd/cursor.json`, what the last verdict card showed) and ultra-brainstorm
 (`brainstorm/<slug>/`, through Grok Build's `workflow` tool).
 The current tree contains 43 skills, one project rule, eleven
-agents, and hooks on twelve events with their commands. Project hooks must surface the
+agents, and hooks on thirteen events with their commands. Project hooks must surface the
 `/hooks-trust` or `--trust` requirement. Do not add plugins, marketplaces, MCP,
 LSP server config, TUI or skin surfaces, ACP, further custom subagents, workflow engines,
 login or runtime probes, or unrelated host configuration. The one exception is
