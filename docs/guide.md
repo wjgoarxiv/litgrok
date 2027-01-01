@@ -529,7 +529,7 @@ npm exec --yes --package @litfamily/litgrok@latest -- litgrok tern off
 
 Below the chats that ask stand those that broke off or have finished, then those at work with their skill, stage and plan count, then those at rest. A mark such as `91%` warns that a chat's context is nearly full; LitGrok knows it only while the [status row](#an-optional-status-row) and [automatic handoff](#automatic-handoff-in-detail) are both on. Click the heading to fold the list. The command **Next Grok chat that needs me** in Tern's palette goes from one waiting chat to the next.
 
-The list knows your chats from small files that LitGrok's hooks write, so the hooks must be [trusted](#your-first-session). A chat inside tmux, screen, Zellij or herdr is not in the list. The list is for Tern on this computer, not for Tern on a phone, and an install in WSL cannot add it to Tern for Windows. The [reference](./reference.md#chat-list-in-tern-opt-in) says what the files hold and when they go.
+The list knows your chats from small files that LitGrok's hooks write, so the hooks must be [trusted](#your-first-session). A chat inside tmux, screen, Zellij or herdr is not in the list. The list is for Tern on this computer, not for Tern on a phone. In WSL it also goes into Tern for Windows, and shows in the WSL tabs you open from then on. The [reference](./reference.md#chat-list-in-tern-opt-in) says what the files hold and when they go.
 
 ### Safety and uninstall
 

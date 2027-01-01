@@ -3,19 +3,9 @@
 -- LitGrok hooks keep a file for it. The files are looked at once a second; without any there is no list and no work.
 
 local chats = require("./chats")
+local files = require("./files")
 
--- The home folder as the hooks find it (ternFolder in .grok/hooks/tern-pane.mjs), where an empty variable is none.
-local function home(): string
-	for _, name in { "HOME", "USERPROFILE" } do
-		local path = tern.getenv(name)
-		if path and path ~= "" then
-			return path
-		end
-	end
-	return ""
-end
-
-local FOLDER = home() .. "/.grok/litgrok-tern"
+local FOLDER = files.folder
 local LOOK_MS = 1000
 local AGAIN_MS = 60 * 1000
 local CLEAN_SECONDS = 60
@@ -59,6 +49,9 @@ local function read(pane: number): any
 end
 
 local function collect(cx: any): { chats.Row }
+	if not files.reachable(cx.session:panes()) then
+		return {}
+	end
 	local ok, names = pcall(tern.fs.list, FOLDER)
 	local known = {}
 	for _, name in if ok then names else {} do
@@ -184,8 +177,8 @@ tern.command({
 	end,
 })
 
-tern.on("pane_closed", function(ev)
-	if read(ev.pane) then
+tern.on("pane_closed", function(ev, cx)
+	if files.reachable(cx.session:panes()) and read(ev.pane) then
 		forget(ev.pane)
 	end
 	local seen = ends()

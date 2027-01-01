@@ -52,6 +52,27 @@ function play(t, name, scene, { before, edit, homes, plan = '# Plan\n\n## Todos\
       .map(({ rect: [left, top, width] }) => ({ left, top, width, right: left + width })),
   };
 }
+test('in Tern for Windows the list reads the files in WSL, and a WSL shell learns the number of its pane', real, (t) => {
+  const inWindows = (plugin) => writeFileSync(join(plugin, 'config.json'), JSON.stringify({ folder: join(plugin, '..', 'home', '.grok', 'litgrok-tern'), wsl: true }));
+  play(t, 'wsl', `CHAT(ask, 2)
+wait 2500
+expect-node ".chat.ask[title='parser waits for you: Shall I remove the old parser as well?']"
+`, { edit: inWindows, homes: (home) => ({ HOME: join(home, 'windows'), USERPROFILE: join(home, 'windows') }) });
+  // Without a window Tern takes the shell of SHELL; this one notes what it was given.
+  // One shell stands ready before Tern has read the plugin, so only some of them can know.
+  const given = (shell, edit) => {
+    let note;
+    play(t, `given-${shell}`, 'tab new\nready\n', { edit, homes: (home) => {
+      note = join(home, 'given');
+      writeFileSync(join(home, shell), `#!/bin/sh\necho "$WSLENV" >> '${note}'\nexec /bin/sh "$@"\n`, { mode: 0o755 });
+      return { SHELL: join(home, shell), WSLENV: 'COLORTERM/u' };
+    } });
+    return readFileSync(note, 'utf8');
+  };
+  assert.match(given('wsl.exe', inWindows), /^TERN_PANE\/u:COLORTERM\/u\b/mu);
+  for (const plain of [given('other.exe', inWindows), given('wsl.exe')]) assert.doesNotMatch(plain, /TERN_PANE/u);
+});
+
 const moods = (rows) => rows.map((node) => /\.(ask|failed|done|work|rest)\b/u.exec(node)?.[1]);
 const TAB = 'tab new\nready\n';
 const REAL_PAUSE = 'run "sleep 3; echo $((40 + 2))x"\nexpect "42x"\n'; // a scene's own wait takes no real time

@@ -1572,10 +1572,10 @@ async function laneFinalize(args, context) {
   return 0;
 }
 
-// Where the Tern list looks. A caller with an environment of its own gets no app folder of this computer either.
+// Where the Tern list looks. A caller with an environment of its own gets no app folder and no Windows of this computer either.
 function ternPlace(context) {
   const env = context.env ?? process.env;
-  return { env, home: env.HOME || env.USERPROFILE || homedir(), platform: context.platform, ...(context.env ? { apps: [] } : {}) };
+  return { env, home: env.HOME || env.USERPROFILE || homedir(), platform: context.platform, ...(context.env ? { apps: [], windows: { wsl: false } } : {}), ...(context.windows ? { windows: context.windows } : {}) };
 }
 
 export async function run(args, context = {}) {

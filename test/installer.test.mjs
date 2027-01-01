@@ -67,7 +67,7 @@ function syntheticPackage() {
   const executable = join(root, 'bin', 'litgrok.mjs');
   const hookCommand = join(root, '.grok', 'hooks', 'check.mjs');
   mkdirSync(dirname(executable), { recursive: true });
-  for (const name of ['agent-guide', 'auto-handoff-choice', 'extensions', 'ground-rule', 'install-cards', 'round-ends', 'status-line-config', 'tern-list']) copyFileSync(join(PRODUCT_ROOT, 'bin', `${name}.mjs`), join(root, 'bin', `${name}.mjs`));
+  for (const name of ['agent-guide', 'auto-handoff-choice', 'extensions', 'ground-rule', 'install-cards', 'round-ends', 'status-line-config', 'tern-list', 'tern-windows']) copyFileSync(join(PRODUCT_ROOT, 'bin', `${name}.mjs`), join(root, 'bin', `${name}.mjs`));
   mkdirSync(join(root, '.grok', 'skills', 'litgrok', 'references'), { recursive: true });
   mkdirSync(join(root, '.grok', 'rules'), { recursive: true });
   mkdirSync(dirname(hookCommand), { recursive: true });

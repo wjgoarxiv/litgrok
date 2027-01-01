@@ -33,6 +33,7 @@ test('npm rename preserves legacy ownership while refusing forged owners and mod
     copyFileSync(join(root, 'bin/auto-handoff-choice.mjs'), join(source, 'bin/auto-handoff-choice.mjs'));
     copyFileSync(join(root, 'bin/round-ends.mjs'), join(source, 'bin/round-ends.mjs'));
     copyFileSync(join(root, 'bin/tern-list.mjs'), join(source, 'bin/tern-list.mjs'));
+    copyFileSync(join(root, 'bin/tern-windows.mjs'), join(source, 'bin/tern-windows.mjs'));
     for (const name of ['lit-caps.mjs', 'litgrok-hud-state.mjs', 'lit-mark.mjs', 'lit-synthwave.mjs', 'lit-synthwave-rows.mjs', 'tern-files.mjs']) copyFileSync(join(root, '.grok/hooks', name), join(source, '.grok/hooks', name));
     copyFileSync(join(root, 'package.json'), join(source, 'package.json'));
     const sourceSkill = join(source, '.grok/skills/example/SKILL.md');

@@ -8,6 +8,7 @@ import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
+import { digestOf } from '../bin/tern-list.mjs';
 import { run } from '../bin/litgrok.mjs';
 import { answering, terminal } from './support/extension-fakes.mjs';
 
@@ -35,7 +36,7 @@ else process.exit(2);
 `;
 
 /** One user with a home, a project and, unless told otherwise, a Tern on the PATH. */
-function user(t, { found = true, env: more = {} } = {}) {
+function user(t, { found = true, env: more = {}, windows } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'litgrok-tern-install-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const [home, project, bin] = ['home', 'project', 'bin'].map((name) => join(root, name));
@@ -47,7 +48,7 @@ function user(t, { found = true, env: more = {} } = {}) {
   const record = join(home, '.grok', 'litgrok-tern-list.json');
   const go = async (args, { tty = false, answer, also = {} } = {}) => {
     const io = terminal({ tty });
-    const work = () => run(args, { stdin: io.stdin, stdout: io.stdout, stderr: io.stderr, cwd: project, env: { ...env, ...also } });
+    const work = () => run(args, { stdin: io.stdin, stdout: io.stdout, stderr: io.stderr, cwd: project, env: { ...env, ...also }, ...(windows ? { windows } : {}) });
     const { result, asked } = answer === undefined
       ? { result: await Promise.race([work(), new Promise((resolve) => { setTimeout(() => resolve('waited'), 30_000).unref(); })]), asked: false }
       : await answering(io, work, answer);
@@ -108,9 +109,9 @@ test('no Tern: no question and no word about it', posix, async (t) => {
   const status = await one.go(['tern', 'status']);
   assert.equal(status.code, 0);
   assert.match(status.text, /Tern was not found/u);
-  const on = await one.go(['tern', 'on'], { also: { WSL_DISTRO_NAME: 'Ubuntu' } });
+  const on = await one.go(['tern', 'on']);
   assert.equal(on.code, 1);
-  assert.match(on.text, /WSL.*Tern for Windows/su);
+  assert.match(on.text, /Tern was not found/u);
   assert.equal(one.answer(), null);
 });
 
@@ -233,6 +234,111 @@ test('taking LitGrok out of one project keeps the list while a user install need
   await one.go(['uninstall', '--user', '--yes']);
   assert.equal(existsSync(one.plugin), false);
   assert.equal(one.answer(), null);
+});
+
+// WSL: the window that shows the chats is Tern for Windows, which reads its own plugins only. The stand-ins for `tern.exe`
+// and `wslpath` take and give Windows paths as the real ones do.
+function wslUser(t, { own = true } = {}) {
+  const one = user(t, { found: own, windows: { wsl: true, users: '/nowhere' } });
+  const bin = one.env.PATH;
+  writeFileSync(join(bin, 'wslpath'), `#!/bin/sh
+case "$1" in
+  -w) [ -e "$2" ] || { echo "wslpath: $2" >&2; exit 1; }; printf '%s\\n' "//wsl.localhost/Test$2" | /usr/bin/tr / '\\\\' ;;
+  -u) printf '%s\\n' "$2" | /usr/bin/sed 's/^C://' ;;
+esac
+`, { mode: 0o755 });
+  writeFileSync(join(bin, 'tern.exe'), `#!${process.execPath}
+const { appendFileSync, cpSync, existsSync, rmSync } = require('node:fs');
+const { join } = require('node:path');
+const [, verb, target, force] = process.argv.slice(2);
+const dir = join(process.env.HOME, 'windows', 'plugins');
+if (verb === 'dir') { process.stdout.write(JSON.stringify({ dir: 'C:' + dir })); process.exit(0); }
+appendFileSync(join(process.env.HOME, 'windows-calls.log'), [verb, force].filter(Boolean).join(' ') + '\\n');
+if (process.env.WINDOWS_BROKEN) { process.stderr.write('access denied\\n'); process.exit(1); }
+const at = join(dir, 'litgrok');
+if (verb === 'install') {
+  if (!target.startsWith('//wsl.localhost/Test/')) { process.stderr.write('no such folder in Windows\\n'); process.exit(1); }
+  if (existsSync(at) && force !== '--force') { process.stderr.write('litgrok is already installed\\n'); process.exit(1); }
+  rmSync(at, { recursive: true, force: true });
+  cpSync(target.slice('//wsl.localhost/Test'.length), at, { recursive: true });
+} else if (verb === 'remove') rmSync(at, { recursive: true, force: true });
+`, { mode: 0o755 });
+  const there = join(one.home, 'windows', 'plugins', 'litgrok');
+  return {
+    ...one, there,
+    windowsCalls: () => (existsSync(join(one.home, 'windows-calls.log')) ? readFileSync(join(one.home, 'windows-calls.log'), 'utf8').trim().split('\n') : []),
+    isThere: () => {
+      const { 'config.json': config, ...files } = read(there);
+      assert.deepEqual(files, read(OWN));
+      assert.deepEqual(JSON.parse(config), { folder: `//wsl.localhost/Test${one.files}`, wsl: true });
+    },
+  };
+}
+
+test('in WSL one yes puts the list into Tern for Windows too, and off and uninstall take it out of both', posix, async (t) => {
+  const one = wslUser(t);
+  const first = await one.go(INSTALL, { tty: true, answer: 'y\n' });
+  assert.equal(first.code, 0, first.text);
+  assert.match(first.text, /Tern for Windows.*WSL tabs you open from now on/su);
+  isOurs(one.plugin);
+  one.isThere();
+  const again = await one.go(INSTALL, { tty: true });
+  assert.doesNotMatch(again.text, /Tern/u);
+  assert.match((await one.go(['tern', 'status'])).text, /sidebar of Tern\. .*sidebar of Tern for Windows\./su);
+  assert.deepEqual([one.calls(), one.windowsCalls()], [['install'], ['install']]);
+  const off = await one.go(['tern', 'off']);
+  assert.equal(off.code, 0, off.text);
+  assert.deepEqual([one.plugin, one.there, one.files].map(existsSync), [false, false, false]);
+  await one.go(['tern', 'on']);
+  one.isThere();
+  await one.go(['uninstall', '--project', '--yes']);
+  assert.deepEqual([one.plugin, one.there, one.files, one.record].map(existsSync), [false, false, false, false]);
+});
+
+test('in WSL without a Tern of its own, Tern for Windows alone gets the list', posix, async (t) => {
+  const one = wslUser(t, { own: false });
+  const { code, text } = await one.go(INSTALL, { tty: true, answer: 'y\n' });
+  assert.equal(code, 0, text);
+  assert.match(text, QUESTION);
+  one.isThere();
+  assert.equal(one.answer(), 'yes');
+  assert.match((await one.go(['tern', 'status'])).text, /sidebar of Tern for Windows/u);
+});
+
+test('an update brings the list to Tern for Windows for who has it, renews it there, and leaves it out once it was taken out', posix, async (t) => {
+  const one = wslUser(t);
+  await one.go(['tern', 'on']);
+  // A yes from a release that knew only the Tern in WSL.
+  rmSync(one.there, { recursive: true });
+  const { windows, ...older } = JSON.parse(readFileSync(one.record, 'utf8'));
+  assert.ok(windows);
+  writeFileSync(one.record, JSON.stringify(older));
+  const update = () => one.go([...INSTALL, '--yes']);
+  assert.match((await update()).text, /Tern for Windows/u);
+  one.isThere();
+  writeFileSync(join(one.there, 'plugin.toml'), 'id = "litgrok"\nversion = "0"\n');
+  writeFileSync(one.record, JSON.stringify({ ...JSON.parse(readFileSync(one.record, 'utf8')), windows: digestOf(one.there) }));
+  assert.match((await update()).text, /Tern for Windows was renewed/u);
+  one.isThere();
+  rmSync(one.there, { recursive: true });
+  assert.doesNotMatch((await update()).text, /Tern/u);
+  assert.deepEqual([existsSync(one.there), existsSync(one.plugin), one.answer()], [false, true, 'yes']);
+});
+
+test('a plugin of someone else in Tern for Windows stays, and what Tern for Windows refuses is told', posix, async (t) => {
+  const foreign = wslUser(t);
+  mkdirSync(foreign.there, { recursive: true });
+  writeFileSync(join(foreign.there, 'plugin.toml'), 'id = "litgrok"\n');
+  const kept = await foreign.go(['tern', 'on']);
+  assert.match(kept.text, /plugin litgrok in Tern for Windows .*stays as it is/u);
+  assert.deepEqual([foreign.windowsCalls(), readdirSync(foreign.there)], [[], ['plugin.toml']]);
+  isOurs(foreign.plugin);
+  const broken = wslUser(t);
+  const on = await broken.go(['tern', 'on'], { also: { WINDOWS_BROKEN: '1' } });
+  assert.equal(on.code, 1);
+  assert.match(on.text, /was not added to Tern for Windows: access denied/u);
+  isOurs(broken.plugin);
+  assert.equal(broken.answer(), 'yes');
 });
 
 test('the real Tern takes the list and gives it back', async (t) => {
