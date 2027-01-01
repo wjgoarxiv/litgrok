@@ -14,3 +14,6 @@ if (!process.env.LITGROK_SUITE_TMPDIR) {
   process.env.LITGROK_SUITE_TMPDIR = suite;
   process.on('exit', () => rmSync(suite, { recursive: true, force: true }));
 }
+// In a chat inside the Tern app the hooks write a file for its pane, and the list there would show a test as a chat.
+// Tests of that file set the pane themselves.
+for (const name of Object.keys(process.env)) if (name.startsWith('TERN_')) delete process.env[name];

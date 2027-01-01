@@ -57,3 +57,13 @@ test("a test-file process uses the runner's suite folder instead of making its o
   assert.equal(existsSync(shared), true, 'the runner, not the test file, removes the shared folder');
   assert.deepEqual(readdirSync(shared).filter((name) => name.startsWith('litgrok-suite-')), []);
 });
+
+test('a suite started in a pane of Tern leaves no file for that pane: its tests do not see the pane', () => {
+  const temp = mkdtempSync(join(outer, 'tern-'));
+  const show = join(scripts, 'show-tern.mjs');
+  writeFileSync(show, "console.log(JSON.stringify(Object.keys(process.env).filter((name) => name.startsWith('TERN_'))));\n");
+  const run = spawnSync(process.execPath, ['--import', PRELOAD, show], {
+    cwd: outer, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: join(outer, 'home'), TMPDIR: temp, TEMP: temp, TMP: temp, TERN_PANE: '7', TERN_PANE_SOCKET: '/x' },
+  });
+  assert.equal(run.stdout.trim(), '[]', run.stderr);
+});
