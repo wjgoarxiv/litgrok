@@ -256,6 +256,45 @@ test('a SKILL.md this session read in an earlier turn counts as loaded; a moved 
   assert.equal(stop(note, {}, 'session-b').json, null, 'another session inherits nothing');
 });
 
+// Grok Build knows a user's or project's skills by their bare names only, so it sends `/litgrok:<skill>` to the model as
+// typed and loads no skill (seen in Grok Build 2.0.9).
+test('/litgrok:<skill> has the model read the skill: on the first tool call, and once at Stop when it did not', (t) => {
+  const fx = project(t);
+  prompt(fx, '/litgrok:lit-comprehend the last change');
+  const context = pre(fx).json?.hookSpecificOutput?.additionalContext ?? '';
+  assert.match(context, /called `lit-comprehend`/u);
+  assert.ok(context.includes(join(SKILLS, 'lit-comprehend', 'SKILL.md')), 'the note names the file that is there to read');
+  assert.doesNotMatch(pre(fx).stdout, /lit-comprehend/u, 'said once');
+  assert.match(stop(fx).json?.reason ?? '', /neither loaded nor skipped: lit-comprehend/u);
+  assert.equal(stop(fx).json, null, 'it never loops');
+
+  const read = project(t);
+  prompt(read, '/litgrok:lit-comprehend the last change');
+  post(read, join(SKILLS, 'lit-comprehend', 'SKILL.md'));
+  assert.equal(stop(read).json, null, 'a skill that was read is not asked for');
+
+  const inside = project(t);
+  prompt(inside, 'compare the parsers, use /litgrok:litresearch for it. lit');
+  assert.match(pre(inside).stdout, /called `litresearch`/u);
+
+  for (const text of ['/lit-comprehend the last change', 'what does /litgrok:lit-team do?', '`/litgrok:lit-team` is a name', '/litgrok:nothing here', '/other:lit-team fix it']) {
+    const quiet = project(t);
+    prompt(quiet, text);
+    assert.doesNotMatch(pre(quiet).stdout, /LitGrok: the user called/u, text);
+  }
+});
+
+test('/litgrok:start-work and /litgrok:lit-plan do what the bare names do', (t) => {
+  const fx = project(t);
+  writeFileSync(join(fx.root, 'plans', 'a.md'), '# a\n\n## Todos\n\n- [ ] 1. write a.txt\n\n## Done when\n\ncheck: `node --version`\n');
+  prompt(fx, '/litgrok:start-work plans/a.md');
+  assert.ok(existsSync(join(fx.root, '.grok', 'litgrok', 'start-work')), 'the run starts');
+  assert.match(pre(fx).stdout, /called `start-work`/u, 'and the model is led to the skill');
+  const planning = project(t);
+  prompt(planning, '/litgrok:lit-plan the cache rewrite');
+  assert.match(stop(planning).json?.reason ?? '', /plans\//u, 'the plan gate holds the turn for its plan file');
+});
+
 test('two sessions in one project keep separate plans, and one session never reads the other', (t) => {
   const fx = project(t);
   prompt(fx, PROMPT, 'session-a');

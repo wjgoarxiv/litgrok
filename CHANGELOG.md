@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `/litgrok:lit-team` and the other skills now also run when you type `litgrok:` before the name. Grok Build knows them only as `/lit-team`, so before, the card lit up while Grok never saw the skill's text. Now LitGrok has Grok read the skill first, and `/litgrok:start-work` and `/litgrok:lit-plan` do what the short names do.
+- With two chats in one folder, each status card now shows the skill of its own chat. Before, both showed the skill used last in that folder, and a new chat began with the skill of the chat before it.
+
 ## 1.1.27 — 2027-01-01
 
 - After Ctrl+C or a declined permission, the list in Tern and the status card now say at once that the chat rests. Before, the chat counted as at work until your next prompt, and after 15 minutes the list said `no sign for 15m`.

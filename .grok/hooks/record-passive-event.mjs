@@ -103,6 +103,10 @@ export const SHIPPED_SKILLS = Object.freeze([
 const SKILL_NAME = String.raw`\/(?:litgrok:)?(${SHIPPED_SKILLS.join('|')})(?=$|[^\w:/-])`;
 const HUD_NAMED_CALL = new RegExp(String.raw`^\s*${SKILL_NAME}`, 'iu');
 const HUD_NAMED_INSIDE = new RegExp(String.raw`\s${SKILL_NAME}`, 'iu');
+// Grok Build knows these skills by their bare names and sends `/litgrok:<skill>` to the model as typed, without the skill.
+const LONG_NAME = String.raw`\/litgrok:(${SHIPPED_SKILLS.join('|')})(?=$|[^\w:/-])`;
+const LONG_NAME_CALL = new RegExp(String.raw`^\s*${LONG_NAME}`, 'iu');
+const LONG_NAME_INSIDE = new RegExp(String.raw`\s${LONG_NAME}`, 'iu');
 
 export function visiblePromptText(prompt) {
   let fence = null;
@@ -133,6 +137,15 @@ function hudDisciplineFromPrompt(prompt) {
   if (token === 'lit') return 'litwork';
   if (token === 'lit-rewind' || token === 'lit-now') return 'lit-adhd';
   return token;
+}
+
+/** A prompt that opens with `/litgrok:<skill>` is read as `/<skill>` by every hook; `calledSkill` names the skill the host did not load. */
+function readLongName(event) {
+  if (typeof event.prompt !== 'string') return;
+  const visible = visiblePromptText(event.prompt);
+  const inside = HUD_TRAILING_RUN.test(visible) ? LONG_NAME_INSIDE.exec(visible) : null;
+  event.calledSkill = (LONG_NAME_CALL.exec(visible) ?? inside)?.[1].toLowerCase() ?? null;
+  event.prompt = event.prompt.replace(LONG_NAME_CALL, '/$1');
 }
 
 class RecorderError extends Error {
@@ -514,6 +527,7 @@ export async function recordPassiveEvent(expectedEvent) {
   try {
     const event = await readEvent();
     lastEvent = event;
+    if (expectedEvent === 'UserPromptSubmit') readLongName(event);
     const verified = verifiedEnvironment(event, expectedEvent);
     const environment = expectedEvent === 'SubagentStop' ? withChatOfHelper(event, verified) : verified;
     if (environment.sessionId !== null && environment.sessionId.length > 512) throw new RecorderError('SESSION_ID_INVALID');

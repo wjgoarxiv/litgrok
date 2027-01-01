@@ -160,7 +160,7 @@ if (observed?.ledgerFile && !answeredHere) {
     const { realWorkspaceRoot, sessionId } = observed.environment;
     // A bare `lit …` that continues a running stage of the workflow row continues its discipline (the rule's Re-entry).
     const continues = observed.entry?.entry === 'continue' && Boolean(observed.before?.stage) && observed.before.stage !== 'done';
-    recordSkillPlan({ ledgerFile: observed.ledgerFile, sessionId, prompt: observed.event.prompt, runActive: activeRun(realWorkspaceRoot, sessionId) !== null, continues });
+    recordSkillPlan({ ledgerFile: observed.ledgerFile, sessionId, prompt: observed.event.prompt, runActive: activeRun(realWorkspaceRoot, sessionId) !== null, continues, called: observed.event.calledSkill });
   } catch (error) {
     process.stderr.write(`LitGrok skill plan: ${error instanceof Error ? error.message : String(error)}\n`);
   }

@@ -704,6 +704,22 @@ test('review-work selects the lanes look on every route; other disciplines stay 
   assert.ok(!stripVTControlCharacters(rerun.stdout).includes('YOUR TURN'), 'a plain discipline shows no waiting label');
 });
 
+test('two chats in one folder each keep their own skill on the card, and a chat that called none shows none', (t) => {
+  const { root, home, workspace, stateRoot } = sandbox();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const ONE = { LITGROK_HUD_COLOR: '0', LITGROK_HUD_LINES: '1' };
+  const shown = (sessionId) => stripVTControlCharacters(statusWithSession({ home, stateRoot, workspace, sessionId, env: ONE }).stdout);
+  for (const [sessionId, prompt] of [['chat-one', '/lit-team fix it'], ['chat-two', '/litresearch the parsers'], ['chat-three', 'hello']]) {
+    assert.equal(runPromptHook({ home, workspace, stateRoot, sessionId, prompt }).status, 0);
+  }
+  assert.match(shown('chat-one'), /IGNITED · lit-team/u);
+  assert.match(shown('chat-two'), /IGNITED · litresearch/u);
+  assert.doesNotMatch(shown('chat-three'), /IGNITED/u);
+  runPromptHook({ home, workspace, stateRoot, sessionId: 'chat-two', prompt: '/litresearch again' });
+  assert.match(shown('chat-one'), /IGNITED · lit-team/u, 'a later prompt of the other chat changes nothing here');
+  assert.doesNotMatch(shown('chat-new'), /IGNITED/u, 'a new chat does not start with the skill of another one');
+});
+
 test('a held plan gate and a live question show YOUR TURN in amber until the user types', (t) => {
   const { root, home, workspace, stateRoot } = sandbox();
   t.after(() => rmSync(root, { recursive: true, force: true }));

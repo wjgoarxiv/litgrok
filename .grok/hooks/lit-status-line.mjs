@@ -10,7 +10,7 @@ import { MIN_CARD_CELLS, cardLines, fillOf, fireWord, gauge, shadeOf } from './l
 import { rewindCellRgb } from './lit-mark.mjs';
 import { MAX_LINE_CHARACTERS, ROLES, bandOf, brandStop, cellWidth, clipCells, clock, duration, layoutLine, painter, plainText, segment, sgr, toPalette256, toneInk, width } from './lit-layout.mjs';
 import { blend, paintSunset } from './lit-sunset.mjs';
-import { readHudRecordForCwd, rememberedIconFont, writeContextRecord } from './litgrok-hud-state.mjs';
+import { readHudRecord, rememberedIconFont, writeContextRecord } from './litgrok-hud-state.mjs';
 import { readOtherSessions } from './session-rows.mjs';
 import { STAGES, openHelpers, readWorkflowState, rowNote } from './workflow-stage.mjs';
 
@@ -1039,7 +1039,7 @@ function renderCard(input) {
   const cwd = typeof input?.cwd === 'string' ? input.cwd : '';
   let record = null;
   try {
-    record = readHudRecordForCwd(cwd);
+    record = readHudRecord(input?.session_id, cwd);
   } catch {
     record = null;
   }

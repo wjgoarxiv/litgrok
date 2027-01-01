@@ -741,14 +741,20 @@ const noPlan = (sessionId, loaded) => ({ schema: SCHEMA, sessionId, skills: [], 
 
 /**
  * The prompt hook: write this turn's plan, or drop the last one (keeping the session's loaded skills). `continues`
- * is true when the prompt continues a running workflow row, so the `litwork` lead is already active. Prints nothing.
+ * is true when the prompt continues a running workflow row, so the `litwork` lead is already active. `called` is the
+ * skill typed as `/litgrok:<skill>`, which Grok Build did not load. Prints nothing.
  */
-export function recordSkillPlan({ ledgerFile, sessionId, prompt, runActive, continues = false }) {
+export function recordSkillPlan({ ledgerFile, sessionId, prompt, runActive, continues = false, called = null }) {
   const loaded = readPlan(ledgerFile, sessionId)?.loaded ?? [];
   // Also during a start-work run: the question is answered and the run goes on.
   const status = statusRoute(prompt);
   if (status !== null) {
     writePlan(ledgerFile, { ...noPlan(sessionId, loaded), now: status, told: false });
+    return null;
+  }
+  if (called) {
+    // During a start-work run the Stop hook is the run's own, so only the first tool call names the skill.
+    writePlan(ledgerFile, { ...noPlan(sessionId, loaded), skills: [{ id: called, moved: movedSkill(called) }], called, told: false, checked: runActive });
     return null;
   }
   const rename = runActive ? null : renamedSkill(prompt);
@@ -808,6 +814,11 @@ export function takeSkillPlanLine({ ledgerFile, sessionId }) {
     writePlan(ledgerFile, { ...plan, told: true });
     const { from, to, note } = plan.rename;
     return `LitGrok: \`${from}\` is an old skill name. Load \`${to}\` (.grok/skills/${to}/SKILL.md) with the user's request and scope, and print this line once in the reply: ${note}`;
+  }
+  if (plan.called) {
+    writePlan(ledgerFile, { ...plan, told: true });
+    const moved = plan.skills[0].moved ? ` That file is a same-name note: load \`${plan.called}:${plan.called}\` when it is listed, else follow the note.` : '';
+    return `LitGrok: the user called \`${plan.called}\` as \`/litgrok:${plan.called}\`. Grok Build loads a skill only by its bare name, so read \`${join(SKILLS_DIRECTORY, plan.called, 'SKILL.md')}\` now and follow it for this request.${moved}`;
   }
   if (plan.now) {
     writePlan(ledgerFile, { ...plan, told: true });

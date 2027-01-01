@@ -94,9 +94,8 @@ function writeRecord(root, key, record) {
   }
 }
 
-function validRecord(record, cwd) {
+function validRecord(record) {
   return record !== null && typeof record === 'object' && !Array.isArray(record)
-    && record.cwd === cwd
     && (record.sessionId === null || (typeof record.sessionId === 'string' && record.sessionId.length <= 512))
     && (record.discipline === null || (typeof record.discipline === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/iu.test(record.discipline)))
     && typeof record.at === 'string' && Number.isFinite(Date.parse(record.at));
@@ -115,19 +114,32 @@ export function writeHudRecords({ env = process.env, sessionId, cwd, workspaceRo
   writeRecord(root, keyFor('cwd', cwd), record);
 }
 
-export function readHudRecordForCwd(cwd, env = process.env) {
-  if (typeof cwd !== 'string' || !isAbsolute(cwd) || cwd.includes('\0')) return null;
-  const root = stateRootPath(env, [cwd], false);
-  if (!root) return null;
-  const path = join(root, keyFor('cwd', cwd));
+function readHudFile(path) {
   try {
     const status = lstatSync(path);
     if (!status.isFile() || status.isSymbolicLink() || status.size > MAX_RECORD_BYTES) return null;
     const record = JSON.parse(readFileSync(path, 'utf8'));
-    return validRecord(record, cwd) ? record : null;
+    return validRecord(record) ? record : null;
   } catch {
     return null;
   }
+}
+
+export function readHudRecordForCwd(cwd, env = process.env) {
+  if (typeof cwd !== 'string' || !isAbsolute(cwd) || cwd.includes('\0')) return null;
+  const root = stateRootPath(env, [cwd], false);
+  const record = root && readHudFile(join(root, keyFor('cwd', cwd)));
+  return record && record.cwd === cwd ? record : null;
+}
+
+/** The chat's own record. The folder's last record stands in only where the status line or that prompt named no chat. */
+export function readHudRecord(sessionId, cwd, env = process.env) {
+  const named = typeof sessionId === 'string' && sessionId.length > 0;
+  const root = named && typeof cwd === 'string' && isAbsolute(cwd) ? stateRootPath(env, [cwd], false) : null;
+  const own = root && readHudFile(join(root, keyFor('session', sessionId)));
+  if (own && own.sessionId === sessionId) return own;
+  const last = readHudRecordForCwd(cwd, env);
+  return last && named && last.sessionId !== null ? null : last;
 }
 
 const CONTEXT_FRESH_MS = 10 * 60 * 1000;
