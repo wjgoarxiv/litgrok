@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.29 — 2027-01-02
 
 - After Ctrl+C and `Stop running`, the status card and the list in Tern no longer keep saying `1 agent` or `1 helper`. Grok Build reports the end of a helper you stop in another way than one that finishes, and LitGrok did not hear it. A helper you let run on is still counted until it ends.
 - For the same reason a `start-work` run no longer waits for a helper you stopped.
