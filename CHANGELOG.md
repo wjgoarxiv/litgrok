@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.25 — 2027-01-01
 
 - The status card now lights for every LitGrok skill you call by name, such as `/lit-team` or `/litresearch`, and shows that skill's name. Before, only some names did.
 - In a terminal that draws round ends, the one-line status row keeps the model's name and the whole word `lit-now` while `lit now` runs. Its colours made the row too long for Grok Build, so both were cut.
