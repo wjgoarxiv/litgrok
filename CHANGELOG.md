@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.26 — 2027-01-01
 
 - The list in Tern's sidebar now also shows chats in Tern's second and later windows. Their panes have long numbers, which LitGrok did not take.
 
