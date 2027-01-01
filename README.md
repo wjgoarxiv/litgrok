@@ -212,6 +212,22 @@ until then, and it needs the status card and trusted hooks.
 `lit adhd` is another name for `lit now`. It ships 43 skills. [See them all, with pictures](./docs/skills.md) ·
 [how each one works](./docs/guide.md#how-each-route-works) · [commands and settings](./docs/guide.md#cli-commands-and-settings)
 
+## If you use the Tern terminal
+
+[Tern](https://docs.stencil.so/tern/) is a terminal with a sidebar, and LitGrok can list your Grok chats there. The chat that asks stands on top with its question, and a click takes you to it. The others follow with their skill, stage and plan count.
+
+<p align="center"><img src="./docs/assets/showcase/tern-list.webp" width="820" alt="A Tern window with three tabs, bakery, travel-blog and recipe-api, and the LitGrok list under them: 1 for you. Add a photo to the Jeju post asks Which one should come first? Add a search by ingredient has a green check. What is left? is at work, litwork, 3/6. The open bakery tab shows the prompt lit start work plans/order-page.md, Create message.test.js, Ran the new test, Created message.js, and the LitGrok card: litwork, work 3/6, next 4. Send the baker a message, tests with a check mark, ctx 19%, local-lab, git order-page." /></p>
+
+<p align="center"><sub>Three Grok chats in Tern. The answers come from a stand-in model on the same computer.</sub></p>
+
+The install asks once whether you want the list. You can add it later with:
+
+```bash
+npm exec --yes --package @litfamily/litgrok@latest -- litgrok tern on
+```
+
+[How the list works](./docs/guide.md#your-chats-in-the-sidebar-of-tern)
+
 ## Extensions
 
 Slides, Word reports, Excel sheets, figures, web pages, short films and 3D scenes come from 17 extra skills in

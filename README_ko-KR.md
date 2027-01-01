@@ -212,6 +212,22 @@ npx @litfamily/litgrok@latest start-work restore <run id>
 `lit adhd`는 `lit now`의 다른 이름입니다. 스킬 43개가 들어 있습니다. [그림과 함께 모두 보기](./docs/skills_ko-KR.md) ·
 [명령마다 동작하는 방식](./docs/guide_ko-KR.md#명령마다-동작하는-방식) · [명령과 설정](./docs/guide_ko-KR.md#cli-명령과-설정)
 
+## Tern 터미널을 쓴다면
+
+[Tern](https://docs.stencil.so/tern/)은 사이드바가 있는 터미널이고, LitGrok은 그곳에 Grok 채팅 목록을 보여 줄 수 있습니다. 질문이 있는 채팅이 질문과 함께 맨 위에 오고, 누르면 그 채팅으로 갑니다. 나머지는 스킬과 단계와 계획 수가 붙어 그 뒤에 나옵니다.
+
+<p align="center"><img src="./docs/assets/showcase/tern-list.webp" width="820" alt="탭 세 개(bakery, travel-blog, recipe-api)가 있는 Tern 창과 그 아래 LitGrok 목록: 1 for you. Add a photo to the Jeju post가 Which one should come first?라고 묻습니다. Add a search by ingredient에는 초록 체크가 있습니다. What is left?는 litwork로 작업 중이고 3/6입니다. 열린 bakery 탭에는 프롬프트 lit start work plans/order-page.md, Create message.test.js, Ran the new test, Created message.js가 보이고, LitGrok 카드에 litwork, work 3/6, 다음 작업 4. Send the baker a message, 체크 표시가 붙은 tests, ctx 19%, local-lab, git order-page가 나옵니다." /></p>
+
+<p align="center"><sub>Tern에서 연 Grok 채팅 세 개입니다. 답은 같은 컴퓨터의 대역 모델이 합니다.</sub></p>
+
+설치할 때 목록을 넣을지 한 번 묻습니다. 나중에 넣으려면 다음 명령을 쓰세요.
+
+```bash
+npm exec --yes --package @litfamily/litgrok@latest -- litgrok tern on
+```
+
+[목록이 동작하는 방식](./docs/guide_ko-KR.md#tern-사이드바에서-채팅-보기)
+
 ## 확장 스킬
 
 슬라이드, Word 보고서, Excel 시트, 그림, 웹 페이지, 짧은 영상, 3D 장면은

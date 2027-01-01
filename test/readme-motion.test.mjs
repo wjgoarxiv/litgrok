@@ -238,9 +238,9 @@ test('README artwork retains approved bytes, notices and static release metadata
 
 const SHOWCASE = 'docs/assets/showcase';
 // The README shows the end report as its "after", then the two cards; the guide's "More screens" section shows every capture.
-const README_SHOTS = ['end-report', 'hud-working', 'hud-your-turn'];
+const README_SHOTS = ['end-report', 'hud-working', 'hud-your-turn', 'tern-list'];
 const GUIDE_SHOTS = ['install-banner', 'install-done', 'hud-working', 'hud-your-turn', 'hud-handoff', 'hud-done', 'end-report', 'goal-question', 'inbox', 'done'];
-const SHOWCASE_SHOTS = [...GUIDE_SHOTS, 'adhd-verdict-en', 'adhd-verdict-ko'];
+const SHOWCASE_SHOTS = [...GUIDE_SHOTS, 'adhd-verdict-en', 'adhd-verdict-ko', 'tern-list'];
 const SHOWCASE_EXTENSION_ROW = ['pid-reactor-feed', 'deck-night', 'docx-report', 'page', '3d-lab-rig'];
 
 test('the old robot, Ignition and moved-skill art is gone and no page or package entry names it', () => {
