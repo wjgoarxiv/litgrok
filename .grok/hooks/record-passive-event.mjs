@@ -21,7 +21,7 @@ import { basename, dirname, isAbsolute, join } from 'node:path';
 import { writeHudRecords } from './litgrok-hud-state.mjs';
 import { isStatusAsk } from './now-question.mjs';
 import { writeLiveness } from './session-liveness.mjs';
-import { entryFromPrompt, planPathFromPrompt, readWorkflowState, testVerdict, updateWorkflowState, workflowStatePath } from './workflow-stage.mjs';
+import { entryFromPrompt, openHelpers, planPathFromPrompt, readWorkflowState, testVerdict, updateWorkflowState, workflowStatePath } from './workflow-stage.mjs';
 
 const MAX_EVENT_BYTES = 1024 * 1024;
 // A ledger past this size moves aside as a numbered segment and a fresh one starts.
@@ -419,6 +419,18 @@ function withChatOfHelper(event, environment) {
   return existsSync(ledgerPath(environment.realWorkspaceRoot, chat)) ? { ...environment, sessionId: chat } : environment;
 }
 
+// A helper that the user stops together with the turn sends no SubagentStop: only its own session ends. That end is then
+// filed with its chat as the end of the helper, unless the chat has heard of it already.
+async function endHelperOfChat(event, verified, record, observed) {
+  const helper = verified.sessionId;
+  const environment = withChatOfHelper({ ...event, subagentId: helper }, verified);
+  if (environment === verified) return;
+  const ledgerFile = ledgerPath(environment.realWorkspaceRoot, environment.sessionId);
+  if (!openHelpers(readLedgerRecords(ledgerFile, environment.sessionId)).some(({ id }) => id === helper)) return;
+  appendRecord(ledgerFile, { ...record, event: 'SubagentStop', sessionId: environment.sessionId, helper });
+  await noteTern('SubagentStop', { ...observed, environment, ledgerFile });
+}
+
 // The ids of the helpers that go on behind the end of a turn, or undefined when Grok did not tell them in a known form.
 function helpersBehind({ backgroundTasks }) {
   if (!Array.isArray(backgroundTasks)) return undefined;
@@ -612,6 +624,7 @@ export async function recordPassiveEvent(expectedEvent) {
     const observed = { environment, event, ledgerFile, record, entry, before, discipline: hudDiscipline };
     // These know only at their end whether the chat works on or waits.
     if (!['UserPromptSubmit', 'Stop', 'StopCancelled'].includes(expectedEvent)) await noteTern(expectedEvent, observed);
+    if (expectedEvent === 'SessionEnd') await endHelperOfChat(event, verified, record, observed);
     return observed;
   } catch (error) {
     const code = error instanceof RecorderError ? error.code : 'RECORDER_FAILED';

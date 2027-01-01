@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, lstatSync, lutimesSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { setTimeout } from 'node:timers/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 
 import { noteTernPane } from '../.grok/hooks/tern-pane.mjs';
+import { openHelpers } from '../.grok/hooks/workflow-stage.mjs';
 
 const PRODUCT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const HOOKS_DIRECTORY = join(PRODUCT_ROOT, '.grok', 'hooks');
@@ -310,6 +313,34 @@ test('a helper is counted from its start to its own end, in the chat it belongs 
   assert.equal(count(), 0);
 });
 
+// Seen in Grok 2.0.9: after Ctrl+C and "Stop running" a helper sends no SubagentStop. Only its own session ends, in the
+// same few milliseconds as the turn of the chat. With "Continue to run" nothing of the helper ends.
+test('a helper that the user stops with the turn is no longer counted, and one that goes on is', (t) => {
+  const chat = desk(t);
+  const session = { session: CHAT };
+  const over = (helper, transcriptPath = transcript(CHAT, helper)) => chat.run('session-end', 'SessionEnd', { reason: 'shutdown', subagentType: 'general-purpose', transcriptPath }, { session: helper });
+  const ledgers = join(chat.project, '.grok', 'litgrok', 'session-ledger');
+  const records = () => readdirSync(ledgers).filter((name) => name.endsWith('.jsonl')).flatMap((name) => readFileSync(join(ledgers, name), 'utf8').trim().split('\n').map((line) => JSON.parse(line)));
+  const open = () => openHelpers(records().filter(({ sessionId }) => sessionId === CHAT)).map(({ id }) => id);
+  chat.start(session);
+  chat.prompt('go', session);
+  for (const subagentId of [ONE, TWO]) chat.run('subagent-start', 'SubagentStart', { subagentId, subagentType: 'general-purpose' }, session);
+  chat.run('stop-cancelled', 'StopCancelled', { reason: 'user_interrupt', cancelledBy: 'user' }, session);
+  assert.equal(chat.read().helpers.length, 2, 'both go on behind the stopped turn');
+  over(ONE);
+  assert.deepEqual(open(), [TWO]);
+  assert.equal(chat.read().helpers.length, 1);
+  assert.equal(chat.read().state, 'idle', 'the chat stays at rest');
+  assert.equal(chat.read().session, CHAT, 'the end of a helper is not the end of the chat');
+  over(ONE);
+  over(TWO, transcript('00000000-0000-4000-8000-000000000000', TWO));
+  over(TWO, null);
+  assert.deepEqual(open(), [TWO], 'told twice, or for another chat, it takes nothing away');
+  chat.run('subagent-stop', 'SubagentStop', { subagentId: TWO, subagentType: 'general-purpose', transcriptPath: transcript(CHAT, TWO) }, { session: TWO });
+  over(TWO);
+  assert.equal(chat.read().helpers.length, 0);
+});
+
 test('a turn that broke off is marked as failed', (t) => {
   const chat = desk(t);
   chat.start();
@@ -344,6 +375,30 @@ test('a turn the user stopped leaves the chat at rest', (t) => {
   const env = { HOME: chat.home, TERN_PANE: '7' };
   noteTernPane({ event: 'StopCancelled', sessionId: 'session-a', cwd: chat.project, env, parked: () => 1 });
   assert.match(chat.read().question, /^1 step waits for you/u);
+});
+
+test('a hook waits for the one that writes the file, and a lock left by a killed hook stops nobody', async (t) => {
+  const chat = desk(t);
+  const lock = join(chat.folder, '.7.lock');
+  const note = { event: 'StopCancelled', sessionId: 'session-a', cwd: chat.project };
+  chat.start();
+  chat.prompt('go');
+  writeFileSync(lock, '');
+  const script = `import { noteTernPane } from ${JSON.stringify(pathToFileURL(join(HOOKS_DIRECTORY, 'tern-pane.mjs')).href)}; console.log('ready'); noteTernPane(${JSON.stringify(note)});`;
+  const hook = spawn(process.execPath, ['--input-type=module', '-e', script], { env: { HOME: chat.home, USERPROFILE: chat.home, TERN_PANE: '7' } });
+  const ended = once(hook, 'exit');
+  await once(hook.stdout, 'data');
+  await setTimeout(100);
+  assert.equal(chat.read().state, 'working', 'it waits');
+  rmSync(lock);
+  assert.deepEqual(await ended, [0, null]);
+  assert.equal(chat.read().state, 'idle');
+  chat.prompt('go');
+  writeFileSync(lock, '');
+  utimesSync(lock, 1, 1);
+  noteTernPane({ ...note, env: { HOME: chat.home, TERN_PANE: '7' } });
+  assert.equal(chat.read().state, 'idle');
+  assert.deepEqual(readdirSync(chat.folder), ['7.json']);
 });
 
 test('a prompt that a hook blocked takes no waiting question away', (t) => {
