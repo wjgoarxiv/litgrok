@@ -47,9 +47,12 @@ function writeEvent(content, path = 'deliverables/report.md') {
   };
 }
 
+// Run by itself in a Tern pane, this file would write its made-up chats into the user's own list there.
+const OUTSIDE_TERN = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('TERN_')));
+
 function runHook(command, event, environment = {}, unsetEnvironment = []) {
   assert.ok(existsSync(command), `hook command must exist: ${command}`);
-  const childEnvironment = { ...process.env, ...environment };
+  const childEnvironment = { ...OUTSIDE_TERN, ...environment };
   for (const name of unsetEnvironment) delete childEnvironment[name];
   const isolatedHudRoot = command.endsWith('user-prompt-submit.mjs') && !childEnvironment.LITGROK_HUD_STATE_ROOT
     ? mkdtempSync(join(tmpdir(), 'litgrok-hud-hook-test-'))
@@ -1165,7 +1168,7 @@ test('rotation keeps only the two newest segments', () => {
 
 function spawnHook(command, event, environment) {
   return new Promise((resolveRun) => {
-    const child = spawn(process.execPath, [command], { cwd: PRODUCT_ROOT, env: { ...process.env, ...environment }, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [command], { cwd: PRODUCT_ROOT, env: { ...OUTSIDE_TERN, ...environment }, stdio: ['pipe', 'pipe', 'pipe'] });
     let stderr = '';
     child.stderr.on('data', (chunk) => { stderr += chunk; });
     child.on('close', (status) => resolveRun({ status, stderr }));
